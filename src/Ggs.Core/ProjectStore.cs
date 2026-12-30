@@ -47,9 +47,11 @@ public static partial class ProjectStore
     private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles);
     private sealed record TileDto(string? Name = null, bool? Solid = null);
     private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations);
-    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, MapPosition? Map = null, ReferenceDto? Reference = null);
+    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedObject[]? Objects = null, MapPosition? Map = null, ReferenceDto? Reference = null);
     private sealed record ReferenceDto(string Image, double Opacity, double Scale, double X, double Y, double[]? Crop = null, bool Visible = true, bool Locked = false, bool Snap = false, bool Under = false);
     private sealed record ExitDto(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
+
+    private sealed record ObjectDto(int Format, string Name, string Sprite, bool Solid = true, bool Pushable = false);
 
     // ---- Loading
 
@@ -80,6 +82,7 @@ public static partial class ProjectStore
             var tilesets = LoadAll<TilesetDto, Tileset>("tiles", "tileset", (d, f) => ToTileset(d, f, palettes));
             var sprites = LoadAll<SpriteDto, Sprite>("sprites", "sprite", (d, f) => ToSprite(d, f, palettes));
             var rooms = LoadAll<RoomDto, Room>("rooms", "room", (d, f) => ToRoom(d, f, tilesets));
+            var objects = LoadAll<ObjectDto, ObjectKind>("objects", "object", (d, _) => new(d.Name, d.Sprite, d.Solid || d.Pushable, d.Pushable));
             var settings = dto is null ? null : ToSettings(dto);
             var references = LoadReferences();
             foreach (var (id, room) in rooms)
@@ -89,7 +92,7 @@ public static partial class ProjectStore
                     Problems.Add(new(Severity.Warning, "GGS060", $"The reference image \"{r.Image}\" is missing.", $"rooms/{id}.json"));
                     rooms = rooms.SetItem(id, room with { Reference = null });
                 }
-            return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms) { References = references };
+            return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms) { References = references, Objects = objects };
         }
 
         private ImmutableSortedDictionary<string, ImmutableArray<byte>> LoadReferences()
@@ -334,6 +337,7 @@ public static partial class ProjectStore
             {
                 Name = d.Name, Tileset = d.Tileset, Width = width, Height = height, Tiles = tiles.MoveToImmutable(), Solid = solid,
                 Exits = [.. (d.Exits ?? []).Select(e => new RoomExit(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],
+                Objects = [.. d.Objects ?? []],
                 Legend = legend.ToImmutable(), Position = d.Map,
                 Reference = d.Reference is not { } r ? null : new(r.Image)
                 {
@@ -391,6 +395,7 @@ public static partial class ProjectStore
                 sprite.Animations.ToDictionary(a => a.Key, a => a.Value.Select(c => $"#{c.Index}{c.Suffix}").ToArray())));
             files[$"sprites/{sprite.Image}"] = DrawSheet(sprite.Frames, sprite.FrameWidth, sprite.FrameHeight, sprite.Frames.Length, project.Palettes[sprite.Palette]);
         }
+        foreach (var (id, o) in project.Objects) Add($"objects/{id}.json", new ObjectDto(f, o.Name, o.Sprite, o.Solid, o.Pushable));
         foreach (var (id, room) in project.Rooms) Add($"rooms/{id}.json", ToDto(room, project.Tilesets[room.Tileset]));
         // A picture that no room shows any more is not worth keeping in the project.
         foreach (string name in project.Rooms.Values.Select(r => r.Reference?.Image).OfType<string>().Distinct())
@@ -432,6 +437,7 @@ public static partial class ProjectStore
             Rows(i => symbols[room.Tiles[i]]),
             room.Solid.IsDefaultOrEmpty || room.Solid.All(v => v is null) ? null : Rows(i => room.Solid[i] switch { true => '#', false => 'o', null => '.' }),
             room.Exits.IsEmpty ? null : [.. room.Exits.Select(e => new ExitDto(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],
+            room.Objects.IsEmpty ? null : [.. room.Objects],
             room.Position,
             room.Reference is not { } r ? null : new(r.Image, r.Opacity, r.Scale, r.X, r.Y,
                 r is { CropLeft: 0, CropTop: 0, CropRight: 0, CropBottom: 0 } ? null : [r.CropLeft, r.CropTop, r.CropRight, r.CropBottom],

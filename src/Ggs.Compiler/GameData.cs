@@ -4,11 +4,13 @@ using Ggs.Core;
 
 namespace Ggs.Compiler;
 
+public sealed record ObjectFrames(string Kind, ImmutableArray<int> Frames);
+
 /// <summary>A project converted for one console: everything the generated C needs, before it is written as text.</summary>
 public sealed record GameData(
     Target Target, Project Project, BankPlan Banks,
     IReadOnlyList<string> RoomIds, IReadOnlyList<string> TilesetIds,
-    IReadOnlyDictionary<string, int> TilesetBytes, int PlayerTiles, ImmutableArray<int> PlayerFrames)
+    IReadOnlyDictionary<string, int> TilesetBytes, int SpriteTiles, ImmutableArray<int> PlayerFrames, ImmutableArray<ObjectFrames> Objects)
 {
     public int BackgroundTiles => TilesetBytes.Count == 0 ? 0 : TilesetBytes.Values.Max() / HardwareProfile.BytesPerTile;
 
@@ -57,40 +59,50 @@ public sealed record GameData(
                 [($"map_{C(id)}", "unsigned int", 0), ($"solid_{C(id)}", "unsigned char", solidAt)]));
         }
 
-        var (playerBytes, frames) = ConvertPlayer(project);
-        blocks.Add(new("player", "Player sprite", playerBytes, [("ggs_player_tiles", "unsigned char", 0)]));
-        return new(target, project, BankAllocator.Plan(blocks), roomIds, tilesetIds, sizes, playerBytes.Length / HardwareProfile.BytesPerTile, frames);
+        // Only kinds that a room uses are worth their space.
+        var (spriteBytes, frames, objects) = ConvertSprites(project, project.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind).Distinct().Order(StringComparer.Ordinal));
+        blocks.Add(new("sprites", "Sprites", spriteBytes, [("ggs_sprite_tiles", "unsigned char", 0)]));
+        return new(target, project, BankAllocator.Plan(blocks), roomIds, tilesetIds, sizes, spriteBytes.Length / HardwareProfile.BytesPerTile, frames, objects);
     }
 
-    /// <summary>Two frames for each of down, up, left and right. Sprites cannot be mirrored by the hardware, so mirrored frames are stored.</summary>
-    private static (byte[] Bytes, ImmutableArray<int> Frames) ConvertPlayer(Project project)
+    /// <summary>
+    /// Every sprite the game uses, as one block. The player has two frames for each of down, up,
+    /// left and right. The hardware cannot mirror sprites, so mirrored frames are stored.
+    /// </summary>
+    private static (byte[] Bytes, ImmutableArray<int> Player, ImmutableArray<ObjectFrames> Objects) ConvertSprites(Project project, IEnumerable<string> kinds)
     {
-        string id = project.Settings.Player.Sprite;
-        var sprite = project.Sprites[id];
-        var known = new Dictionary<Cell, int>();
+        var known = new Dictionary<(string Sprite, Cell Cell), int>();
         var bytes = new List<byte>();
-        var frames = new List<int>();
-        foreach (string name in Validator.PlayerAnimations)
-            for (int i = 0; i < 2; i++)
-            {
-                var steps = sprite.Animations[name];
-                var cell = steps[i % steps.Length];
-                if (!known.TryGetValue(cell, out int index))
+        int Frame(string id, Cell cell)
+        {
+            if (known.TryGetValue((id, cell), out int index)) return index;
+            known[(id, cell)] = index = known.Count;
+            var sprite = project.Sprites[id];
+            var pixels = TileConverter.Flip(sprite.Frames[cell.Index], sprite.FrameWidth, cell.FlipX, cell.FlipY);
+            // Tall sprites use pairs of tiles, one above the other, so store column by column.
+            for (int column = 0; column < sprite.FrameWidth; column += 8)
+                for (int row = 0; row < sprite.FrameHeight; row += 8)
                 {
-                    known[cell] = index = known.Count;
-                    var pixels = TileConverter.Flip(sprite.Frames[cell.Index], sprite.FrameWidth, cell.FlipX, cell.FlipY);
-                    // Tall sprites use pairs of tiles, one above the other, so store column by column.
-                    for (int column = 0; column < sprite.FrameWidth; column += 8)
-                        for (int row = 0; row < sprite.FrameHeight; row += 8)
-                        {
-                            var tile = new byte[64];
-                            for (int p = 0; p < 64; p++) tile[p] = pixels[(row + p / 8) * sprite.FrameWidth + column + p % 8];
-                            bytes.AddRange(TileConverter.ToPlanar(tile));
-                        }
+                    var tile = new byte[64];
+                    for (int p = 0; p < 64; p++) tile[p] = pixels[(row + p / 8) * sprite.FrameWidth + column + p % 8];
+                    bytes.AddRange(TileConverter.ToPlanar(tile));
                 }
-                frames.Add(index);
-            }
-        return ([.. bytes], [.. frames]);
+            return index;
+        }
+
+        string who = project.Settings.Player.Sprite;
+        var player = Validator.PlayerAnimations.SelectMany(name => Enumerable.Range(0, 2).Select(i => project.Sprites[who].Animations[name] is var steps ? steps[i % steps.Length] : default))
+            .Select(c => Frame(who, c)).ToImmutableArray();
+        var objects = kinds.Select(id =>
+        {
+            string look = project.Objects[id].Sprite;
+            var animations = project.Sprites[look].Animations;
+            return new ObjectFrames(id, [.. (animations.GetValueOrDefault("idle") is { IsDefaultOrEmpty: false } idle ? idle : animations.Values.First()).Select(c => Frame(look, c))]);
+        }).ToImmutableArray();
+        int tiles = bytes.Count / HardwareProfile.BytesPerTile;
+        if (tiles > HardwareProfile.SpriteTiles)
+            throw new ProjectException(new(Severity.Error, "GGS221", $"The sprites use {tiles} tiles; at most {HardwareProfile.SpriteTiles} fit.", Fix: "Remove some animation frames, or use one sprite for several objects."));
+        return ([.. bytes], player, objects);
     }
 
     /// <summary>Identifiers only hold a-z, 0-9 and hyphens, so this cannot make two names collide.</summary>
@@ -116,9 +128,9 @@ public static class CodeGenerator
         for (int i = 0; i < d.RoomIds.Count; i++) s.Append($"#define ROOM_{GameData.C(d.RoomIds[i]).ToUpperInvariant()} {i}\n");
         var start = d.Project.Settings.Player;
         s.Append($"\n#define ggs_start_room ROOM_{GameData.C(start.Room).ToUpperInvariant()}\n#define ggs_start_x {start.X}\n#define ggs_start_y {start.Y}\n");
-        s.Append($"#define ggs_player_bank {d.Banks.BankOf["player"]}\n#define ggs_player_tile_bytes {d.PlayerTiles * HardwareProfile.BytesPerTile}\n\n");
+        s.Append($"#define ggs_sprite_bank {d.Banks.BankOf["sprites"]}\n#define ggs_sprite_tile_bytes {d.SpriteTiles * HardwareProfile.BytesPerTile}\n\n");
         s.Append("extern const ggs_room ggs_rooms[];\nextern const ggs_tileset ggs_tilesets[];\n");
-        s.Append("extern const unsigned char ggs_player_tiles[];\nextern const unsigned char ggs_player_frames[8];\nextern const unsigned char ggs_player_palette[];\n\n#endif\n");
+        s.Append("extern const unsigned char ggs_sprite_tiles[];\nextern const ggs_object_kind ggs_object_kinds[];\nextern const unsigned char ggs_object_frames[];\nextern const unsigned char ggs_player_frames[8];\nextern const unsigned char ggs_player_palette[];\n\n#endif\n");
         return s.ToString();
     }
 
@@ -144,16 +156,35 @@ public static class CodeGenerator
         PaletteTable("ggs_player_palette", sprite.SetItem(0, backdrop));
         s.Append($"\n/* Two frames each: down, up, left, right. */\nconst unsigned char ggs_player_frames[8] = {{ {string.Join(", ", d.PlayerFrames)} }};\n");
 
+        // C does not allow empty tables, so a game without objects gets one unused entry.
+        s.Append("\nconst ggs_object_kind ggs_object_kinds[] = {\n");
+        int first = 0;
+        foreach (var o in d.Objects)
+        {
+            var kind = d.Project.Objects[o.Kind];
+            s.Append($"  {{ {(kind.Pushable ? "GGS_SOLID | GGS_PUSHABLE" : kind.Solid ? "GGS_SOLID" : "0")}, {first}, {o.Frames.Length} }}, /* {o.Kind} */\n");
+            first += o.Frames.Length;
+        }
+        if (d.Objects.IsEmpty) s.Append("  { 0, 0, 0 }\n");
+        s.Append($"}};\nconst unsigned char ggs_object_frames[] = {{ {(first == 0 ? "0" : string.Join(", ", d.Objects.SelectMany(o => o.Frames)))} }};\n");
+
         s.Append("\nconst ggs_tileset ggs_tilesets[] = {\n");
         foreach (string id in d.TilesetIds)
             s.Append($"  {{ {d.Banks.BankOf[$"tiles_{GameData.C(id)}"]}, tiles_{GameData.C(id)}, {d.TilesetBytes[id]}, palette_{GameData.C(id)} }}, /* {id} */\n");
         s.Append("};\n");
 
+        var kinds = d.Objects.Select(o => o.Kind).ToList();
         foreach (string id in d.RoomIds)
         {
             string c = GameData.C(id);
             var room = d.Project.Rooms[id];
             s.Append($"\n/* Room \"{id}\" */\nextern const unsigned int map_{c}[];\nextern const unsigned char solid_{c}[];\n");
+            if (!room.Objects.IsEmpty)
+            {
+                s.Append($"static const ggs_placed objects_{c}[] = {{\n");
+                foreach (var o in room.Objects) s.Append($"  {{ {kinds.IndexOf(o.Kind)}, {o.X}, {o.Y} }}, /* {o.Kind} */\n");
+                s.Append("};\n");
+            }
             if (room.Exits.IsEmpty) continue;
             s.Append($"static const ggs_exit exits_{c}[] = {{\n");
             foreach (var e in room.Exits) s.Append($"  {{ {e.X}, {e.Y}, {e.Width}, {e.Height}, ROOM_{GameData.C(e.To).ToUpperInvariant()}, {e.ToX}, {e.ToY} }},\n");
@@ -164,7 +195,7 @@ public static class CodeGenerator
         {
             string c = GameData.C(id);
             var room = d.Project.Rooms[id];
-            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")} }}, /* {id} */\n");
+            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")} }}, /* {id} */\n");
         }
         return s.Append("};\n").ToString();
     }

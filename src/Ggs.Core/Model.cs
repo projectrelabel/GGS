@@ -12,6 +12,8 @@ public sealed record Project(
     ImmutableSortedDictionary<string, Sprite> Sprites,
     ImmutableSortedDictionary<string, Room> Rooms)
 {
+    /// <summary>Kinds of thing that rooms can hold, such as a crate.</summary>
+    public ImmutableSortedDictionary<string, ObjectKind> Objects { get; init; } = ImmutableSortedDictionary<string, ObjectKind>.Empty;
     /// <summary>Pictures to trace over, as PNG or JPEG files. The compiler never looks at these.</summary>
     public ImmutableSortedDictionary<string, ImmutableArray<byte>> References { get; init; } = ImmutableSortedDictionary<string, ImmutableArray<byte>>.Empty;
 }
@@ -61,6 +63,7 @@ public sealed record Room
     /// <summary>Per-cell exceptions to the tile's own solid flag; null means "use the tile".</summary>
     public ImmutableArray<bool?> Solid { get; init; } = [];
     public ImmutableArray<RoomExit> Exits { get; init; } = [];
+    public ImmutableArray<PlacedObject> Objects { get; init; } = [];
     /// <summary>Remembered from the file so that saving does not reshuffle its symbols.</summary>
     public ImmutableDictionary<char, Cell> Legend { get; init; } = ImmutableDictionary<char, Cell>.Empty;
 
@@ -76,6 +79,12 @@ public sealed record Room
         return (Solid.IsDefaultOrEmpty ? null : Solid[i]) ?? tileset.Tiles[Tiles[i].Index].Solid;
     }
 }
+
+/// <summary>What every copy of an object has in common. A pushable object is always solid.</summary>
+public sealed record ObjectKind(string Name, string Sprite, bool Solid = true, bool Pushable = false);
+
+/// <summary>One object in a room, two tiles wide and high. It returns to this place whenever the room is entered.</summary>
+public sealed record PlacedObject(string Name, string Kind, int X, int Y);
 
 public sealed record RoomExit(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
 

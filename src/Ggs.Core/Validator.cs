@@ -5,6 +5,9 @@ public static class Validator
 {
     public static readonly string[] PlayerAnimations = ["down", "up", "left", "right"];
 
+    /// <summary>The engine keeps this many objects moving at once.</summary>
+    public const int ObjectsPerRoom = 16;
+
     public static List<Diagnostic> Check(Project project)
     {
         var found = new List<Diagnostic>();
@@ -32,10 +35,21 @@ public static class Validator
         if (!project.Rooms.TryGetValue(s.Player.Room, out var start)) Error("GGS113", main, $"There is no room called \"{s.Player.Room}\" to start in.");
         else CheckArrival(main, "The player starts", start, s.Player.X, s.Player.Y);
 
+        foreach (var (id, kind) in project.Objects)
+        {
+            string file = $"objects/{id}.json";
+            if (!project.Sprites.TryGetValue(kind.Sprite, out var look)) { Error("GGS130", file, $"\"{kind.Name}\" uses the sprite \"{kind.Sprite}\", which does not exist."); continue; }
+            if (look.FrameWidth != 16 || look.FrameHeight != 16) Error("GGS131", file, $"\"{kind.Name}\" needs a 16x16 sprite.");
+            if (look.Animations.IsEmpty) Error("GGS132", $"sprites/{kind.Sprite}.json", $"The sprite for \"{kind.Name}\" needs an animation.");
+            if (sprite is not null && look.Palette != sprite.Palette)
+                Error("GGS133", file, $"\"{kind.Name}\" uses palette \"{look.Palette}\", but the player uses \"{sprite.Palette}\". All sprites share one palette.", "Give both sprites the same palette.");
+        }
+
         foreach (var (id, room) in project.Rooms)
         {
             string file = $"rooms/{id}.json";
             if (room.Exits.Length > 255) Error("GGS120", file, "A room can have at most 255 exits.");
+            CheckObjects(file, room);
             foreach (var e in room.Exits)
             {
                 if (e.X < 0 || e.Y < 0 || e.Width < 1 || e.Height < 1 || e.X + e.Width > room.Width || e.Y + e.Height > room.Height)
@@ -51,6 +65,26 @@ public static class Validator
         if (project.Rooms.Count > 255) Error("GGS123", main, "A project can have at most 255 rooms.");
         return found;
 
+        void CheckObjects(string file, Room room)
+        {
+            if (room.Objects.Length > ObjectsPerRoom) Error("GGS140", file, $"\"{room.Name}\" has {room.Objects.Length} objects; at most {ObjectsPerRoom} fit in a room.");
+            if (!project.Tilesets.TryGetValue(room.Tileset, out var set)) return;
+            for (int i = 0; i < room.Objects.Length; i++)
+            {
+                var o = room.Objects[i];
+                if (!project.Objects.TryGetValue(o.Kind, out var kind)) { Error("GGS141", file, $"\"{o.Name}\" is a \"{o.Kind}\", which does not exist."); continue; }
+                if (room.Objects.Take(i).Any(p => p.Name == o.Name)) Error("GGS142", file, $"Two objects in \"{room.Name}\" are called \"{o.Name}\".", "Rename one of them.");
+                if (o.X < 0 || o.Y < 0 || o.X + 2 > room.Width || o.Y + 2 > room.Height) { Error("GGS143", file, $"\"{o.Name}\" is outside \"{room.Name}\"."); continue; }
+                if (!kind.Solid) continue;
+                if (kind.Pushable && RoomArea(o).Any(c => room.IsSolid(c.X, c.Y, set)))
+                    Error("GGS144", file, $"\"{o.Name}\" is inside a solid tile in \"{room.Name}\", so it could never move.", "Move it to open floor.");
+                if (room.Objects.Take(i).Any(p => project.Objects.TryGetValue(p.Kind, out var k) && k.Solid && Math.Abs(p.X - o.X) < 2 && Math.Abs(p.Y - o.Y) < 2))
+                    Error("GGS145", file, $"\"{o.Name}\" overlaps another solid object in \"{room.Name}\".", "Move them apart.");
+            }
+        }
+
+        static IEnumerable<(int X, int Y)> RoomArea(PlacedObject o) => [(o.X, o.Y), (o.X + 1, o.Y), (o.X, o.Y + 1), (o.X + 1, o.Y + 1)];
+
         // The player covers 2x2 tiles, and only the lower row collides.
         void CheckArrival(string file, string what, Room room, int x, int y)
         {
@@ -58,6 +92,8 @@ public static class Validator
                 Error("GGS114", file, $"{what} outside \"{room.Name}\".", $"Use 0 to {room.Width - 2} across and 0 to {room.Height - 2} down.");
             else if (project.Tilesets.TryGetValue(room.Tileset, out var set) && (room.IsSolid(x, y + 1, set) || room.IsSolid(x + 1, y + 1, set)))
                 Error("GGS115", file, $"{what} inside a solid tile in \"{room.Name}\", at {x}, {y}.", "Move it to open floor.");
+            else if (room.Objects.FirstOrDefault(o => project.Objects.TryGetValue(o.Kind, out var k) && k.Solid && Math.Abs(o.X - x) < 2 && o.Y <= y + 1 && o.Y + 1 >= y + 1) is { } inTheWay)
+                Error("GGS116", file, $"{what} inside \"{inTheWay.Name}\" in \"{room.Name}\", at {x}, {y}.", "Move one of them.");
         }
     }
 }

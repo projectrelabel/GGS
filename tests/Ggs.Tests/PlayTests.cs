@@ -8,6 +8,7 @@ namespace Ggs.Tests;
 internal sealed class Game(EmulatorSession emulator, IReadOnlyDictionary<string, int> symbols) : IAsyncDisposable
 {
     public EmulatorSession Emulator => emulator;
+    public int Symbol(string name) => symbols[name];
 
     /// <summary>Matches ggs_state_t in engine/ggs_engine.h.</summary>
     public sealed record State(int Ready, int Room, int X, int Y, int Facing, int Paused, int Ticks);
