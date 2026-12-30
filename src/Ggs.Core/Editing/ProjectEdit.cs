@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 
 namespace Ggs.Core.Editing;
@@ -64,7 +65,8 @@ public static class ProjectEdit
         var rooms = project.Rooms.Remove(id);
         foreach (var (other, room) in rooms)
             if (room.Exits.Any(e => e.To == id)) rooms = rooms.SetItem(other, room with { Exits = [.. room.Exits.Where(e => e.To != id)] });
-        return project with { Rooms = rooms };
+        // Its own events have nothing left to act on. Others that lead here are reported by the checker, since only the user knows where they should go.
+        return project with { Rooms = rooms, Events = project.Events.RemoveRange(project.Events.Where(e => e.Value.Room == id).Select(e => e.Key)) };
     }
 
     /// <summary>
@@ -140,5 +142,56 @@ public static class ProjectEdit
             foreach (var next in joined.Concat(rest)) queue.Enqueue(next);
         }
         return places;
+    }
+
+    // ---- Things in rooms, and the events that name them
+
+    /// <summary>"Crate", then "Crate 2", and so on.</summary>
+    public static string NewName(string name, IEnumerable<string> taken)
+    {
+        var used = taken.ToHashSet();
+        if (!used.Contains(name)) return name;
+        for (int n = 2; ; n++) if (!used.Contains($"{name} {n}")) return $"{name} {n}";
+    }
+
+    public static Project RenameObject(Project project, string roomId, int index, string name)
+    {
+        var room = project.Rooms[roomId];
+        var o = room.Objects[index];
+        if (name.Length == 0 || name == o.Name || room.Objects.Any(x => x.Name == name)) return project;
+        return RenameInEvents(project.EditRoom(roomId, r => r with { Objects = r.Objects.SetItem(index, o with { Name = name }) }), FieldType.Object, roomId, o.Name, name);
+    }
+
+    public static Project RenameTrigger(Project project, string roomId, int index, string name)
+    {
+        var room = project.Rooms[roomId];
+        var t = room.Triggers[index];
+        if (name.Length == 0 || name == t.Name || room.Triggers.Any(x => x.Name == name)) return project;
+        return RenameInEvents(project.EditRoom(roomId, r => r with { Triggers = r.Triggers.SetItem(index, t with { Name = name }) }), FieldType.Trigger, roomId, t.Name, name);
+    }
+
+    public static Project RenameVariable(Project project, string from, string to)
+    {
+        if (!ProjectStore.IsValidId(to) || project.Variables.Any(v => v.Name == to)) return project;
+        return RenameInEvents(project with { Variables = [.. project.Variables.Select(v => v.Name == from ? v with { Name = to } : v)] }, FieldType.Variable, null, from, to);
+    }
+
+    /// <param name="roomId">Only events of this room, or null for all of them.</param>
+    private static Project RenameInEvents(Project project, FieldType type, string? roomId, string from, string to)
+    {
+        EventPart Part(EventPart p)
+        {
+            foreach (var f in EventCatalogue.Find(p.Is)?.Fields ?? [])
+                if (f.Type == type && p[f.Name] == from) p = p.With(f.Name, to);
+            return p;
+        }
+        foreach (var (id, sheet) in project.Events)
+        {
+            if (roomId is not null && sheet.Room != roomId) continue;
+            var next = sheet with { Rules = [.. sheet.Rules.Select(r => new EventRule(Part(r.When), [.. r.If.Select(Part)], [.. r.Then.Select(Part)]))] };
+            if (!next.Rules.SelectMany(r => r.If.Add(r.When).AddRange(r.Then)).SequenceEqual(sheet.Rules.SelectMany(r => r.If.Add(r.When).AddRange(r.Then)), ReferenceEqualityComparer.Instance))
+                project = project with { Events = project.Events.SetItem(id, next) };
+        }
+        return project;
     }
 }

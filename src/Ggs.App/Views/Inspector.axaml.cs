@@ -13,5 +13,6 @@ public sealed partial class Inspector : UserControl
     private void RemoveReference(object? sender, RoutedEventArgs e) => Rooms.RemoveReference();
     private void OpenExitRoom(object? sender, RoutedEventArgs e) => Rooms.OpenExitRoom();
     private void DeleteExit(object? sender, RoutedEventArgs e) => Rooms.DeleteChosen();
+    private void MakeEvent(object? sender, RoutedEventArgs e) => Rooms.MakeEvent();
     private void PlayHere(object? sender, RoutedEventArgs e) => Rooms.Studio.PlayHere.Execute();
 }

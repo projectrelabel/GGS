@@ -48,9 +48,9 @@
             <DockPanel Width="{DynamicResource NavWidth}" Margin="0 0 8 0" LastChildFill="False">
               <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsRooms}">Rooms</RadioButton>
               <Panel DockPanel.Dock="Top" ToolTip.Tip="The sprite editor is not ready yet" ToolTip.ShowOnDisabled="True"><RadioButton Classes="nav" GroupName="Section" IsEnabled="False">Sprites</RadioButton></Panel>
-              <Panel DockPanel.Dock="Top" ToolTip.Tip="The event editor is not ready yet"><RadioButton Classes="nav" GroupName="Section" IsEnabled="False">Events</RadioButton></Panel>
+              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsEvents}">Events</RadioButton>
               <Panel DockPanel.Dock="Top" ToolTip.Tip="The music editor is not ready yet"><RadioButton Classes="nav" GroupName="Section" IsEnabled="False">Music</RadioButton></Panel>
-              <Panel DockPanel.Dock="Top" ToolTip.Tip="The code editor is not ready yet"><RadioButton Classes="nav" GroupName="Section" IsEnabled="False">Code</RadioButton></Panel>
+              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsCode}">Code</RadioButton>
               <RadioButton Classes="nav" DockPanel.Dock="Bottom" GroupName="Section" IsChecked="{Binding IsBuild}">Build</RadioButton>
             </DockPanel>
             <DockControl Grid.Column="1" Name="Docks" />

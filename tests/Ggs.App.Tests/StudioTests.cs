@@ -399,3 +399,139 @@ public class ProjectTests
         return bytes.ToArray();
     }
 }
+
+/// <summary>Making things happen without code, and with it.</summary>
+public class EventsTests
+{
+    private static void ChooseThing(Desk desk, string name)
+    {
+        desk.Rooms.Layer = Layer.Objects;
+        desk.Settle();
+        var list = desk.Get<ListBox>("Adding");
+        desk.Click(list.ContainerFromIndex(desk.Rooms.AddableNames.ToList().IndexOf(name))!);
+    }
+
+    [AvaloniaFact]
+    public async Task A_crate_is_added_moved_renamed_and_removed()
+    {
+        await using var desk = await Desk.OpenAsync();
+        ChooseThing(desk, "Crate");
+        desk.Drag((8, 8), (8, 8));
+        var crate = Assert.Single(desk.Rooms.Room.Objects);
+        Assert.Equal(("Crate", "crate", 8, 8), (crate.Name, crate.Kind, crate.X, crate.Y));
+        desk.Drag((8, 8), (11, 10));
+        Assert.Equal((11, 10), (desk.Rooms.Room.Objects[0].X, desk.Rooms.Room.Objects[0].Y));
+        desk.Press(Key.Left);
+        Assert.Equal(10, desk.Rooms.Room.Objects[0].X);
+        desk.Rooms.ObjectName = "Heavy crate";
+        desk.Shot("object");
+        desk.Canvas.Focus();
+        desk.Press(Key.Delete);
+        Assert.Empty(desk.Rooms.Room.Objects);
+        desk.Press(Key.Z, RawInputModifiers.Control);
+        Assert.Equal("Heavy crate", desk.Rooms.Room.Objects[0].Name);
+    }
+
+    [AvaloniaFact]
+    public async Task A_puzzle_is_made_with_no_code()
+    {
+        await using var desk = await Desk.OpenAsync();
+        ChooseThing(desk, "Area");
+        desk.Drag((12, 8), (13, 9));
+        Assert.Equal(("Area", 12, 8, 2, 2), (desk.Rooms.Room.Triggers[0].Name, desk.Rooms.Room.Triggers[0].X, desk.Rooms.Room.Triggers[0].Y, desk.Rooms.Room.Triggers[0].Width, desk.Rooms.Room.Triggers[0].Height));
+        desk.Rooms.AreaName = "Plate";
+        ChooseThing(desk, "Crate");
+        desk.Drag((8, 8), (8, 8));
+        desk.Shot("puzzle-room");
+        desk.Click(desk.Button("Make an event for it"));
+        Assert.True(desk.Studio.IsEvents);
+        var sheet = desk.Studio.Events.Sheet!;
+        Assert.Equal("object-enters", sheet.Rules[0].When.Is);
+        Assert.Equal(("Crate", "Plate"), (sheet.Rules[0].When["object"], sheet.Rules[0].When["trigger"]));
+
+        desk.Studio.Events.AddPart(0, PartRole.Then, EventCatalogue.Find("add")!);
+        desk.Studio.Events.AddPart(0, PartRole.If, EventCatalogue.Find("variable-is")!);
+        desk.Settle();
+        Assert.Equal("counter", Assert.Single(desk.Studio.Project.Variables).Name);
+        var words = desk.Window.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.AcceptsReturn);
+        desk.Click(words);
+        words.SelectAll();
+        desk.Type("The door ");
+        desk.Type("opens.");
+        Assert.Equal("The door opens.", desk.Studio.Events.Sheet!.Rules[0].Then[0]["text"]);
+        Assert.True(words.IsKeyboardFocusWithin, "typing must not lose the focus");
+        desk.Shot("events");
+        desk.Studio.Settings.Theme = LookChoice.Light;
+        Assert.Contains("When Crate moves onto Plate, if counter is equal to 1, say \"The door opens.\", then add 1 to counter.", desk.Studio.Events.Reading);
+        Assert.Empty(desk.Studio.Events.Problems);
+
+        // Renaming keeps events pointing at the right thing.
+        desk.Studio.Events.RenameVariable("counter", "Plates down");
+        desk.Studio.Rooms.Chosen = new(Thing.Object, 0);
+        desk.Studio.Rooms.ObjectName = "Box";
+        Assert.Equal(("Box", "plates-down"), (desk.Studio.Events.Sheet!.Rules[0].When["object"], desk.Studio.Events.Sheet!.Rules[0].If[0]["variable"]));
+        Assert.True(await desk.Studio.SaveAsync());
+        Assert.Empty(ProjectStore.Load(desk.Folder).Diagnostics);
+        var built = await desk.Studio.BuildAsync();
+        Assert.True(built?.Succeeded, string.Join("\n", desk.Studio.Problems));
+    }
+
+    [AvaloniaFact]
+    public async Task An_event_problem_leads_to_its_event()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Studio.Events.Add(desk.Rooms.RoomId);
+        desk.Studio.Events.AddPart(0, PartRole.Then, EventCatalogue.Find("script")!);
+        desk.Settle();
+        desk.Shot("events-problem");
+        desk.Studio.Section = Section.Rooms;
+        await desk.Studio.BuildAsync();
+        desk.Settle();
+        Assert.True(desk.Studio.IsBuild);
+        desk.Studio.GoTo(desk.Studio.Problems.First(p => p.Severity == Severity.Error));
+        Assert.True(desk.Studio.IsEvents);
+        Assert.NotEmpty(desk.Studio.Events.Problems);
+    }
+
+    [AvaloniaFact]
+    public async Task A_script_is_written_built_and_its_error_found()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Studio.IsCode = true;
+        desk.Settle();
+        desk.Click(desk.Button("New script"));
+        await desk.WaitAsync(() => desk.Studio.Code.File?.Name == "script", "the script");
+        string path = Path.Combine(desk.Folder, "scripts", "script.c");
+        var editor = desk.Get<AvaloniaEdit.TextEditor>("Script");
+        desk.Shot("code");
+        Assert.Contains("script_run", EventCatalogue.FunctionsIn(desk.Studio.Project));
+        Assert.False(desk.Studio.Session!.IsChanged);
+
+        editor.TextArea.Focus();
+        editor.CaretOffset = editor.Document.TextLength;
+        desk.Type("void broken(void) { nothing(); }");
+        Assert.True(await desk.Studio.Code.WriteAsync());
+        Assert.EndsWith("void broken(void) { nothing(); }", File.ReadAllText(path));
+        desk.Press(Key.Z, RawInputModifiers.Control);
+        Assert.DoesNotContain("broken", editor.Text);
+        desk.Press(Key.Y, RawInputModifiers.Control);
+        await desk.Studio.BuildAsync();
+        desk.Settle();
+        var error = desk.Studio.Problems.First(p => p.File == "scripts/script.c");
+        desk.Studio.GoTo(error);
+        desk.Settle();
+        Assert.True(desk.Studio.IsCode);
+        Assert.Equal(error.Line, editor.TextArea.Caret.Line);
+
+        // A change made by another program is not written over without asking, and is used by the next build.
+        File.WriteAllText(path, "#include \"ggs.h\"\nvoid elsewhere(void) { ggs_wait(1); }\n");
+        Assert.True((await desk.Studio.BuildAsync())?.Succeeded, string.Join("\n", desk.Studio.Problems));
+    }
+
+    [Fact]
+    public void Code_help_only_names_what_the_engine_has()
+    {
+        string header = File.ReadAllText(Path.Combine(Ggs.Compiler.SupportLibrary.SourceFolder, "engine", "ggs_engine.h"));
+        foreach (var (call, _) in CodeEditor.Calls) Assert.Contains(call.Split('(', '[')[0], header);
+    }
+}

@@ -5,7 +5,7 @@
     <ScrollViewer IsVisible="{Binding IsRooms}">
       <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Rooms}">
         <!-- Reference -->
-        <StackPanel Spacing="8">
+        <StackPanel Spacing="8" IsVisible="{Binding ShowsRoom}">
           <TextBlock Classes="title" Text="Reference image" />
           <StackPanel Spacing="8" IsVisible="{Binding HasNoReference}">
             <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Trace over a sketch or photo. Drop one on the room, paste it, or choose a file." />
@@ -34,7 +34,7 @@
             </Expander>
           </StackPanel>
         </StackPanel>
-        <Border Classes="divider" />
+        <Border Classes="divider" IsVisible="{Binding ShowsRoom}" />
         <!-- Exit -->
         <StackPanel Spacing="8" IsVisible="{Binding HasExit}">
           <TextBlock Classes="title" Text="Exit" />
@@ -48,13 +48,36 @@
           <Button HorizontalAlignment="Stretch" Click="OpenExitRoom">Go to that room</Button>
           <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete exit</Button>
         </StackPanel>
+        <!-- Object -->
+        <StackPanel Spacing="8" IsVisible="{Binding HasObject}">
+          <TextBlock Classes="title" Text="Object" />
+          <TextBox Text="{Binding ObjectName}" MaxLength="30" AutomationProperties.Name="Object name" />
+          <CheckBox IsChecked="{Binding KindSolid}">Blocks the player</CheckBox>
+          <CheckBox IsChecked="{Binding KindPushable}">Can be pushed</CheckBox>
+          <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding KindNote}" />
+          <Button HorizontalAlignment="Stretch" Click="MakeEvent">Make an event for it</Button>
+          <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete object</Button>
+        </StackPanel>
+        <!-- Area -->
+        <StackPanel Spacing="8" IsVisible="{Binding HasArea}">
+          <TextBlock Classes="title" Text="Area" />
+          <TextBox Text="{Binding AreaName}" MaxLength="30" AutomationProperties.Name="Area name" />
+          <TextBlock Classes="muted" Text="Size in tiles" />
+          <Grid ColumnDefinitions="*,8,*">
+            <u:NumericIntUpDown Value="{Binding AreaWidth}" Minimum="1" Maximum="32" InnerLeftContent="Wide" AutomationProperties.Name="Area width" />
+            <u:NumericIntUpDown Grid.Column="2" Value="{Binding AreaHeight}" Minimum="1" Maximum="28" InnerLeftContent="High" AutomationProperties.Name="Area height" />
+          </Grid>
+          <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Players cannot see areas. Events use them to know where something happens." />
+          <Button HorizontalAlignment="Stretch" Click="MakeEvent">Make an event for it</Button>
+          <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete area</Button>
+        </StackPanel>
         <!-- Player -->
         <StackPanel Spacing="8" IsVisible="{Binding IsPlayerChosen}">
           <TextBlock Classes="title" Text="Player" />
           <TextBlock Classes="body muted" TextWrapping="Wrap" Text="The game starts here. Drag the player, or use the arrow keys, to move the starting place." />
         </StackPanel>
         <!-- Room -->
-        <StackPanel Spacing="8" IsVisible="{Binding HasNoExit}">
+        <StackPanel Spacing="8" IsVisible="{Binding ShowsRoom}">
           <TextBlock Classes="title" Text="Room" />
           <TextBox Text="{Binding RoomName}" MaxLength="40" AutomationProperties.Name="Room name" />
           <TextBlock Classes="muted" Text="Size in tiles" />
@@ -66,6 +89,8 @@
         </StackPanel>
       </StackPanel>
     </ScrollViewer>
+    <v:EventsReading IsVisible="{Binding IsEvents}" />
+    <v:CodeHelp IsVisible="{Binding IsCode}" />
     <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="8" IsVisible="{Binding IsBuild}">
       <TextBlock Classes="title" Text="Project" />
       <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Name, author, version and consoles all go into the ROM." />

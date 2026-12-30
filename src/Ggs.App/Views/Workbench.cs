@@ -30,6 +30,7 @@ internal sealed class Workbench : Factory
         host.DataTemplates.Add(new FuncDataTemplate<IDockable>(d => d is Tool or Document, (d, _) => View(d!)));
         host.Factory = this;
         Show(Load(studio.Settings.Layout) ?? CreateLayout());
+        studio.Rooms.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(RoomEditor.ShowObjects)) Rename(); };
         studio.PropertyChanged += (_, e) => { if (e.PropertyName is null or "" or nameof(Studio.Section)) Rename(); };
     }
 
@@ -83,9 +84,8 @@ internal sealed class Workbench : Factory
 
     private void Rename()
     {
-        bool rooms = _studio.Section == Section.Rooms;
-        if (Find(d => d.Id == Left).FirstOrDefault() is { } left) left.Title = rooms ? "Tiles" : "Build";
-        if (Find(d => d.Id == Right).FirstOrDefault() is { } right) right.Title = "Inspector";
+        if (Find(d => d.Id == Left).FirstOrDefault() is { } left) left.Title = _studio.Section switch { Section.Rooms => _studio.Rooms.ShowObjects ? "Things" : "Tiles", var other => other.ToString() };
+        if (Find(d => d.Id == Right).FirstOrDefault() is { } right) right.Title = _studio.Section switch { Section.Events => "In plain words", Section.Code => "Help", _ => "Inspector" };
     }
 
     public void Reset() => Show(CreateLayout());

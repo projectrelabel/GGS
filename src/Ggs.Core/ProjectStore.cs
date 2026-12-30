@@ -267,8 +267,11 @@ public static partial class ProjectStore
             foreach (string name in d.Tiles.Select(t => t.Name).OfType<string>())
                 if (!IsValidId(name)) Error("GGS037", file, $"\"{name}\" is not a usable tile name.", "Use lower-case letters, digits and hyphens.");
                 else if (!names.Add(name)) Error("GGS038", file, $"Two tiles are called \"{name}\".");
+            // A set that does not fill its last row leaves blank squares in the image, which are not tiles.
+            int count = pictures.Length;
+            while (count > Math.Max(1, d.Tiles.Length) && pictures[count - 1].All(v => v == 0)) count--;
             return new(d.Image, d.Palette, png.Width / 8,
-                [.. pictures.Select((p, i) => new Tile(d.Tiles.ElementAtOrDefault(i)?.Name, d.Tiles.ElementAtOrDefault(i)?.Solid ?? false, p))]);
+                [.. pictures.Take(count).Select((p, i) => new Tile(d.Tiles.ElementAtOrDefault(i)?.Name, d.Tiles.ElementAtOrDefault(i)?.Solid ?? false, p))]);
         }
 
         private Sprite? ToSprite(SpriteDto d, string file, ImmutableSortedDictionary<string, Palette> palettes)
@@ -412,7 +415,7 @@ public static partial class ProjectStore
         foreach (var (id, t) in project.Tilesets)
         {
             int described = t.Tiles.Length;
-            while (described > 0 && t.Tiles[described - 1] is { Name: null, Solid: false }) described--;
+            if (!t.Tiles[^1].Pixels.All(v => v == 0)) while (described > 0 && t.Tiles[described - 1] is { Name: null, Solid: false }) described--;
             Add($"tiles/{id}.json", new TilesetDto(f, t.Image, t.Palette,
                 [.. t.Tiles.Take(described).Select(x => new TileDto(x.Name, x.Solid ? true : null))]));
             files[$"tiles/{t.Image}"] = DrawSheet([.. t.Tiles.Select(x => x.Pixels)], 8, 8, t.Columns, project.Palettes[t.Palette]);

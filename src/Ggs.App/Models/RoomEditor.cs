@@ -9,12 +9,16 @@ namespace Ggs.App.Models;
 public enum Tool { Select, Paint, Fill, Rectangle, Erase }
 public enum Layer { Objects, Tiles, Collision, Reference }
 
-/// <summary>What is chosen on the Objects layer: an exit by its place in the list, or the player's start.</summary>
-public readonly record struct ObjectChoice(int Index)
+public enum Thing { None, Player, Exit, Object, Area }
+
+/// <summary>What is chosen on the Objects layer, by its place in the room's list.</summary>
+public readonly record struct ObjectChoice(Thing Thing, int Index)
 {
-    public static readonly ObjectChoice None = new(-1), Player = new(-2);
-    public bool IsExit => Index >= 0;
+    public static readonly ObjectChoice None = new(Thing.None, -1), Player = new(Thing.Player, -1);
 }
+
+/// <summary>One thing that can be added to a room.</summary>
+public sealed record Addable(string Name, string? Kind, bool IsArea = false);
 
 /// <summary>The room on screen, the tool in hand, and what each stroke does.</summary>
 public sealed partial class RoomEditor(Studio studio) : ObservableObject
@@ -51,7 +55,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
 
     public string Hint => Layer switch
     {
-        Layer.Objects => "Drag to move the player or an exit. Drag on empty floor to draw a new exit.",
+        Layer.Objects => "Drag things to move them. " + (Adding is { Kind: not null } a ? $"Click empty floor to add a {a.Name.ToLowerInvariant()}." : Adding.IsArea ? "Drag on empty floor to draw an area for events." : "Drag on empty floor to draw a new exit."),
         Layer.Collision => "Paint where the player cannot walk. Erase to open a way through.",
         Layer.Reference => "Drag the picture to line it up. It never goes into your game.",
         _ => "",
@@ -83,7 +87,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public void RefreshAll()
     {
         if (studio.IsOpen && !studio.Project.Rooms.ContainsKey(RoomId)) RoomId = studio.Project.Settings.Player.Room;
-        if (HasRoom && Chosen.IsExit && Chosen.Index >= Room.Exits.Length) Chosen = ObjectChoice.None;
+        if (HasRoom && Chosen.Index >= CountOf(Chosen.Thing)) Chosen = ObjectChoice.None;
         if (HasRoom && Brush.Index >= Tileset.Tiles.Length) Brush = default;
         OnPropertyChanged(string.Empty);
         Redraw?.Invoke();
@@ -163,11 +167,16 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
 
     public void DeleteChosen()
     {
-        if (Layer == Layer.Objects && Chosen.IsExit)
+        if (Layer == Layer.Objects && Chosen.Index >= 0)
         {
-            int index = Chosen.Index;
+            var (thing, index) = Chosen;
             Chosen = ObjectChoice.None;
-            EditRoom("Delete the exit", r => r with { Exits = r.Exits.RemoveAt(index) });
+            EditRoom($"Delete the {Word(thing)}", r => thing switch
+            {
+                Thing.Exit => r with { Exits = r.Exits.RemoveAt(index) },
+                Thing.Object => r with { Objects = r.Objects.RemoveAt(index) },
+                _ => r with { Triggers = r.Triggers.RemoveAt(index) },
+            });
         }
         else if (Selection is { } area) Apply(Tool.Erase, RoomEdit.Cells(area), area.X, area.Y);
     }
@@ -189,11 +198,109 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         if (Stamp is { } stamp) EditRoom("Place a stamp", r => RoomEdit.Paste(r, stamp, x, y));
     }
 
+    // ---- Objects and areas
+
+    /// <summary>What a click or drag on empty floor adds.</summary>
+    public Addable Adding => Addables[Math.Clamp(_adding, 0, Addables.Length - 1)];
+    private int _adding;
+    public int AddingIndex { get => _adding; set { if (value < 0 || value == _adding) return; _adding = value; Chosen = ObjectChoice.None; OnPropertyChanged(string.Empty); Redraw?.Invoke(); } }
+    public ImmutableArray<Addable> Addables => [new("Exit", null), new("Area", null, true), .. studio.IsOpen ? studio.Project.Objects.Select(o => new Addable(o.Value.Name, o.Key)) : []];
+    private Kept _addableNames;
+    public IReadOnlyList<string> AddableNames => _addableNames.Of(Addables.Select(a => a.Name));
+
+    private static string Word(Thing thing) => thing switch { Thing.Exit => "exit", Thing.Object => "object", Thing.Area => "area", _ => "player" };
+    private int CountOf(Thing thing) => thing switch { Thing.Exit => Room.Exits.Length, Thing.Object => Room.Objects.Length, Thing.Area => Room.Triggers.Length, _ => 0 };
+
+    /// <summary>Where a thing is, in tiles.</summary>
+    public Area? PlaceOf(ObjectChoice c)
+    {
+        if (!HasRoom) return null;
+        var player = studio.Project.Settings.Player;
+        return c.Thing switch
+        {
+            Thing.Player when player.Room == RoomId => new(player.X, player.Y, 2, 2),
+            Thing.Exit when c.Index < Room.Exits.Length && Room.Exits[c.Index] is var e => new(e.X, e.Y, e.Width, e.Height),
+            Thing.Object when c.Index < Room.Objects.Length && Room.Objects[c.Index] is var o => new(o.X, o.Y, 2, 2),
+            Thing.Area when c.Index < Room.Triggers.Length && Room.Triggers[c.Index] is var t => new(t.X, t.Y, t.Width, t.Height),
+            _ => null,
+        };
+    }
+
+    /// <summary>The topmost thing at a tile. Areas are tested last, because things often stand on them.</summary>
+    public ObjectChoice ThingAt(int x, int y)
+    {
+        var all = new List<ObjectChoice> { ObjectChoice.Player };
+        foreach (var thing in new[] { Thing.Object, Thing.Exit, Thing.Area })
+            for (int i = CountOf(thing) - 1; i >= 0; i--) all.Add(new(thing, i));
+        return all.FirstOrDefault(c => PlaceOf(c) is { } place && place.Contains(x, y), ObjectChoice.None);
+    }
+
+    public string MoveLabel => $"Move the {Word(Chosen.Thing)}";
+    public void MoveChosenTo(int x, int y, string? mergeKey = null)
+    {
+        if (PlaceOf(Chosen) is not { } place) return;
+        if (Chosen.Thing == Thing.Player) { studio.Edit("Move the player's start", p => ProjectEdit.SetPlayerStart(p, RoomId, x, y), mergeKey); return; }
+        x = Math.Clamp(x, 0, Room.Width - place.Width);
+        y = Math.Clamp(y, 0, Room.Height - place.Height);
+        if ((x, y) == (place.X, place.Y)) return;
+        int i = Chosen.Index;
+        EditRoom(MoveLabel, r => Chosen.Thing switch
+        {
+            Thing.Exit => r with { Exits = r.Exits.SetItem(i, r.Exits[i] with { X = x, Y = y }) },
+            Thing.Object => r with { Objects = r.Objects.SetItem(i, r.Objects[i] with { X = x, Y = y }) },
+            _ => r with { Triggers = r.Triggers.SetItem(i, r.Triggers[i] with { X = x, Y = y }) },
+        }, mergeKey is null ? null : $"{mergeKey}-{Chosen}");
+    }
+
+    public void AddObject(int x, int y)
+    {
+        if (Adding.Kind is not { } kind) return;
+        if (Room.Objects.Length >= Validator.ObjectsPerRoom) { studio.Shell.Notify($"A room can hold {Validator.ObjectsPerRoom} objects, and this one is full."); return; }
+        string name = ProjectEdit.NewName(Adding.Name, Room.Objects.Select(o => o.Name));
+        EditRoom($"Add a {Adding.Name.ToLowerInvariant()}", r => r with { Objects = r.Objects.Add(new(name, kind, Math.Clamp(x, 0, r.Width - 2), Math.Clamp(y, 0, r.Height - 2))) });
+        Chosen = new(Thing.Object, Room.Objects.Length - 1);
+    }
+
+    public void AddArea(Area area)
+    {
+        area = area.Within(Room.Width, Room.Height);
+        if (area.Width == 0 || area.Height == 0) return;
+        string name = ProjectEdit.NewName("Area", Room.Triggers.Select(t => t.Name));
+        EditRoom("Add an area", r => r with { Triggers = r.Triggers.Add(new(name, area.X, area.Y, area.Width, area.Height)) });
+        Chosen = new(Thing.Area, Room.Triggers.Length - 1);
+    }
+
+    private PlacedObject? Placed => HasRoom && Chosen.Thing == Thing.Object && Chosen.Index < Room.Objects.Length ? Room.Objects[Chosen.Index] : null;
+    private Trigger? AreaChosen => HasRoom && Chosen.Thing == Thing.Area && Chosen.Index < Room.Triggers.Length ? Room.Triggers[Chosen.Index] : null;
+    private ObjectKind? Kind => Placed is { } o ? studio.Project.Objects.GetValueOrDefault(o.Kind) : null;
+    public bool HasObject => Placed is not null;
+    public bool HasArea => AreaChosen is not null;
+    public string ObjectName { get => Placed?.Name ?? ""; set { if (Placed is not null && value is not null) studio.Edit("Rename the object", p => ProjectEdit.RenameObject(p, RoomId, Chosen.Index, value.Trim()), $"object-name-{Chosen}"); } }
+    public string AreaName { get => AreaChosen?.Name ?? ""; set { if (AreaChosen is not null && value is not null) studio.Edit("Rename the area", p => ProjectEdit.RenameTrigger(p, RoomId, Chosen.Index, value.Trim()), $"area-name-{Chosen}"); } }
+    public string KindNote => Kind is { } k ? $"These apply to every {k.Name.ToLowerInvariant()} in the game." : "";
+    public bool KindSolid { get => Kind?.Solid == true; set => EditKind("Change what blocks the player", k => k with { Solid = value, Pushable = value && k.Pushable }); }
+    public bool KindPushable { get => Kind?.Pushable == true; set => EditKind("Change what can be pushed", k => k with { Pushable = value, Solid = value || k.Solid }); }
+    private void EditKind(string label, Func<ObjectKind, ObjectKind> edit)
+    {
+        if (Placed is { } o && Kind is { } k && edit(k) is var next && next != k) studio.Edit(label, p => p with { Objects = p.Objects.SetItem(o.Kind, next) });
+    }
+    public int? AreaWidth { get => AreaChosen?.Width; set => SizeArea(value, null); }
+    public int? AreaHeight { get => AreaChosen?.Height; set => SizeArea(null, value); }
+    private void SizeArea(int? wide, int? high)
+    {
+        if (AreaChosen is not { } t || wide is null && high is null) return;
+        var next = t with { Width = Math.Clamp(wide ?? t.Width, 1, Room.Width - t.X), Height = Math.Clamp(high ?? t.Height, 1, Room.Height - t.Y) };
+        if (next != t) EditRoom("Resize the area", r => r with { Triggers = r.Triggers.SetItem(Chosen.Index, next) }, $"area-size-{Chosen}");
+    }
+
+    /// <summary>Starts an event about whatever is chosen, which is how most puzzles begin.</summary>
+    public void MakeEvent() => studio.Events.AddFor(RoomId, Placed?.Name, AreaChosen?.Name);
+
     // ---- Exits and the player's start
 
-    public RoomExit? Exit => HasRoom && Chosen.IsExit && Chosen.Index < Room.Exits.Length ? Room.Exits[Chosen.Index] : null;
+    public RoomExit? Exit => HasRoom && Chosen.Thing == Thing.Exit && Chosen.Index < Room.Exits.Length ? Room.Exits[Chosen.Index] : null;
     public bool HasExit => Exit is not null;
-    public bool HasNoExit => !HasExit;
+    public bool ShowsRoom => Chosen.Index < 0;
     public bool IsPlayerChosen => Chosen == ObjectChoice.Player;
     private Kept _otherNames;
     public IReadOnlyList<string> OtherRoomNames => _otherNames.Of(studio.IsOpen ? OtherRooms.Select(id => studio.Project.Rooms[id].Name) : []);
@@ -235,7 +342,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         area = area.Within(Room.Width, Room.Height);
         if (area.Width == 0 || area.Height == 0) return;
         EditRoom("Add an exit", r => ProjectEdit.OpenWall(studio.Project, r, RoomEdit.Cells(area)) with { Exits = r.Exits.Add(Arrive(new(area.X, area.Y, area.Width, area.Height, OtherRooms[0], 1, 1))) });
-        Chosen = new(Room.Exits.Length - 1);
+        Chosen = new(Thing.Exit, Room.Exits.Length - 1);
     }
 
     public void OpenExitRoom() { if (Exit is { } e) Open(e.To); }

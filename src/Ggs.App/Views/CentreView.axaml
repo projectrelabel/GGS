@@ -47,6 +47,8 @@
         <Border Classes="canvas"><c:RoomMap Name="Map" /></Border>
       </DockPanel>
     </DockPanel>
+    <v:EventsView IsVisible="{Binding IsEvents}" />
+    <v:CodeView IsVisible="{Binding IsCode}" />
     <!-- Build -->
     <ScrollViewer IsVisible="{Binding IsBuild}">
       <StackPanel Margin="16" Spacing="16" MaxWidth="760" HorizontalAlignment="Left">

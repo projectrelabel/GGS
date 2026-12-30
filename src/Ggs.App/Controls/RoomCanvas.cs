@@ -22,7 +22,7 @@ public sealed class RoomCanvas : Control
     public static readonly DirectProperty<RoomCanvas, string> ZoomTextProperty = AvaloniaProperty.RegisterDirect<RoomCanvas, string>(nameof(ZoomText), c => c.ZoomText);
 
     private static readonly double[] ZoomSteps = [0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16];
-    private enum Drag { None, Pan, Stroke, Box, Player, Exit, NewExit, Reference }
+    private enum Drag { None, Pan, Stroke, Box, Thing, NewThing, Reference }
 
     private WriteableBitmap? _picture;
     private (ImmutableArray<Cell> Tiles, Tileset? Set, Palette? Palette, Target Target) _drawn;
@@ -187,16 +187,14 @@ public sealed class RoomCanvas : Control
         {
             var exit = room.Exits[i];
             var r = CellRect(exit.X, exit.Y, exit.Width, exit.Height);
-            bool chosen = active && editor.Chosen.Index == i;
+            bool chosen = active && editor.Chosen == new ObjectChoice(Thing.Exit, i);
             context.DrawRectangle(active ? new SolidColorBrush(((ISolidColorBrush)this.Token("Accent")).Color, 0.3) : null,
                 new Pen(this.Token("Accent"), chosen ? 3 : 1.5, chosen ? null : new DashStyle([3, 2], 0)), Inner(r, 2));
             if (!active || !project.Rooms.TryGetValue(exit.To, out var to)) continue;
-            var words = this.Words(to.Name, "Text");
-            double left = Math.Clamp(r.Center.X - words.Width / 2, 6, Math.Max(6, Bounds.Width - words.Width - 6)), top = r.Y - words.Height - 8;
-            if (top < 4) top = r.Bottom + 6;
-            context.DrawRectangle(this.Token("Raised"), null, new Rect(left - 6, top - 2, words.Width + 12, words.Height + 4), 4, 4);
-            context.DrawText(words, new(left, top));
+            Label(context, to.Name, r);
         }
+        if (active) DrawAreas(context, editor, room);
+        DrawPlaced(context, editor, project, room, target);
 
         var start = project.Settings.Player;
         if (start.Room != editor.RoomId || !project.Sprites.TryGetValue(start.Sprite, out var sprite)) return;
@@ -210,6 +208,53 @@ public sealed class RoomCanvas : Control
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
             context.DrawImage(_player.Picture!, body);
         if (active) context.DrawRectangle(new Pen(this.Token("Accent"), editor.Chosen == ObjectChoice.Player ? 3 : 1.5), feet.Deflate(1));
+    }
+
+    private void Label(DrawingContext context, string text, Rect r)
+    {
+        var words = this.Words(text, "Text");
+        double left = Math.Clamp(r.Center.X - words.Width / 2, 6, Math.Max(6, Bounds.Width - words.Width - 6)), top = r.Y - words.Height - 8;
+        if (top < 4) top = r.Bottom + 6;
+        context.DrawRectangle(this.Token("Raised"), null, new Rect(left - 6, top - 2, words.Width + 12, words.Height + 4), 4, 4);
+        context.DrawText(words, new(left, top));
+    }
+
+    private void DrawAreas(DrawingContext context, RoomEditor editor, Room room)
+    {
+        for (int i = 0; i < room.Triggers.Length; i++)
+        {
+            var t = room.Triggers[i];
+            var r = CellRect(t.X, t.Y, t.Width, t.Height);
+            bool chosen = editor.Chosen == new ObjectChoice(Thing.Area, i);
+            context.DrawRectangle(new SolidColorBrush(((ISolidColorBrush)this.Token("Success")).Color, 0.25), new Pen(this.Token("Success"), chosen ? 3 : 1.5, chosen ? null : new DashStyle([1, 2], 0)), Inner(r, 2));
+            Label(context, t.Name, r);
+        }
+    }
+
+    private void DrawPlaced(DrawingContext context, RoomEditor editor, Project project, Room room, Target target)
+    {
+        for (int i = 0; i < room.Objects.Length; i++)
+        {
+            var o = room.Objects[i];
+            var place = CellRect(o.X, o.Y, 2, 2);
+            if (project.Objects.TryGetValue(o.Kind, out var kind) && project.Sprites.TryGetValue(kind.Sprite, out var sprite))
+                using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+                    context.DrawImage(PictureOf(project, sprite, target), place);
+            else context.DrawRectangle(new Pen(this.Token("Error"), 2), place.Deflate(1)); // its picture is missing
+            if (editor.Layer == Layer.Objects) context.DrawRectangle(new Pen(this.Token("Accent"), editor.Chosen == new ObjectChoice(Thing.Object, i) ? 3 : 1.5), place.Deflate(1));
+        }
+    }
+
+    private readonly Dictionary<Sprite, Bitmap> _sprites = new(ReferenceEqualityComparer.Instance);
+    private Target _spritesFor;
+    private Palette? _spritePalette;
+    private Bitmap PictureOf(Project project, Sprite sprite, Target target)
+    {
+        var palette = project.Palettes[sprite.Palette];
+        if (_spritesFor != target || _spritePalette != palette) { _sprites.Clear(); (_spritesFor, _spritePalette) = (target, palette); }
+        if (_sprites.TryGetValue(sprite, out var picture)) return picture;
+        var cell = sprite.Animations.GetValueOrDefault("idle") is { IsDefaultOrEmpty: false } idle ? idle[0] : sprite.Animations.Values.FirstOrDefault() is { IsDefaultOrEmpty: false } any ? any[0] : default;
+        return _sprites[sprite] = Pictures.From(Picture.DrawFrame(project, sprite, cell, target), sprite.FrameWidth, sprite.FrameHeight);
     }
 
     private Bitmap? ReferencePicture(Project project, Reference reference)
@@ -247,7 +292,7 @@ public sealed class RoomCanvas : Control
         void Outline(Rect r) { context.DrawRectangle(dark, r); context.DrawRectangle(light, r); } // shows on any tile
 
         if (editor.Selection is { } area) Outline(CellRect(area.X, area.Y, area.Width, area.Height));
-        if (_drag is Drag.Box or Drag.NewExit || _boxFromKeys)
+        if (_drag is Drag.Box or Drag.NewThing || _boxFromKeys)
         {
             var box = Area.Between(_anchor.X, _anchor.Y, _cursor.X, _cursor.Y).Within(room.Width, room.Height);
             Outline(CellRect(box.X, box.Y, box.Width, box.Height));
@@ -333,23 +378,20 @@ public sealed class RoomCanvas : Control
 
     private void BeginObjectDrag(RoomEditor editor)
     {
-        var start = editor.Studio.Project.Settings.Player;
-        if (start.Room == editor.RoomId && new Area(start.X, start.Y, 2, 2).Contains(_cursor.X, _cursor.Y))
+        var found = editor.ThingAt(_cursor.X, _cursor.Y);
+        // Clicking empty floor with an object in hand puts one there, ready to be dragged.
+        if (found == ObjectChoice.None && editor.Adding.Kind is not null && Inside(_cursor))
         {
-            editor.Chosen = ObjectChoice.Player;
-            (_drag, _anchor) = (Drag.Player, (_cursor.X - start.X, _cursor.Y - start.Y));
-            editor.Studio.Session!.BeginGroup("Move the player's start");
-            return;
+            editor.AddObject(_cursor.X, _cursor.Y);
+            found = editor.Chosen;
         }
-        int index = editor.Room.Exits.ToList().FindIndex(x => new Area(x.X, x.Y, x.Width, x.Height).Contains(_cursor.X, _cursor.Y));
-        editor.Chosen = new(index);
-        if (index >= 0)
+        editor.Chosen = found;
+        if (editor.PlaceOf(found) is { } place)
         {
-            var exit = editor.Room.Exits[index];
-            (_drag, _anchor) = (Drag.Exit, (_cursor.X - exit.X, _cursor.Y - exit.Y));
-            editor.Studio.Session!.BeginGroup("Move the exit");
+            (_drag, _anchor) = (Drag.Thing, (_cursor.X - place.X, _cursor.Y - place.Y));
+            editor.Studio.Session!.BeginGroup(editor.MoveLabel);
         }
-        else if (Inside(_cursor)) (_drag, _anchor) = (Drag.NewExit, _cursor);
+        else if (Inside(_cursor)) (_drag, _anchor) = (Drag.NewThing, _cursor);
     }
 
     private void BeginReferenceDrag(RoomEditor editor)
@@ -378,15 +420,11 @@ public sealed class RoomCanvas : Control
         if (cell == _cursor) return;
         MoveCursor(cell);
         if (_drag == Drag.Stroke) Dab(editor, cell);
-        else if (_drag == Drag.Player) editor.Studio.Edit("Move the player's start", p => ProjectEdit.SetPlayerStart(p, editor.RoomId, cell.X - _anchor.X, cell.Y - _anchor.Y));
-        else if (_drag == Drag.Exit) MoveExitTo(editor, cell.X - _anchor.X, cell.Y - _anchor.Y);
+        else if (_drag == Drag.Thing) editor.MoveChosenTo(cell.X - _anchor.X, cell.Y - _anchor.Y);
     }
 
     private static Reference Placed(Reference r, double x, double y) =>
         r.Snap ? r with { X = Math.Round(x / 8) * 8, Y = Math.Round(y / 8) * 8 } : r with { X = Math.Round(x), Y = Math.Round(y) };
-
-    private static void MoveExitTo(RoomEditor editor, int x, int y) => editor.EditExit("Move the exit", e =>
-        e with { X = Math.Clamp(x, 0, editor.Room.Width - e.Width), Y = Math.Clamp(y, 0, editor.Room.Height - e.Height) });
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
@@ -407,7 +445,7 @@ public sealed class RoomCanvas : Control
         var was = _drag;
         _drag = Drag.None;
         Cursor = null;
-        if (finish && was is Drag.Box or Drag.NewExit) FinishBox(editor, was == Drag.NewExit);
+        if (finish && was is Drag.Box or Drag.NewThing) FinishBox(editor, was == Drag.NewThing);
         editor.Studio.Session!.EndGroup();
         editor.Studio.RefreshCommands();
         InvalidateVisual();
@@ -417,7 +455,7 @@ public sealed class RoomCanvas : Control
     {
         var area = Area.Between(_anchor.X, _anchor.Y, _cursor.X, _cursor.Y).Within(editor.Room.Width, editor.Room.Height);
         if (area.Width == 0 || area.Height == 0) return;
-        if (newExit) editor.AddExit(area);
+        if (newExit) { if (editor.Adding.IsArea) editor.AddArea(area); else editor.AddExit(area); }
         else if (editor.Tool == Tool.Select) editor.Selection = area;
         else editor.Apply(Tool.Rectangle, RoomEdit.Cells(area), area.X, area.Y);
     }
@@ -492,14 +530,9 @@ public sealed class RoomCanvas : Control
             if (!editor.ReferenceLocked) editor.EditReference("Move the reference", r => Placed(r, r.X + by.X * size, r.Y + by.Y * size), "move");
             return;
         }
-        if (editor.Layer == Layer.Objects && editor.IsPlayerChosen)
+        if (editor.Layer == Layer.Objects && editor.PlaceOf(editor.Chosen) is { } place)
         {
-            editor.Studio.Edit("Move the player's start", p => ProjectEdit.SetPlayerStart(p, editor.RoomId, p.Settings.Player.X + by.X, p.Settings.Player.Y + by.Y), "player");
-            return;
-        }
-        if (editor.Layer == Layer.Objects && editor.Exit is { } exit)
-        {
-            MoveExitTo(editor, exit.X + by.X, exit.Y + by.Y);
+            editor.MoveChosenTo(place.X + by.X, place.Y + by.Y, "step");
             return;
         }
         if (extend && editor.Tool == Tool.Select && !_boxFromKeys) (_boxFromKeys, _anchor) = (true, _cursor);
@@ -526,7 +559,7 @@ public sealed class RoomCanvas : Control
             if (editor.Layer == Layer.Objects)
             {
                 BeginObjectDrag(editor);
-                bool found = _drag != Drag.NewExit;
+                bool found = _drag != Drag.NewThing;
                 _drag = Drag.None;
                 editor.Studio.Session!.EndGroup();
                 if (found) return;
@@ -545,7 +578,7 @@ public sealed class RoomCanvas : Control
     private void Escape(RoomEditor editor)
     {
         if (_boxFromKeys) _boxFromKeys = false;
-        else if (_drag is Drag.Box or Drag.NewExit) _drag = Drag.None;
+        else if (_drag is Drag.Box or Drag.NewThing) _drag = Drag.None;
         else if (editor.Stamp is not null) editor.Stamp = null;
         else (editor.Selection, editor.Chosen) = (null, ObjectChoice.None);
         InvalidateVisual();

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Ggs.Core.Editing;
 
 /// <summary>
@@ -77,6 +79,19 @@ public sealed class EditSession(Project project)
         _mergeKey = null;
     }
 
+    /// <summary>Takes in the scripts as they are on disk. They are the user's own files, not part of undo or of unsaved changes.</summary>
+    public void SetScripts(IReadOnlyDictionary<string, string> scripts)
+    {
+        if (scripts.Count == Project.Scripts.Count && scripts.All(s => Project.Scripts.GetValueOrDefault(s.Key) == s.Value)) return;
+        Replace(Project with { Scripts = scripts.ToImmutableSortedDictionary(StringComparer.Ordinal) });
+    }
+
+    private void Replace(Project same)
+    {
+        if (!IsChanged) _saved = same;
+        Project = same;
+    }
+
     private void Push(Project before, string label)
     {
         _past.AddLast(new Step(before, label));
@@ -87,6 +102,7 @@ public sealed class EditSession(Project project)
     {
         var before = Project;
         Project = target;
+        if (!ReferenceEquals(target.Scripts, before.Scripts)) Replace(target with { Scripts = before.Scripts });
         Changed?.Invoke(before);
     }
 }

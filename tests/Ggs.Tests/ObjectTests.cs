@@ -16,8 +16,8 @@ public class ObjectTests
         return p with
         {
             Settings = p.Settings with { Player = p.Settings.Player with { X = x, Y = y } },
-            Sprites = p.Sprites.Add("crate", box),
-            Objects = p.Objects.Add("crate", new("Crate", "crate", Pushable: true)),
+            Sprites = p.Sprites.SetItem("crate", box),
+            Objects = p.Objects.SetItem("crate", new("Crate", "crate", Pushable: true)),
             Rooms = p.Rooms.SetItem("porch", porch),
         };
     }

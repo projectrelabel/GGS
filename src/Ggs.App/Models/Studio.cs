@@ -10,7 +10,7 @@ using Ggs.Emulation;
 
 namespace Ggs.App.Models;
 
-public enum Section { Rooms, Build }
+public enum Section { Rooms, Events, Code, Build }
 
 /// <summary>The open project and everything that can be done with it as a whole.</summary>
 public sealed partial class Studio : ObservableObject, IDisposable
@@ -24,6 +24,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         Settings = settings;
         Rooms = new RoomEditor(this);
+        Events = new EventEditor(this);
+        Code = new CodeEditor(this);
         Commands = CreateCommands();
         _recoveryTimer = new(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => KeepRecoveryCopy());
         _recoveryTimer.Stop();
@@ -32,6 +34,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public AppSettings Settings { get; }
     public IShell Shell { get; set; } = null!;
     public RoomEditor Rooms { get; }
+    public EventEditor Events { get; }
+    public CodeEditor Code { get; }
     public ImmutableArray<Command> Commands { get; }
 
     public EditSession? Session { get; private set; }
@@ -40,12 +44,14 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public bool IsOpen => Session is not null;
     public string ProjectName => Session?.Project.Settings.Name ?? "GGS";
     public string WindowTitle => Session is null ? "GGS" : $"{ProjectName}{(Session.IsChanged ? "*" : "")} - GGS";
-    public string Context => Section == Section.Build ? "Build" : Session is null ? "" : Rooms.RoomName;
+    public string Context => Session is null ? "" : Section switch { Section.Rooms => Rooms.RoomName, Section.Events => Events.SheetName, Section.Code => Code.Title, _ => "Build" };
     public string SavedText => Session is null ? "" : Session.IsChanged ? "Not saved yet" : "Saved";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsBuild), nameof(Context))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsEvents), nameof(IsCode), nameof(IsBuild), nameof(Context))]
     public partial Section Section { get; set; }
     public bool IsRooms { get => Section == Section.Rooms; set { if (value) Section = Section.Rooms; } }
+    public bool IsEvents { get => Section == Section.Events; set { if (value) Section = Section.Events; } }
+    public bool IsCode { get => Section == Section.Code; set { if (value) Section = Section.Code; } }
     public bool IsBuild { get => Section == Section.Build; set { if (value) Section = Section.Build; } }
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(TargetName), nameof(TargetIndex))] public partial Target Target { get; set; }
@@ -99,7 +105,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         if (await Task.Run(() => Recovery.Read(folder)) is { } recovered)
         {
             var answer = await Shell.AskAsync("Bring back unsaved work?", "GGS closed before the last changes were saved. You can undo this afterwards.", "Bring it back", "Discard it");
-            if (answer == Answer.Yes) Edit("Bring back unsaved work", _ => recovered);
+            if (answer == Answer.Yes) Edit("Bring back unsaved work", now => recovered with { Scripts = now.Scripts });
             else if (answer == Answer.No) Recovery.Clear(folder);
         }
         return null;
@@ -134,6 +140,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         Target = Project.Settings.Targets[0];
         Settings.Remember(folder);
         Rooms.Open(Project.Settings.Player.Room);
+        Code.Load();
         Section = Section.Rooms;
         RefreshAll(null);
     }
@@ -159,6 +166,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     private void RefreshAll(Project? before)
     {
         Rooms.RefreshAll();
+        Events.Refresh();
         ProjectChanged?.Invoke(before);
         OnPropertyChanged(string.Empty);
         RefreshCommands();
@@ -194,6 +202,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         if (Session is not { } session || Folder is not { } folder) return false;
         session.EndGroup();
+        if (!await Code.WriteAsync()) return false;
         _recoveryTimer.Stop();
         await _recoveryWrite;
         var (project, previous) = (session.Project, session.LastSaved);
@@ -235,10 +244,14 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public async Task<BuildResult?> BuildAsync(Project? from = null)
     {
         if (Session is null || Folder is not { } folder) return null;
+        if (!await Code.WriteAsync()) return null;
         _build?.Cancel();
         var mine = _build = new CancellationTokenSource();
-        var project = from ?? Project;
         var edited = Project;
+        var project = from ?? Project;
+        // Scripts may have been changed in another program since the project was opened.
+        try { project = project with { Scripts = await Task.Run(() => ProjectStore.ReadScripts(folder)) }; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Notify($"The scripts could not be read: {e.Message}", isError: true); return null; }
         (IsBuilding, BuildWorked, Status) = (true, null, "Building");
         RefreshCommands();
         try
@@ -330,6 +343,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             string id = Path.GetFileNameWithoutExtension(file);
             if (Project.Rooms.ContainsKey(id)) Rooms.Open(id);
         }
+        else if (problem.File is { } events && events.StartsWith("events/", StringComparison.Ordinal) && IsOpen) Events.Open(Path.GetFileNameWithoutExtension(events));
+        else if (problem.File is { } script && script.StartsWith("scripts/", StringComparison.Ordinal) && IsOpen) Code.Open(Path.GetFileNameWithoutExtension(script), problem.Line);
         else if (problem.File == ProjectStore.ProjectFile && IsOpen)
         {
             Rooms.Open(Project.Settings.Player.Room);
@@ -350,8 +365,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             Play = new("Play", "Play", () => PlayAsync(), Ready, new(Key.F5)),
             PlayHere = new("Play from this room", "Flag", () => PlayAsync(Rooms.RoomId), Ready, new(Key.F6)),
             Build = new("Build ROM", "Build", async () => { if (await BuildAsync() is { Succeeded: true }) Section = Section.Build; }, Ready, new(Key.B, ctrl)),
-            Undo = new("Undo", "Undo", () => Session!.Undo(), () => Session?.CanUndo == true, new(Key.Z, ctrl)),
-            Redo = new("Redo", "Redo", () => Session!.Redo(), () => Session?.CanRedo == true, new(Key.Y, ctrl)),
+            Undo = new("Undo", "Undo", () => Session!.Undo(), () => Session?.CanUndo == true && Section != Section.Code, new(Key.Z, ctrl)),
+            Redo = new("Redo", "Redo", () => Session!.Redo(), () => Session?.CanRedo == true && Section != Section.Code, new(Key.Y, ctrl)),
             Save = new("Save", "Save", async () => { await SaveAsync(); }, () => Session?.IsChanged == true, new(Key.S, ctrl)),
             New = new("New project", "Plus", () => Shell.ShowDialogAsync(new NewProjectDialog(this)), null, new(Key.N, ctrl)),
             Open = new("Open project", "Folder", async () =>
@@ -370,7 +385,11 @@ public sealed partial class Studio : ObservableObject, IDisposable
             new("Copy selection", "Copy", Rooms.CopySelection, () => InRooms() && Rooms.Selection is not null, new(Key.C, ctrl)),
             new("Show or hide the reference image", "Eye", () => Rooms.ReferenceVisible = !Rooms.ReferenceVisible, () => InRooms() && Rooms.HasReference, new(Key.H, ctrl)),
             new("Go to rooms", "Rooms", () => Section = Section.Rooms, Ready, new(Key.D1, ctrl)),
-            new("Go to build", "Build", () => Section = Section.Build, Ready, new(Key.D2, ctrl)),
+            new("Go to events", "Events", () => Section = Section.Events, Ready, new(Key.D3, ctrl)),
+            new("Go to code", "Code", () => Section = Section.Code, Ready, new(Key.D5, ctrl)),
+            new("Go to build", "Build", () => Section = Section.Build, Ready, new(Key.D6, ctrl)),
+            new("New event", "Plus", () => Events.Add(Rooms.RoomId), Ready),
+            new("New script", "Plus", () => Code.AddAsync(), Ready),
         ];
     }
 
@@ -387,7 +406,12 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command ProjectDetails { get; private set; } = null!;
     public Command FullMap { get; private set; } = null!;
 
-    partial void OnSectionChanged(Section value) => RefreshCommands();
+    partial void OnSectionChanged(Section oldValue, Section newValue)
+    {
+        if (oldValue == Section.Code) _ = Code.WriteAsync();
+        if (newValue == Section.Code) Code.Load();
+        RefreshCommands();
+    }
     partial void OnTargetChanged(Target value)
     {
         if (BuildWorked is not null) (BuildWorked, Status) = (null, "Not built for this console yet");
