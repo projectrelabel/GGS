@@ -12,9 +12,10 @@
     </StackPanel>
     <StackPanel Spacing="8">
       <TextBlock Classes="title" Text="See how it is done" />
-      <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Tidewick Annex is a finished game in five rooms. You get your own copy to play and take apart." />
+      <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Two finished games to play and take apart. You get your own copy. Clockwork Fair uses everything GGS can do. Tidewick Annex is a longer look at puzzles and scripts." />
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Name="Example" Command="{Binding Example}">Open the example game</Button>
+        <Button Name="FairButton" Command="{Binding OpenFair}">Open Clockwork Fair</Button>
+        <Button Name="AnnexButton" Command="{Binding OpenAnnex}">Open Tidewick Annex</Button>
         <Button Classes="quiet" Command="{Binding Guide}">User guide</Button>
       </StackPanel>
     </StackPanel>

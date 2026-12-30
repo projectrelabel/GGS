@@ -177,25 +177,27 @@ public sealed partial class Studio : ObservableObject, IDisposable
         return await OpenAsync(folder);
     }
 
-    public static string DemoFolder => Path.Combine(AppContext.BaseDirectory, "demo");
+    /// <summary>The finished games that come with the studio, by the names of their folders.</summary>
+    public const string Fair = "clockwork-fair", Annex = "tidewick-annex";
+    public static string ExampleFolder(string example) => Path.Combine(AppContext.BaseDirectory, "examples", example);
     /// <summary>Where new projects go unless the user chooses another place.</summary>
     public static string ProjectsFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) is { Length: > 0 } documents ? documents
         : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "GGS projects");
 
-    /// <summary>Opens the player's own copy of the finished example game, making it the first time.</summary>
-    public async Task<string?> OpenDemoAsync(string parent)
+    /// <summary>Opens the user's own copy of a finished example game, making it the first time.</summary>
+    public async Task<string?> OpenExampleAsync(string parent, string example)
     {
-        string folder = Path.Combine(parent, "tidewick-annex");
+        string folder = Path.Combine(parent, example), original = ExampleFolder(example);
         if (!Directory.Exists(folder))
             try
             {
                 // File by file, because saving a project leaves scripts to the user.
                 await Task.Run(() =>
                 {
-                    if (!Directory.Exists(DemoFolder)) throw new IOException("the example is missing. Reinstall GGS.");
-                    foreach (string file in Directory.EnumerateFiles(DemoFolder, "*", SearchOption.AllDirectories))
+                    if (!Directory.Exists(original)) throw new IOException("the example is missing. Reinstall GGS.");
+                    foreach (string file in Directory.EnumerateFiles(original, "*", SearchOption.AllDirectories))
                     {
-                        string to = Path.Combine(folder, Path.GetRelativePath(DemoFolder, file));
+                        string to = Path.Combine(folder, Path.GetRelativePath(original, file));
                         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
                         File.Copy(file, to);
                     }
@@ -204,6 +206,11 @@ public sealed partial class Studio : ObservableObject, IDisposable
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"The example could not be copied: {e.Message}"; }
         return await OpenAsync(folder);
+    }
+
+    private async Task ShowExampleAsync(string example)
+    {
+        if (await OpenExampleAsync(ProjectsFolder, example) is { } error) Shell.Notify(error, isError: true);
     }
 
     private void Attach(string folder, EditSession session)
@@ -533,7 +540,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             {
                 if (await Shell.PickFolderAsync("Open a GGS project folder") is { } folder && await OpenAsync(folder) is { } error) Shell.Notify(error, isError: true);
             }, null, new(Key.O, ctrl)),
-            Example = new("Open the example game", "Play", async () => { if (await OpenDemoAsync(ProjectsFolder) is { } error) Shell.Notify(error, isError: true); }),
+            OpenFair = new("Open the example game Clockwork Fair", "Play", () => ShowExampleAsync(Fair)),
+            OpenAnnex = new("Open the example game Tidewick Annex", "Play", () => ShowExampleAsync(Annex)),
             Guide = new("User guide", "Info", () => Shell.ShowGuide(), null, new(Key.F1)),
             Search = new("Search everything", "Search", () => Shell.ShowDialogAsync(new SearchDialog(this)), null, new(Key.K, ctrl)),
             Preferences = new("Preferences", "Settings", async () => { await Shell.ShowDialogAsync(new PreferencesDialog(this)); Settings.Save(); }, null, new(Key.OemComma, ctrl)),
@@ -589,7 +597,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command Save { get; private set; } = null!;
     public Command New { get; private set; } = null!;
     public Command Open { get; private set; } = null!;
-    public Command Example { get; private set; } = null!;
+    public Command OpenFair { get; private set; } = null!;
+    public Command OpenAnnex { get; private set; } = null!;
     public Command Guide { get; private set; } = null!;
     public Command Search { get; private set; } = null!;
     public Command Preferences { get; private set; } = null!;

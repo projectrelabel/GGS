@@ -8,6 +8,13 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.3.1",
+        [
+            ("A second example game", "Clockwork Fair uses everything GGS can do, in six rooms. Open it from the welcome screen, then look at how each part is made."),
+            ("Busy rooms run faster", "Rooms with many objects could slow a game down to half speed. The engine now does the same work in much less time. Build a game again to give it the new engine."),
+            ("A fairer sprite check", "\"Sprites on a line\" now knows which objects walls keep apart, so it warns about fewer rooms that are fine."),
+            ("Tidewick Annex on the map", "Its rooms were too far apart to see on the full map. A new copy of the game has them side by side."),
+        ]),
         new("0.3.0",
         [
             ("Things that move", "Objects can wander, walk a path that you draw, or follow the player."),
@@ -22,8 +29,8 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
         ]),
     ];
 
-    /// <summary>The versions that are new to someone who last used this one. Null is a version from before GGS kept count.</summary>
-    public static ImmutableArray<News> Since(string? last) => Parse(last) is not { } seen ? [All[0]] : [.. All.Where(n => Parse(n.Version) > seen)];
+    /// <summary>The versions that are new to someone who last used this one. Null is 0.2.0 or older, from before GGS kept count.</summary>
+    public static ImmutableArray<News> Since(string? last) => [.. All.Where(n => Parse(n.Version) > (Parse(last) ?? new(0, 2, 0)))];
 
     private static Version? Parse(string? version) => System.Version.TryParse(version?.Split('-', '+')[0], out var v) ? v : null;
 }

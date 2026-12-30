@@ -45,8 +45,9 @@ jobs:
         run: dotnet test Ggs.slnx -c Release --no-build
       - name: Build the sample game
         run: dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll build samples/first-steps --out roms
-      - name: Export the demo
-        run: dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll export samples/tidewick-annex --out roms
+      - name: Export the example games
+        shell: bash
+        run: for game in clockwork-fair tidewick-annex; do dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll export samples/$game --out roms || exit 1; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -81,16 +82,18 @@ jobs:
           $setup = Get-ChildItem dist/*Setup.exe | Select-Object -First 1
           Start-Process $setup.FullName -ArgumentList '--silent' -Wait
           $app = "$env:LOCALAPPDATA/GgsStudio/current"
-          foreach ($file in 'Ggs.App.exe', 'ggs.exe', 'ggs-emuhost.exe', 'LICENSE', 'THIRD_PARTY.md', 'starter/project.json', 'demo/project.json') {
+          foreach ($file in 'Ggs.App.exe', 'ggs.exe', 'ggs-emuhost.exe', 'LICENSE', 'THIRD_PARTY.md', 'starter/project.json', 'examples/clockwork-fair/project.json', 'examples/tidewick-annex/project.json') {
             if (-not (Test-Path "$app/$file")) { throw "$file was not installed" }
           }
-      - name: Build the demo with the installed copy
+      - name: Build the examples with the installed copy
         run: |
           $app = "$env:LOCALAPPDATA/GgsStudio/current"
           & "$app/ggs.exe" toolchain install
           if ($LASTEXITCODE) { throw 'The compiler was not installed' }
-          & "$app/ggs.exe" export "$app/demo" --out exported
-          if ($LASTEXITCODE) { throw 'The demo was not built' }
+          foreach ($game in 'clockwork-fair', 'tidewick-annex') {
+            & "$app/ggs.exe" export "$app/examples/$game" --out exported
+            if ($LASTEXITCODE) { throw "$game was not built" }
+          }
           Get-ChildItem exported
       - name: Start the installed studio
         run: |
@@ -102,7 +105,7 @@ jobs:
             [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
             $picture.Save("$PWD/windows/$name.png")
           }
-          Copy-Item -Recurse "$env:LOCALAPPDATA/GgsStudio/current/demo" project
+          Copy-Item -Recurse "$env:LOCALAPPDATA/GgsStudio/current/examples/clockwork-fair" project
           foreach ($start in @{ name = 'welcome'; with = $null }, @{ name = 'demo'; with = "`"$PWD/project`"" }) {
             $studio = if ($start.with) { Start-Process "$env:LOCALAPPDATA/GgsStudio/current/Ggs.App.exe" -ArgumentList $start.with -PassThru } else { Start-Process "$env:LOCALAPPDATA/GgsStudio/current/Ggs.App.exe" -PassThru }
             Start-Sleep 15
@@ -127,8 +130,8 @@ jobs:
           "$before became $(Version)"
           if ((Version) -notlike '9.9.9*') { Get-Content "$env:LOCALAPPDATA/GgsStudio/velopack.log" -Tail 40 -ErrorAction SilentlyContinue; throw 'The update was not installed' }
           $app = "$env:LOCALAPPDATA/GgsStudio/current"
-          & "$app/ggs.exe" export "$app/demo" --out exported-after
-          if ($LASTEXITCODE) { throw 'The updated copy did not build the demo' }
+          & "$app/ggs.exe" export "$app/examples/clockwork-fair" --out exported-after
+          if ($LASTEXITCODE) { throw 'The updated copy did not build the example' }
           $again = Start-Process "$app/Ggs.App.exe" -ArgumentList '--update' -PassThru -Wait
           if ($again.ExitCode -ne 3) { throw "A second update said $($again.ExitCode), not that this is the newest" }
           $studio = Start-Process "$app/Ggs.App.exe" -PassThru

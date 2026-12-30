@@ -143,7 +143,11 @@ public class ScreenTests
         var before = Budget.Measure(plain, Target.GameGear).ToDictionary(l => l.Name);
         Assert.Equal(12, lines["Sprite tiles"].Used - before["Sprite tiles"].Used);
         Assert.True(lines["Background tiles"].Used - before["Background tiles"].Used >= "Tidewckanx".Length * 4);
-        Assert.Equal(4, lines["Sprites on a line"].Used - before["Sprites on a line"].Used);
+        // Counts are at the top of the picture, so they add to the rows there and not to a full row further down.
+        var empty = p.Rooms["porch"] with { Objects = [] };
+        Assert.Equal(2, Budget.SpritesOnALine(plain, empty));
+        Assert.Equal(6, Budget.SpritesOnALine(p, empty));
+        Assert.Equal(8, Budget.SpritesOnALine(p, empty, tens: true));
     }
 
     [Fact]

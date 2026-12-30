@@ -6,7 +6,7 @@
 
 - A Game Gear, a Master System, or both.
 - A flash cartridge for each, such as an EverDrive, that supports the Sega mapper and 8 KB of save memory.
-- The demo's ROMs: `dotnet run --project src/Ggs.Cli -- export samples/tidewick-annex`. They go to `samples/tidewick-annex/export`.
+- The ROMs of the example games: `dotnet run --project src/Ggs.Cli -- export samples/tidewick-annex`, and the same with `samples/clockwork-fair`. They go to `export` in the game's folder.
 
 Write down the console's model, its region, and the flash cartridge. A Master System sold in Europe usually runs at 50 Hz, which makes the game about 17% slower. That is expected.
 

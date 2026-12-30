@@ -64,7 +64,8 @@ public static class Budget
     /// can get there, the player, and the counts on screen where they can be over that row. Things are two sprites wide.
     /// The game relies on this never being too low, because it draws a room that stays within the limit in a simpler way.
     /// </summary>
-    public static int SpritesOnALine(Project project, Room room, Target target = Target.GameGear)
+    /// <param name="tens">Whether the counts may be over 9, which takes a third sprite in each corner.</param>
+    public static int SpritesOnALine(Project project, Room room, Target target = Target.GameGear, bool tens = false)
     {
         var rows = new int[room.Height + 2];
         var open = Open(project, room);
@@ -80,7 +81,7 @@ public static class Budget
         {
             // They cover 16 pixels from the fourth line of the picture, wherever the picture is in the room.
             int view = HardwareProfile.For(target).ViewHeight / 8, over = Math.Max(0, (view - room.Height) / 2), scroll = Math.Max(0, room.Height - view);
-            for (int y = Math.Max(0, -over); y <= 2 - over + scroll && y < room.Height; y++) rows[y] += (Math.Min(project.Hud.Length, HudItem.Most) + 1) / 2 * 2;
+            for (int y = Math.Max(0, -over); y <= 2 - over + scroll && y < room.Height; y++) rows[y] += (Math.Min(project.Hud.Length, HudItem.Most) + 1) / 2 * (tens ? 3 : 2);
         }
         return rows.Max();
     }

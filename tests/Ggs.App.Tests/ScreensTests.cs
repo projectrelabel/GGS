@@ -185,9 +185,9 @@ public class ScreensTests
     public async Task A_project_from_the_version_before_opens_and_the_original_is_kept()
     {
         string folder = Path.Combine(Path.GetTempPath(), "ggs-old-" + Guid.NewGuid().ToString("n"));
-        foreach (string file in Directory.EnumerateFiles(Studio.DemoFolder, "*", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(Studio.ExampleFolder(Studio.Annex), "*", SearchOption.AllDirectories))
         {
-            string to = Path.Combine(folder, Path.GetRelativePath(Studio.DemoFolder, file));
+            string to = Path.Combine(folder, Path.GetRelativePath(Studio.ExampleFolder(Studio.Annex), file));
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             if (file.EndsWith(".json")) File.WriteAllText(to, File.ReadAllText(file).Replace("\"format\": 2", "\"format\": 1"));
             else File.Copy(file, to);
@@ -226,15 +226,16 @@ public class ScreensTests
     public async Task News_is_told_once_after_an_update_and_never_to_a_new_user()
     {
         Assert.Equal(Updates.Version, News.All[0].Version);
-        Assert.Equal(["0.3.0"], News.Since("0.2.0").Select(n => n.Version));
-        Assert.Equal(["0.3.0"], News.Since(null).Select(n => n.Version)); // 0.2.0 and older did not say
-        Assert.Equal(["0.3.0", "0.2.0"], News.Since("0.1.0").Select(n => n.Version));
-        Assert.Empty(News.Since("0.3.0"));
+        Assert.Equal(["0.3.1", "0.3.0"], News.Since("0.2.0").Select(n => n.Version));
+        Assert.Equal(["0.3.1", "0.3.0"], News.Since(null).Select(n => n.Version)); // 0.2.0 and older did not say
+        Assert.Equal(["0.3.1", "0.3.0", "0.2.0"], News.Since("0.1.0").Select(n => n.Version));
+        Assert.Equal(["0.3.1"], News.Since("0.3.0").Select(n => n.Version));
+        Assert.Empty(News.Since("0.3.1"));
 
         await using var desk = await Desk.OpenAsync(project: false);
         var shown = desk.Studio.ShowNewsAsync();
         desk.Settle();
-        Assert.Equal("What's new in GGS 0.3.0", ((NewsDialog)desk.Get<NewsView>().DataContext!).Title);
+        Assert.Equal("What's new in GGS", ((NewsDialog)desk.Get<NewsView>().DataContext!).Title);
         desk.Shot("news");
         desk.Press(Key.Enter);
         await shown;

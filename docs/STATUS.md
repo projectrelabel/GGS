@@ -96,3 +96,13 @@ Limits by design, for now:
 - Listening to the music and sounds.
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
+
+## Version 0.3.1: done
+
+Works, checked by automated tests:
+- Clockwork Fair, a second example in six rooms. One test plays it from its title to its ending in an emulator on both consoles. Another fails if the studio has an event, movement, pace, touch action, kind of sound or screen that the game does not use.
+- The welcome screen opens both examples.
+- The engine does its work for every object in much less time. The busiest room of Clockwork Fair ran at half speed before. A test now checks that every room of both examples keeps up.
+- "Sprites on a line" counts row by row, and knows where walls keep objects.
+
+Not checked: how the new music and sounds sound to a person, and the game on real consoles.

@@ -156,9 +156,22 @@ The limit people meet first is sprites on a line: eight, each 8 pixels wide. The
 
 An emulator is not a console. Try the files on real hardware before you make cartridges.
 
-## The example game
+## The example games
 
-**Open the example game**, on the welcome screen, gives you your own copy of Tidewick Annex. Its five rooms use everything in this guide:
+The welcome screen opens your own copy of two finished games.
+
+**Clockwork Fair** uses every kind of event, movement, sound and screen in this guide at least once. Look here to see how something is done:
+
+- **Fair gate**: a bear that wanders, a coin that comes back, saving and loading, chance, lamps that blink on a timer, and a picture to draw over.
+- **Midway**: a room larger than the screen, locked doors, music that changes in one area, a cannon and a boat that move the player, and a hedge that can be walked through.
+- **Workshop**: parcels to push onto plates, a lever that puts them back, and a button that ends the game.
+- **Ghost train**: a soldier on a path, a ghost that follows the player, and a lever that stops a cart.
+- **Arcade**: a puzzle in C, and a jukebox.
+- **Big wheel**: a script that ends the game with a show.
+
+Two sheets of events work in every room: one gives prizes for coins and springs, and one starts a room again with button 2.
+
+**Tidewick Annex** is a darker game of puzzles in five rooms:
 
 - **Coat room**: words, a lever and a door.
 - **Ballast store**: two plates, with a variable that counts them.

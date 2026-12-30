@@ -336,12 +336,16 @@ static void draw_hud(void) {
 
 #define PLAYER_VISIBLE (player_shown && !(ggs_state.hurt & 4))
 
+static void draw_from(unsigned char i, unsigned char count) {
+  const ggs_object *o = &ggs_objects[i];
+  for (; count; count--, o++) if (!o->hidden) draw_object(o);
+}
+
 static void draw_player(void) {
   unsigned char x = (unsigned char)(VIEW_X + origin_x + ggs_state.x - camera_x);
   unsigned char y = (unsigned char)(VIEW_Y + origin_y + ggs_state.y - camera_y);
   unsigned char frame = ggs_player_frames[ggs_state.facing * 2 + (moving ? ((ggs_state.ticks >> 3) & 1) : 0)];
   unsigned char tile = frame << 2;
-  unsigned char i;
   draw_x = (unsigned char)(VIEW_X + origin_x - 15);
   draw_y = (unsigned char)(VIEW_Y + origin_y - 15);
   SMS_initSprites();
@@ -351,17 +355,14 @@ static void draw_player(void) {
   /* The console draws only eight sprites on a line, and leaves out the last ones. Where that
      could happen the player goes first, and the others take turns, so that nothing is unseen. */
   if (room->crowded) {
-    unsigned char n = room->object_count;
-    i = ggs_state.ticks % n;
-    if (PLAYER_VISIBLE) { SMS_addSprite(x, y, tile); SMS_addSprite(x + 8, y, tile + 2); }
-    for (; n; n--) {
-      if (!ggs_objects[i].hidden) draw_object(&ggs_objects[i]);
-      if (++i == room->object_count) i = 0;
-    }
+    unsigned char first = ggs_state.ticks % room->object_count;
+    if (PLAYER_VISIBLE) SMS_addTwoAdjoiningSprites(x, y, tile);
+    draw_from(first, room->object_count - first);
+    draw_from(0, first);
     return;
   }
   draw_objects(1);
-  if (PLAYER_VISIBLE) { SMS_addSprite(x, y, tile); SMS_addSprite(x + 8, y, tile + 2); }
+  if (PLAYER_VISIBLE) SMS_addTwoAdjoiningSprites(x, y, tile);
   draw_objects(0);
 }
 
