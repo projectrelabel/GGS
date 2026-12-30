@@ -1,0 +1,439 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace Ggs.Core;
+
+public sealed record LoadResult(Project? Project, ImmutableArray<Diagnostic> Diagnostics, bool NeedsMigration);
+
+/// <summary>Reads and writes the project folder. File names are the identifiers used everywhere else.</summary>
+public static partial class ProjectStore
+{
+    public const string ProjectFile = "project.json";
+    /// <summary>Generated code, build output and recovery copies. Never holds anything the user made.</summary>
+    public const string WorkFolder = ".ggs";
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        NewLine = "\n",
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    [GeneratedRegex("^[a-z][a-z0-9-]{0,39}$")]
+    private static partial Regex IdPattern();
+    public static bool IsValidId(string id) => IdPattern().IsMatch(id);
+
+    // ---- File shapes. Property order here is the order in the file.
+
+    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null);
+    private sealed record PlayerDto(string Sprite, string Room, int X, int Y);
+    private sealed record PaletteDto(int Format, string[] GameGear, string[] MasterSystem);
+    private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles);
+    private sealed record TileDto(string? Name = null, bool? Solid = null);
+    private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations);
+    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null);
+    private sealed record ExitDto(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
+
+    // ---- Loading
+
+    public static LoadResult Load(string folder, Migrator? migrator = null)
+    {
+        var loader = new Loader(folder, migrator ?? Migrator.Default);
+        var project = loader.Load();
+        return new(project, [.. loader.Problems], loader.Migrated);
+    }
+
+    private sealed class Loader(string folder, Migrator migrator)
+    {
+        public readonly List<Diagnostic> Problems = [];
+        public bool Migrated;
+
+        private void Error(string code, string file, string message, string? fix = null, int? line = null) =>
+            Problems.Add(new(Severity.Error, code, message, file, line, fix));
+
+        public Project? Load()
+        {
+            if (!File.Exists(Path.Combine(folder, ProjectFile)))
+            {
+                Error("GGS001", ProjectFile, "There is no GGS project in this folder.");
+                return null;
+            }
+            var dto = Read<ProjectDto>("project", ProjectFile);
+            var palettes = LoadAll<PaletteDto, Palette>("palettes", "palette", ToPalette);
+            var tilesets = LoadAll<TilesetDto, Tileset>("tiles", "tileset", (d, f) => ToTileset(d, f, palettes));
+            var sprites = LoadAll<SpriteDto, Sprite>("sprites", "sprite", (d, f) => ToSprite(d, f, palettes));
+            var rooms = LoadAll<RoomDto, Room>("rooms", "room", (d, f) => ToRoom(d, f, tilesets));
+            var settings = dto is null ? null : ToSettings(dto);
+            return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms);
+        }
+
+        private T? Read<T>(string kind, string file) where T : class
+        {
+            try
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(folder, file));
+                if (JsonNode.Parse(bytes) is not JsonObject json)
+                {
+                    Error("GGS002", file, "The file should contain a JSON object.");
+                    return null;
+                }
+                // Read untouched files from their bytes so that error messages carry real line numbers.
+                bool changed = migrator.Migrate(kind, json, file);
+                Migrated |= changed;
+                return changed ? json.Deserialize<T>(Json) : JsonSerializer.Deserialize<T>(bytes, Json);
+            }
+            catch (JsonException e)
+            {
+                Error("GGS002", file, $"The file could not be read: {e.Message.Split(" Path:")[0]}", line: (int?)e.LineNumber + 1);
+            }
+            catch (ProjectException e) { Problems.Add(e.Diagnostic); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error("GGS003", file, e.Message); }
+            return null;
+        }
+
+        private ImmutableSortedDictionary<string, T> LoadAll<TDto, T>(string sub, string kind, Func<TDto, string, T?> convert)
+            where TDto : class where T : class
+        {
+            var items = ImmutableSortedDictionary.CreateBuilder<string, T>(StringComparer.Ordinal);
+            string path = Path.Combine(folder, sub);
+            if (!Directory.Exists(path)) return items.ToImmutable();
+            foreach (string full in Directory.GetFiles(path, "*.json").Order(StringComparer.Ordinal))
+            {
+                string id = Path.GetFileNameWithoutExtension(full), file = $"{sub}/{Path.GetFileName(full)}";
+                if (!IsValidId(id))
+                {
+                    Error("GGS004", file, "File names can use lower-case letters, digits and hyphens, starting with a letter.");
+                    continue;
+                }
+                if (Read<TDto>(kind, file) is { } dto && convert(dto, file) is { } item) items.Add(id, item);
+            }
+            return items.ToImmutable();
+        }
+
+        private ProjectSettings? ToSettings(ProjectDto d)
+        {
+            if (!DateOnly.TryParseExact(d.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            {
+                Error("GGS005", ProjectFile, $"\"{d.Date}\" is not a date like 2026-12-31.");
+                return null;
+            }
+            return new()
+            {
+                Name = d.Name, Author = d.Author ?? "", Version = d.Version ?? "0.1", Date = date,
+                Targets = [.. d.Targets.Distinct()], Player = new(d.Player.Sprite, d.Player.Room, d.Player.X, d.Player.Y),
+            };
+        }
+
+        private Palette? ToPalette(PaletteDto d, string file)
+        {
+            ImmutableArray<Rgb>? Parse(string[] texts, HardwareProfile hw)
+            {
+                if (texts.Length != HardwareProfile.ColoursPerPalette)
+                {
+                    Error("GGS020", file, $"The {hw.DisplayName} palette has {texts.Length} colours; it needs exactly 16.");
+                    return null;
+                }
+                var colours = ImmutableArray.CreateBuilder<Rgb>(16);
+                foreach (string text in texts)
+                {
+                    if (!Rgb.TryParse(text, out var c)) Error("GGS021", file, $"\"{text}\" is not a colour like #fd6 or #ffaa55.");
+                    else if (!hw.CanShow(c)) Error("GGS022", file, $"{hw.DisplayName} cannot show {text}.", $"The nearest colour is {hw.Nearest(c)}.");
+                    colours.Add(c);
+                }
+                return colours.MoveToImmutable();
+            }
+            return Parse(d.GameGear, HardwareProfile.GameGear) is { } gg && Parse(d.MasterSystem, HardwareProfile.MasterSystem) is { } sms
+                ? new(gg, sms) : null;
+        }
+
+        /// <summary>Palette indexes for an image: taken as they are from indexed files, matched by colour otherwise.</summary>
+        private (PngImage Image, byte[] Indexes)? ReadImage(string file, string image, string paletteId, ImmutableSortedDictionary<string, Palette> palettes)
+        {
+            if (!palettes.TryGetValue(paletteId, out var palette))
+            {
+                Error("GGS030", file, $"There is no palette called \"{paletteId}\".");
+                return null;
+            }
+            if (Path.GetFileName(image) != image || !image.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            {
+                Error("GGS031", file, $"\"{image}\" should be the name of a PNG file in the same folder.");
+                return null;
+            }
+            string imageFile = $"{Path.GetDirectoryName(file)}/{image}";
+            try
+            {
+                var png = PngImage.Decode(File.ReadAllBytes(Path.Combine(folder, imageFile)));
+                byte[] indexes;
+                if (png.Indexes is not null) indexes = png.Indexes;
+                else
+                {
+                    indexes = new byte[png.Width * png.Height];
+                    for (int i = 0; i < indexes.Length; i++)
+                    {
+                        if (png.Rgba[i * 4 + 3] < 128) continue; // transparent is entry 0
+                        var c = new Rgb(png.Rgba[i * 4], png.Rgba[i * 4 + 1], png.Rgba[i * 4 + 2]);
+                        int match = palette.GameGear.IndexOf(c);
+                        if (match < 0) match = palette.MasterSystem.IndexOf(c);
+                        if (match < 0)
+                        {
+                            Error("GGS032", imageFile, $"The pixel at {i % png.Width}, {i / png.Width} is {c}, which is not in palette \"{paletteId}\".",
+                                "Save the image with an indexed palette, or change the colour.");
+                            return null;
+                        }
+                        indexes[i] = (byte)match;
+                    }
+                }
+                int high = Array.FindIndex(indexes, v => v > 15);
+                if (high >= 0)
+                {
+                    Error("GGS033", imageFile, $"The pixel at {high % png.Width}, {high / png.Width} uses palette entry {indexes[high]}; only 0 to 15 exist.");
+                    return null;
+                }
+                return (png, indexes);
+            }
+            catch (InvalidDataException e) { Error("GGS034", imageFile, e.Message); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error("GGS003", imageFile, e.Message); }
+            return null;
+        }
+
+        private Tileset? ToTileset(TilesetDto d, string file, ImmutableSortedDictionary<string, Palette> palettes)
+        {
+            if (ReadImage(file, d.Image, d.Palette, palettes) is not var (png, indexes)) return null;
+            if (png.Width % 8 != 0 || png.Height % 8 != 0)
+            {
+                Error("GGS035", file, $"The tile image is {png.Width}x{png.Height}; both sides must be multiples of 8.");
+                return null;
+            }
+            var pictures = TileConverter.Slice(indexes, png.Width, 8, 8);
+            if (d.Tiles.Length > pictures.Length)
+            {
+                Error("GGS036", file, $"{d.Tiles.Length} tiles are described but the image only holds {pictures.Length}.");
+                return null;
+            }
+            var names = new HashSet<string>();
+            foreach (string name in d.Tiles.Select(t => t.Name).OfType<string>())
+                if (!IsValidId(name)) Error("GGS037", file, $"\"{name}\" is not a usable tile name.", "Use lower-case letters, digits and hyphens.");
+                else if (!names.Add(name)) Error("GGS038", file, $"Two tiles are called \"{name}\".");
+            return new(d.Image, d.Palette, png.Width / 8,
+                [.. pictures.Select((p, i) => new Tile(d.Tiles.ElementAtOrDefault(i)?.Name, d.Tiles.ElementAtOrDefault(i)?.Solid ?? false, p))]);
+        }
+
+        private Sprite? ToSprite(SpriteDto d, string file, ImmutableSortedDictionary<string, Palette> palettes)
+        {
+            if (ReadImage(file, d.Image, d.Palette, palettes) is not var (png, indexes)) return null;
+            if (d.FrameWidth is < 8 or > 32 || d.FrameHeight is < 16 or > 32 || d.FrameWidth % 8 != 0 || d.FrameHeight % 16 != 0)
+            {
+                Error("GGS040", file, $"Frames of {d.FrameWidth}x{d.FrameHeight} are not supported.", "Use 8, 16, 24 or 32 wide and 16 or 32 high.");
+                return null;
+            }
+            if (png.Width % d.FrameWidth != 0 || png.Height % d.FrameHeight != 0)
+            {
+                Error("GGS041", file, $"The image is {png.Width}x{png.Height}, which does not divide into {d.FrameWidth}x{d.FrameHeight} frames.");
+                return null;
+            }
+            var frames = TileConverter.Slice(indexes, png.Width, d.FrameWidth, d.FrameHeight);
+            var animations = ImmutableSortedDictionary.CreateBuilder<string, ImmutableArray<Cell>>(StringComparer.Ordinal);
+            foreach (var (name, list) in d.Animations)
+            {
+                var cells = new List<Cell>();
+                foreach (string text in list)
+                    if (ParseCell(text, frames.Length, null) is { } cell) cells.Add(cell);
+                    else Error("GGS042", file, $"Animation \"{name}\" uses frame \"{text}\", which does not exist.", $"Frames run from #0 to #{frames.Length - 1}.");
+                if (list.Length == 0) Error("GGS043", file, $"Animation \"{name}\" has no frames.");
+                animations[name] = [.. cells];
+            }
+            return new(d.Image, d.Palette, d.FrameWidth, d.FrameHeight, frames, animations.ToImmutable());
+        }
+
+        private Room? ToRoom(RoomDto d, string file, ImmutableSortedDictionary<string, Tileset> tilesets)
+        {
+            if (!tilesets.TryGetValue(d.Tileset, out var tileset))
+            {
+                Error("GGS050", file, $"There is no tileset called \"{d.Tileset}\".");
+                return null;
+            }
+            int before = Problems.Count;
+            int height = d.Tiles.Length, width = height == 0 ? 0 : d.Tiles[0].Length;
+            if (width is < 1 or > HardwareProfile.MapColumns || height is < 1 or > HardwareProfile.MapRows)
+            {
+                Error("GGS051", file, $"The room is {width}x{height} tiles; it can be at most {HardwareProfile.MapColumns}x{HardwareProfile.MapRows}.");
+                return null;
+            }
+            var names = tileset.Tiles.Select((t, i) => (t.Name, i)).Where(t => t.Name is not null).ToDictionary(t => t.Name!, t => t.i);
+            var legend = ImmutableDictionary.CreateBuilder<char, Cell>();
+            foreach (var (symbol, text) in d.Legend)
+                if (symbol.Length != 1) Error("GGS052", file, $"Legend entry \"{symbol}\" should be a single character.");
+                else if (ParseCell(text, tileset.Tiles.Length, names) is { } cell) legend[symbol[0]] = cell;
+                else Error("GGS053", file, $"Legend entry \"{symbol}\" names \"{text}\", which is not in tileset \"{d.Tileset}\".");
+
+            var tiles = ImmutableArray.CreateBuilder<Cell>(width * height);
+            for (int y = 0; y < height; y++)
+            {
+                if (d.Tiles[y].Length != width)
+                {
+                    Error("GGS054", file, $"Row {y + 1} is {d.Tiles[y].Length} tiles wide, but row 1 is {width}.");
+                    return null;
+                }
+                foreach (char c in d.Tiles[y])
+                {
+                    if (!legend.TryGetValue(c, out var cell))
+                    {
+                        Error("GGS055", file, $"Row {y + 1} uses \"{c}\", which is not in the legend.");
+                        return null;
+                    }
+                    tiles.Add(cell);
+                }
+            }
+            ImmutableArray<bool?> solid = [];
+            if (d.Solid is not null)
+            {
+                if (d.Solid.Length != height || d.Solid.Any(r => r.Length != width || r.Any(c => c is not ('.' or '#' or 'o'))))
+                {
+                    Error("GGS056", file, "The \"solid\" rows must match the room size and use only . (as the tile), # (solid) and o (open).");
+                    return null;
+                }
+                solid = [.. d.Solid.SelectMany(r => r).Select(c => c switch { '#' => true, 'o' => (bool?)false, _ => null })];
+            }
+            return Problems.Count > before ? null : new()
+            {
+                Name = d.Name, Tileset = d.Tileset, Width = width, Height = height, Tiles = tiles.MoveToImmutable(), Solid = solid,
+                Exits = [.. (d.Exits ?? []).Select(e => new RoomExit(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],
+                Legend = legend.ToImmutable(),
+            };
+        }
+    }
+
+    /// <summary>Reads "wall", "#12" or a mirrored form such as "wall:x" or "#12:xy".</summary>
+    internal static Cell? ParseCell(string text, int count, IReadOnlyDictionary<string, int>? names)
+    {
+        var parts = text.Split(':');
+        if (parts.Length > 2 || parts.Length == 2 && parts[1] is not ("x" or "y" or "xy")) return null;
+        int index;
+        if (parts[0].StartsWith('#'))
+        {
+            if (!int.TryParse(parts[0].AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out index)) return null;
+        }
+        else if (names is null || !names.TryGetValue(parts[0], out index)) return null;
+        if (index >= count) return null;
+        string flips = parts.Length == 2 ? parts[1] : "";
+        return new(index, flips.Contains('x'), flips.Contains('y'));
+    }
+
+    // ---- Saving
+
+    /// <summary>Every file that makes up the project, as text or image bytes, keyed by path with forward slashes.</summary>
+    public static ImmutableSortedDictionary<string, byte[]> ToFiles(Project project)
+    {
+        var files = ImmutableSortedDictionary.CreateBuilder<string, byte[]>(StringComparer.Ordinal);
+        void Add<T>(string path, T dto) => files[path] = [.. JsonSerializer.SerializeToUtf8Bytes(dto, Json), (byte)'\n'];
+        const int f = Migrator.CurrentFormat;
+
+        var s = project.Settings;
+        Add(ProjectFile, new ProjectDto(f, s.Name, s.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            [.. s.Targets], new(s.Player.Sprite, s.Player.Room, s.Player.X, s.Player.Y), s.Author, s.Version));
+        foreach (var (id, p) in project.Palettes)
+            Add($"palettes/{id}.json", new PaletteDto(f, [.. p.GameGear.Select(c => c.ToShortString())], [.. p.MasterSystem.Select(c => c.ToString())]));
+        foreach (var (id, t) in project.Tilesets)
+        {
+            int described = t.Tiles.Length;
+            while (described > 0 && t.Tiles[described - 1] is { Name: null, Solid: false }) described--;
+            Add($"tiles/{id}.json", new TilesetDto(f, t.Image, t.Palette,
+                [.. t.Tiles.Take(described).Select(x => new TileDto(x.Name, x.Solid ? true : null))]));
+            files[$"tiles/{t.Image}"] = DrawSheet([.. t.Tiles.Select(x => x.Pixels)], 8, 8, t.Columns, project.Palettes[t.Palette]);
+        }
+        foreach (var (id, sprite) in project.Sprites)
+        {
+            Add($"sprites/{id}.json", new SpriteDto(f, sprite.Image, sprite.Palette, sprite.FrameWidth, sprite.FrameHeight,
+                sprite.Animations.ToDictionary(a => a.Key, a => a.Value.Select(c => $"#{c.Index}{c.Suffix}").ToArray())));
+            files[$"sprites/{sprite.Image}"] = DrawSheet(sprite.Frames, sprite.FrameWidth, sprite.FrameHeight, sprite.Frames.Length, project.Palettes[sprite.Palette]);
+        }
+        foreach (var (id, room) in project.Rooms) Add($"rooms/{id}.json", ToDto(room, project.Tilesets[room.Tileset]));
+        return files.ToImmutable();
+    }
+
+    private static byte[] DrawSheet(ImmutableArray<ImmutableArray<byte>> cells, int w, int h, int columns, Palette palette)
+    {
+        int width = columns * w, height = (cells.Length + columns - 1) / columns * h;
+        var pixels = new byte[width * height];
+        for (int i = 0; i < cells.Length; i++)
+            for (int p = 0; p < w * h; p++)
+                pixels[(i / columns * h + p / w) * width + i % columns * w + p % w] = cells[i][p];
+        return PngImage.EncodeIndexed(width, height, pixels, palette.GameGear);
+    }
+
+    private const string Symbols = ".#abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789~=+-*%&@!?/|<>()[]{}^_$;,:";
+
+    private static RoomDto ToDto(Room room, Tileset tileset)
+    {
+        string NameOf(Cell c) => (tileset.Tiles[c.Index].Name ?? $"#{c.Index}") + c.Suffix;
+        var used = room.Tiles.ToHashSet();
+        var symbols = new Dictionary<Cell, char>();
+        foreach (var (symbol, cell) in room.Legend.OrderBy(l => l.Key))
+            if (used.Contains(cell)) symbols.TryAdd(cell, symbol);
+        var taken = symbols.Values.ToHashSet();
+        // Rooms with very many different tiles continue into CJK ideographs, which are one character each and always printable.
+        var free = Symbols.Concat(Enumerable.Range(0x4E00, HardwareProfile.MapColumns * HardwareProfile.MapRows).Select(i => (char)i)).Where(c => !taken.Contains(c)).GetEnumerator();
+        foreach (var cell in room.Tiles)
+            if (!symbols.ContainsKey(cell)) { free.MoveNext(); symbols[cell] = free.Current; }
+
+        string[] Rows(Func<int, char> at) => [.. Enumerable.Range(0, room.Height).Select(y => string.Create(room.Width, y, (s, row) =>
+        {
+            for (int x = 0; x < s.Length; x++) s[x] = at(row * s.Length + x);
+        }))];
+        return new(Migrator.CurrentFormat, room.Name, room.Tileset,
+            symbols.OrderBy(p => p.Value).ToDictionary(p => p.Value.ToString(), p => NameOf(p.Key)),
+            Rows(i => symbols[room.Tiles[i]]),
+            room.Solid.IsDefaultOrEmpty || room.Solid.All(v => v is null) ? null : Rows(i => room.Solid[i] switch { true => '#', false => 'o', null => '.' }),
+            room.Exits.IsEmpty ? null : [.. room.Exits.Select(e => new ExitDto(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))]);
+    }
+
+    /// <summary>Writes only the files that changed, each one complete before it replaces the old copy.</summary>
+    /// <param name="previous">The last saved state, so that files of deleted items can be removed.</param>
+    public static void Save(string folder, Project project, Project? previous = null)
+    {
+        var files = ToFiles(project);
+        foreach (var (name, bytes) in files)
+        {
+            string path = Path.Combine(folder, name);
+            if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes)) continue;
+            WriteAtomic(path, bytes);
+        }
+        if (previous is not null)
+            foreach (string gone in ToFiles(previous).Keys.Except(files.Keys)) File.Delete(Path.Combine(folder, gone));
+    }
+
+    public static void WriteAtomic(string path, ReadOnlySpan<byte> bytes)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        string temp = path + ".tmp";
+        File.WriteAllBytes(temp, bytes);
+        File.Move(temp, path, overwrite: true);
+    }
+
+    /// <summary>Copies the project's own files to a dated folder under .ggs before they are upgraded.</summary>
+    public static string BackUp(string folder, DateTime now)
+    {
+        string target = Path.Combine(folder, WorkFolder, "backups", now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(folder, file);
+            if (relative.Split(Path.DirectorySeparatorChar)[0] is WorkFolder or ".git") continue;
+            string copy = Path.Combine(target, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+        return target;
+    }
+}

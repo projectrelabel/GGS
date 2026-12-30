@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "First Steps",
+  "date": "2026-12-30",
+  "targets": [
+    "gameGear",
+    "masterSystem"
+  ],
+  "player": {
+    "sprite": "caretaker",
+    "room": "porch",
+    "x": 4,
+    "y": 9
+  },
+  "author": "GGS",
+  "version": "0.1"
+}

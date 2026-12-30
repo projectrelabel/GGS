@@ -1,6 +1,6 @@
 # Plan: Game Gear and Master System studio
 
-Status: **waiting for approval.** No product code has been written.
+Status: **approved on 30 December 2026.** Answers and later changes are in section 13. Progress is in [STATUS.md](STATUS.md).
 Checked on 30 December 2026. "Tested" means I ran it. "Documented" means I read it in the project's own docs.
 
 ## 1. Decisions I need from you
@@ -148,7 +148,7 @@ tidewick-annex/
   sound/valve.json      music/theme.json
   scripts/tide.c        user code: never written by the studio
   references/           tracing images: never read by the compiler
-  .studio/              generated C, build output, recovery (Git-ignored)
+  .ggs/                 generated C, build output, recovery (Git-ignored)
 ```
 
 - **Versioned:** every JSON file has a `format` number. Each migration goes up one step and has its own test. The studio backs up before migrating and refuses files from a newer version.
@@ -159,7 +159,7 @@ tidewick-annex/
 
 1. **Check** the project and report problems by room, asset or event.
 2. **Convert** art to tiles, merging duplicates. Background tiles can be flipped by the hardware; sprites cannot, so mirrored sprites are stored as extra tiles.
-3. **Generate** readable C into `.studio/generated/`.
+3. **Generate** readable C into `.ggs/generated/`.
 4. **Lay out banks.** Banks 0 and 1 hold engine and event code. Banks 2 upwards hold data, seen through slot 2. If code passes 32 KB, room events move to switchable code banks.
 5. **Compile** in parallel with SDCC, reusing unchanged files.
 6. **Link**, then **write the ROM** in C#: size padded to a power of two, header, checksum.
@@ -225,7 +225,7 @@ The brief says mockup D already uses the token values. Mostly it does, but not e
 
 | Milestone | Finished when |
 |---|---|
-| **M1 Proof** | `studio build` turns a hand-written project into both ROMs. Automated tests boot each one, press buttons and read memory. Error line markers proven. `THIRD_PARTY.md` started |
+| **M1 Proof** | `ggs build` turns a hand-written project into both ROMs. Automated tests boot each one, press buttons and read memory. Error line markers proven. `THIRD_PARTY.md` started |
 | **M2 First playable** | UI spike passes, or I bring you a replacement. Gallery reviewed in both themes before any features. Shell matches mockup D side by side. Paint a room, trace a reference, press Play, walk around |
 | **M3 Creation** | Art tools, events and C scripts work together: a pushable crate made with no code. Budget panel agrees with the real build |
 | **M4 Complete** | Sound tools, saves that survive a restart, breakpoints and variable watch, both-console preview, export report |
@@ -260,3 +260,17 @@ After each: run tests, launch the app, review screenshots, fix, commit, and repo
 - [Gearsystem](https://github.com/drhelius/Gearsystem) and its [third-party list](https://github.com/drhelius/Gearsystem/blob/master/THIRD_PARTY.md), [Genesis Plus GX licence](https://github.com/ekeeke/Genesis-Plus-GX/blob/master/LICENSE.txt)
 - Avalonia: [version 12 breaking changes](https://docs.avaloniaui.net/docs/avalonia12-breaking-changes), [headless testing](https://docs.avaloniaui.net/docs/testing/setting-up-the-headless-platform)
 - [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy), [.NET 8 and 9 end of support](https://devblogs.microsoft.com/dotnet/dotnet-8-9-end-of-support/)
+
+## 13. Answers and later decisions
+
+| Question | Decision |
+|---|---|
+| Emulator | Gearsystem in a separate helper program, `ggs-emuhost` (approved) |
+| Operating system | Windows first (your answer). Linux is also tested, because development happens there |
+| Licence | Open source (your answer). I chose GPL-3.0-or-later for the whole repository, the same as the emulator helper |
+| Name | GGS (your answer) |
+| ROM writer | Our own in C#, checked byte for byte against devkitSMS's `makesms` |
+| Undo | Each edit makes a new unchanging copy of the project that shares everything that did not change. Undo goes back to an earlier copy, so no tool needs its own undo code |
+| Work folder | `.ggs/` in the project, safe to delete |
+| ROM date | Comes from the project, not the clock, so the same project always gives the same ROM |
+| Room size | Up to 32x28 tiles (256x224). Larger rooms would need map streaming, which is not planned |

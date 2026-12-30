@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ggs.Tests" />
+    <ProjectReference Include="../Ggs.Core/Ggs.Core.csproj" />
+    <!-- C sources that are compiled into every game. -->
+    <Content Include="../../engine/**/*.*" LinkBase="support/engine" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../third_party/devkitSMS/**/*.*" LinkBase="support/devkitSMS" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

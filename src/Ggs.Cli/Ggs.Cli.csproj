@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>ggs</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Ggs.Compiler/Ggs.Compiler.csproj" />
+    <ProjectReference Include="../Ggs.Emulation/Ggs.Emulation.csproj" />
+  </ItemGroup>
+</Project>

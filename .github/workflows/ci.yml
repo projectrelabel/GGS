@@ -1,0 +1,50 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  GGS_DATA: ${{ github.workspace }}/.ci-data
+  GGS_REQUIRE_TOOLS: 1
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .ci-data/toolchains
+            .ci-data/support
+          key: sdcc-4.6.0-${{ matrix.os }}-${{ hashFiles('third_party/devkitSMS/**') }}
+      - name: Build the emulator helper
+        run: |
+          cmake -S native/emuhost -B native/emuhost/build
+          cmake --build native/emuhost/build --config Release --parallel 4
+      - name: Build
+        run: dotnet build Ggs.slnx -c Release
+      - name: Install SDCC if it is not cached
+        shell: bash
+        run: |
+          GGS="dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll"
+          $GGS toolchain status || $GGS toolchain install
+      - name: Test
+        run: dotnet test Ggs.slnx -c Release --no-build
+      - name: Build the sample game
+        run: dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll build samples/first-steps --out roms
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: roms-${{ matrix.os }}
+          path: roms

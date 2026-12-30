@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "image": "annex.png",
+  "palette": "annex",
+  "tiles": [
+    {
+      "name": "floor"
+    },
+    {
+      "name": "floor-worn"
+    },
+    {
+      "name": "wall",
+      "solid": true
+    },
+    {
+      "name": "wall-top",
+      "solid": true
+    },
+    {
+      "name": "door"
+    },
+    {
+      "name": "lamp",
+      "solid": true
+    },
+    {
+      "name": "water",
+      "solid": true
+    },
+    {
+      "name": "shelf",
+      "solid": true
+    }
+  ]
+}

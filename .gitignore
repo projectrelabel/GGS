@@ -2,7 +2,8 @@
 bin/
 obj/
 artifacts/
-.studio/
+build/
+.ggs/
 TestResults/
 
 # Editors and OS
