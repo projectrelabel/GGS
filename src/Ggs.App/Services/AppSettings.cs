@@ -19,6 +19,10 @@ public sealed class AppSettings
     public int Scale { get; set; } = 100;
     /// <summary>Look for a newer GGS at the start, and fetch it.</summary>
     public bool AutoUpdate { get; set; } = true;
+    /// <summary>The version that last ran here, or null for one from before this was kept.</summary>
+    public string? LastVersion { get; set; }
+    /// <summary>There were no settings yet, so nothing can be news.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsFirstRun { get; init; }
     public bool ReferenceNoteSeen { get; set; }
     public List<string> Recent { get; set; } = [];
     public string? Layout { get; set; }
@@ -40,7 +44,7 @@ public sealed class AppSettings
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { } // start with defaults
-        return new();
+        return new() { IsFirstRun = !File.Exists(FilePath) };
     }
 
     public void Save()

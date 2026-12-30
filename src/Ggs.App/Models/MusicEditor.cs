@@ -137,7 +137,7 @@ public sealed class MusicEditor : ObservableObject, IDisposable
         if (HasNothing) return;
         var (id, sound, name) = (Id, IsSound, Name);
         int uses = SongEdit.CountUses(_studio.Project, id, !sound);
-        string note = uses == 0 ? "You can undo this." : $"Rooms and events play it in {uses} {(uses == 1 ? "place" : "places")}. The game will not build until those are changed. You can undo this.";
+        string note = uses == 0 ? "You can undo this." : $"The game plays it in {uses} {(uses == 1 ? "place" : "places")}. The game will not build until those are changed. You can undo this.";
         if (await _studio.Shell.AskAsync($"Delete {name}?", note, "Delete", danger: true) != Answer.Yes) return;
         Stop();
         _studio.Edit(sound ? "Delete the sound" : "Delete the music", p => sound ? p with { Sounds = p.Sounds.Remove(id) } : p with { Songs = p.Songs.Remove(id) });

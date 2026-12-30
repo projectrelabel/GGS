@@ -73,6 +73,23 @@ Limits:
 - The installer is not signed, so Windows may warn about it. It updates itself from GitHub releases. That needs the repository, or at least its releases, to be public.
 - There is no installer for macOS or Linux.
 
+## Version 0.3.0: done
+
+Works, checked by tests that play games in an emulator on both consoles, and by tests that use the real window:
+- Objects that wander, walk a drawn path, or follow the player, at three speeds. Eight at once keep to 60 frames a second in the emulator.
+- Touching an object can pick it up, hurt the player, or open it for a key. What is taken stays gone, also in a saved game.
+- Health and up to four counts on screen.
+- Ready-made enemy, coin, key, locked door and heart.
+- Title, game over and ending screens, with Continue for saved games. The preview in the studio matches the emulator dot for dot.
+- What's new, shown once after an update.
+- Glass buttons in see-through themes.
+
+Projects are now saved in format 2. GGS 0.2.0 cannot open them, and says to update. Older projects open in 0.3.0, and the original is kept.
+
+Limits by design, for now:
+- Enemies walk around nothing: one that follows the player goes straight for them and can be stopped by a wall.
+- Counts on screen are drawn as sprites. Where more than eight sprites meet on a line, objects take turns and flicker, but the player is always drawn.
+
 ## Needs a person
 
 - Real consoles. Nothing is claimed about them. The checks are in [HARDWARE_TEST.md](HARDWARE_TEST.md).

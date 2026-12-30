@@ -36,6 +36,7 @@
         </StackPanel>
         <StackPanel Spacing="8">
           <DockPanel>
+            <Button DockPanel.Dock="Right" Command="{Binding NewsCommand}" Classes="quiet">What's new</Button>
             <Button DockPanel.Dock="Right" Command="{Binding Updates.CheckCommand}" IsEnabled="{Binding Updates.IsInstalled}" IsVisible="{Binding !Updates.IsReady}">Check for updates</Button>
             <Button DockPanel.Dock="Right" Command="{Binding Updates.RestartCommand}" IsVisible="{Binding Updates.IsReady}">Restart to update</Button>
             <TextBlock Classes="muted number" Text="{x:Static m:UpdateModel.Version}" VerticalAlignment="Center" />

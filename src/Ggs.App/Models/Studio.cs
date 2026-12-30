@@ -10,7 +10,7 @@ using Ggs.Emulation;
 
 namespace Ggs.App.Models;
 
-public enum Section { Rooms, Sprites, Events, Music, Code, Build }
+public enum Section { Rooms, Sprites, Events, Music, Screens, Code, Build }
 
 /// <summary>The open project and everything that can be done with it as a whole.</summary>
 public sealed partial class Studio : ObservableObject, IDisposable
@@ -30,6 +30,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         Art = new ArtEditor(this);
         Events = new EventEditor(this);
         Music = new MusicEditor(this, _sound);
+        Screens = new ScreensEditor(this);
         Code = new CodeEditor(this);
         Updates = new UpdateModel(this, updates ?? new Updates());
         Commands = CreateCommands();
@@ -43,6 +44,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public ArtEditor Art { get; }
     public EventEditor Events { get; }
     public MusicEditor Music { get; }
+    public ScreensEditor Screens { get; }
     public CodeEditor Code { get; }
     public UpdateModel Updates { get; }
     public ImmutableArray<Command> Commands { get; }
@@ -53,15 +55,16 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public bool IsOpen => Session is not null;
     public string ProjectName => Session?.Project.Settings.Name ?? "GGS";
     public string WindowTitle => Session is null ? "GGS" : $"{ProjectName}{(Session.IsChanged ? "*" : "")} - GGS";
-    public string Context => Session is null ? "" : Section switch { Section.Rooms => Rooms.RoomName, Section.Sprites => Art.Id, Section.Events => Events.SheetName, Section.Music => Music.Name, Section.Code => Code.Title, _ => "Build" };
+    public string Context => Session is null ? "" : Section switch { Section.Rooms => Rooms.RoomName, Section.Sprites => Art.Id, Section.Events => Events.SheetName, Section.Music => Music.Name, Section.Screens => Screens.Title, Section.Code => Code.Title, _ => "Build" };
     public string SavedText => Session is null ? "" : Session.IsChanged ? "Not saved yet" : "Saved";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsSprites), nameof(IsEvents), nameof(IsMusic), nameof(IsCode), nameof(IsBuild), nameof(Context))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsSprites), nameof(IsEvents), nameof(IsMusic), nameof(IsScreens), nameof(IsCode), nameof(IsBuild), nameof(Context))]
     public partial Section Section { get; set; }
     public bool IsRooms { get => Section == Section.Rooms; set { if (value) Section = Section.Rooms; } }
     public bool IsSprites { get => Section == Section.Sprites; set { if (value) Section = Section.Sprites; } }
     public bool IsEvents { get => Section == Section.Events; set { if (value) Section = Section.Events; } }
     public bool IsMusic { get => Section == Section.Music; set { if (value) Section = Section.Music; } }
+    public bool IsScreens { get => Section == Section.Screens; set { if (value) Section = Section.Screens; } }
     public bool IsCode { get => Section == Section.Code; set { if (value) Section = Section.Code; } }
     public bool IsBuild { get => Section == Section.Build; set { if (value) Section = Section.Build; } }
 
@@ -271,6 +274,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         if (IsSprites) Art.Refresh();
         if (IsEvents) Events.Refresh();
         if (IsMusic) Music.Refresh();
+        if (IsScreens) Screens.Refresh();
     }
 
     /// <summary>Tells the window that the room or section on screen changed.</summary>
@@ -411,7 +415,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         if (Session is null) return;
         Session.EndGroup();
-        var project = fromRoom is null ? Project : ProjectEdit.StartIn(Project, fromRoom);
+        var project = fromRoom is null ? Project : ProjectEdit.StartIn(Project, fromRoom) is var there ? there with { Screens = there.Screens.Remove(ScreenKind.Title) } : there; // straight into the room
         Music.Stop();
         var builds = new List<BuildResult>();
         // The console chosen at the top comes last, so that the report on screen is about that one.
@@ -497,6 +501,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
         else if (problem.File is { } script && script.StartsWith("scripts/", StringComparison.Ordinal) && IsOpen) Code.Open(Path.GetFileNameWithoutExtension(script), problem.Line);
         else if (problem.File is { } tune && IsOpen && tune.StartsWith("music/", StringComparison.Ordinal) && Project.Songs.ContainsKey(Path.GetFileNameWithoutExtension(tune))) Music.Open(Path.GetFileNameWithoutExtension(tune), false);
         else if (problem.File is { } noise && IsOpen && noise.StartsWith("sounds/", StringComparison.Ordinal) && Project.Sounds.ContainsKey(Path.GetFileNameWithoutExtension(noise))) Music.Open(Path.GetFileNameWithoutExtension(noise), true);
+        else if (IsOpen && ScreensEditor.IndexOf(problem) is >= 0 and var screen) Screens.Open(screen);
+        else if (problem.File is { } kind && IsOpen && kind.StartsWith("objects/", StringComparison.Ordinal) && Project.Objects.ContainsKey(Path.GetFileNameWithoutExtension(kind))) Rooms.OpenKind(Path.GetFileNameWithoutExtension(kind));
         else if (problem.File == ProjectStore.ProjectFile && IsOpen)
         {
             Rooms.Open(Project.Settings.Player.Room);
@@ -532,6 +538,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
             Search = new("Search everything", "Search", () => Shell.ShowDialogAsync(new SearchDialog(this)), null, new(Key.K, ctrl)),
             Preferences = new("Preferences", "Settings", async () => { await Shell.ShowDialogAsync(new PreferencesDialog(this)); Settings.Save(); }, null, new(Key.OemComma, ctrl)),
             CheckForUpdates = new("Check for updates", "Refresh", () => Updates.CheckAsync()),
+            WhatsNew = new("What's new", "Star", () => Shell.ShowDialogAsync(new NewsDialog(this, [News.All[0]]))),
             ProjectDetails = new("Project details", "Pencil", () => Shell.ShowDialogAsync(new ProjectDialog(this)), Ready),
             FullMap = new("Full map", "Map", () => { Section = Section.Rooms; Rooms.ShowMap = !Rooms.ShowMap; }, Ready, new(Key.M, ctrl)),
             new("Add a room", "Plus", Rooms.AddRoom, Ready),
@@ -549,11 +556,27 @@ public sealed partial class Studio : ObservableObject, IDisposable
             new("New music", "Plus", Music.NewSong, Ready),
             new("New sound", "Plus", () => Music.NewSound(), Ready),
             new("Import music or a sound", "Import", () => Music.ImportAsync(), Ready),
-            new("Go to code", "Code", () => Section = Section.Code, Ready, new(Key.D5, ctrl)),
-            new("Go to build", "Build", () => Section = Section.Build, Ready, new(Key.D6, ctrl)),
+            new("Go to screens", "Image", () => Section = Section.Screens, Ready, new(Key.D5, ctrl)),
+            new("Edit the title screen", "Image", () => Screens.Open(0), Ready),
+            new("Edit the game over screen", "Image", () => Screens.Open(1), Ready),
+            new("Edit the ending", "Image", () => Screens.Open(2), Ready),
+            new("Edit health and counts on screen", "Image", () => Screens.Open(ScreensEditor.Play), Ready),
+            new("Go to code", "Code", () => Section = Section.Code, Ready, new(Key.D6, ctrl)),
+            new("Go to build", "Build", () => Section = Section.Build, Ready, new(Key.D7, ctrl)),
             new("New event", "Plus", () => Events.Add(Rooms.RoomId), Ready),
             new("New script", "Plus", () => Code.AddAsync(), Ready),
         ];
+    }
+
+    /// <summary>Tells, once, what changed since the version that last ran here. A new user has nothing to compare with.</summary>
+    public async Task ShowNewsAsync()
+    {
+        string now = Updates.Number;
+        string? last = Settings.LastVersion;
+        if (last == now) return;
+        Settings.LastVersion = now;
+        Settings.Save();
+        if (!Settings.IsFirstRun && News.Since(last) is { IsEmpty: false } news) await Shell.ShowDialogAsync(new NewsDialog(this, news));
     }
 
     public Command Play { get; private set; } = null!;
@@ -571,6 +594,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command Search { get; private set; } = null!;
     public Command Preferences { get; private set; } = null!;
     public Command CheckForUpdates { get; private set; } = null!;
+    public Command WhatsNew { get; private set; } = null!;
     public Command ProjectDetails { get; private set; } = null!;
     public Command FullMap { get; private set; } = null!;
 

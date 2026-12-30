@@ -195,6 +195,7 @@ public sealed class RoomCanvas : Control
         }
         if (active) DrawAreas(context, editor, room);
         DrawPlaced(context, editor, project, room, target);
+        if (active) DrawPath(context, editor);
 
         var start = project.Settings.Player;
         if (start.Room != editor.RoomId || !project.Sprites.TryGetValue(start.Sprite, out var sprite)) return;
@@ -242,6 +243,34 @@ public sealed class RoomCanvas : Control
                     context.DrawImage(PictureOf(project, sprite, target), place);
             else context.DrawRectangle(new Pen(this.Token("Error"), 2), place.Deflate(1)); // its picture is missing
             if (editor.Layer == Layer.Objects) context.DrawRectangle(new Pen(this.Token("Accent"), editor.Chosen == new ObjectChoice(Thing.Object, i) ? 3 : 1.5), place.Deflate(1));
+        }
+    }
+
+    /// <summary>The way the chosen thing walks: across first, then up or down, as it does in the game.</summary>
+    private void DrawPath(DrawingContext context, RoomEditor editor)
+    {
+        if (!editor.HasPath || editor.PlaceOf(editor.Chosen) is not { } home) return;
+        var dark = new Pen(Brushes.Black, 5) { LineCap = PenLineCap.Round };
+        var light = new Pen(this.Token("Accent"), 2.5) { LineCap = PenLineCap.Round };
+        Point Middle(int x, int y) => CellRect(x, y, 2, 2).Center;
+        var corners = new List<Point> { Middle(home.X, home.Y) };
+        var at = new MapPosition(home.X, home.Y);
+        foreach (var stop in editor.Stops.Add(at))
+        {
+            corners.Add(Middle(stop.X, at.Y));
+            corners.Add(Middle(stop.X, stop.Y));
+            at = stop;
+        }
+        foreach (var pen in new[] { dark, light })
+            for (int i = 1; i < corners.Count; i++) if (corners[i] != corners[i - 1]) context.DrawLine(pen, corners[i - 1], corners[i]);
+        for (int i = 0; i < editor.Stops.Length; i++)
+        {
+            var place = CellRect(editor.Stops[i].X, editor.Stops[i].Y, 2, 2);
+            bool chosen = editor.ChosenStop == i;
+            context.DrawRectangle(null, new Pen(this.Token("Accent"), chosen ? 3 : 1.5), place.Deflate(1));
+            var words = this.Words((i + 1).ToString(System.Globalization.CultureInfo.CurrentCulture), "Text");
+            context.DrawEllipse(this.Token("Float"), new Pen(this.Token("Accent"), chosen ? 3 : 1.5), place.Center, 11, 11);
+            context.DrawText(words, new(place.Center.X - words.Width / 2, place.Center.Y - words.Height / 2));
         }
     }
 
@@ -378,7 +407,11 @@ public sealed class RoomCanvas : Control
 
     private void BeginObjectDrag(RoomEditor editor)
     {
-        var found = editor.ThingAt(_cursor.X, _cursor.Y);
+        // The stops of a path lie on top while its walker is chosen.
+        int stop = editor.StopAt(_cursor.X, _cursor.Y);
+        if (stop >= 0) editor.ChosenStop = stop;
+        var found = stop >= 0 ? editor.Chosen : editor.ThingAt(_cursor.X, _cursor.Y);
+        if (stop < 0) editor.ChosenStop = -1;
         // Clicking empty floor with an object in hand puts one there, ready to be dragged.
         if (found == ObjectChoice.None && editor.Adding.Kind is not null && Inside(_cursor))
         {
@@ -386,7 +419,7 @@ public sealed class RoomCanvas : Control
             found = editor.Chosen;
         }
         editor.Chosen = found;
-        if (editor.PlaceOf(found) is { } place)
+        if (editor.ChosenPlace is { } place)
         {
             (_drag, _anchor) = (Drag.Thing, (_cursor.X - place.X, _cursor.Y - place.Y));
             editor.Studio.Session!.BeginGroup(editor.MoveLabel);
@@ -530,7 +563,7 @@ public sealed class RoomCanvas : Control
             if (!editor.ReferenceLocked) editor.EditReference("Move the reference", r => Placed(r, r.X + by.X * size, r.Y + by.Y * size), "move");
             return;
         }
-        if (editor.Layer == Layer.Objects && editor.PlaceOf(editor.Chosen) is { } place)
+        if (editor.Layer == Layer.Objects && editor.ChosenPlace is { } place)
         {
             editor.MoveChosenTo(place.X + by.X, place.Y + by.Y, "step");
             return;
@@ -580,6 +613,7 @@ public sealed class RoomCanvas : Control
         if (_boxFromKeys) _boxFromKeys = false;
         else if (_drag is Drag.Box or Drag.NewThing) _drag = Drag.None;
         else if (editor.Stamp is not null) editor.Stamp = null;
+        else if (editor.HasStop) editor.ChosenStop = -1;
         else (editor.Selection, editor.Chosen) = (null, ObjectChoice.None);
         InvalidateVisual();
     }

@@ -54,8 +54,16 @@
         <StackPanel Spacing="8" IsVisible="{Binding HasObject}">
           <TextBlock Classes="title" Text="Object" />
           <TextBox Text="{Binding ObjectName}" MaxLength="30" AutomationProperties.Name="Object name" />
+          <StackPanel Spacing="8" IsVisible="{Binding HasPath}">
+            <TextBlock Classes="muted" Text="Walks to" />
+            <ListBox Name="Stops" ItemsSource="{Binding StopNames}" SelectedIndex="{Binding StopIndex}" MaxHeight="160" AutomationProperties.Name="Stops on its path" />
+            <Grid ColumnDefinitions="*,8,*">
+              <Button HorizontalAlignment="Stretch" Click="AddStop" IsEnabled="{Binding CanAddStop}">Add a stop</Button>
+              <Button Grid.Column="2" HorizontalAlignment="Stretch" Click="RemoveStop" ToolTip.Tip="Removes the chosen stop, or the last one">Remove</Button>
+            </Grid>
+          </StackPanel>
           <Button HorizontalAlignment="Stretch" Click="MakeEvent">Make an event for it</Button>
-          <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete object</Button>
+          <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteObject">Delete object</Button>
         </StackPanel>
         <!-- Kind of object, for the one that is chosen or about to be added -->
         <StackPanel Spacing="8" IsVisible="{Binding HasKind}">
@@ -63,8 +71,24 @@
           <TextBox Text="{Binding KindName}" MaxLength="30" AutomationProperties.Name="Kind name" />
           <TextBlock Classes="muted" Text="Looks like" />
           <ComboBox ItemsSource="{Binding KindSprites}" SelectedIndex="{Binding KindSprite}" AutomationProperties.Name="Looks like" />
+          <TextBlock Classes="muted" Text="How it moves" />
+          <ComboBox ItemsSource="{x:Static m:RoomEditor.MovementNames}" SelectedIndex="{Binding KindMoves}" AutomationProperties.Name="How it moves" />
+          <ComboBox ItemsSource="{x:Static m:RoomEditor.PaceNames}" SelectedIndex="{Binding KindPace}" IsVisible="{Binding KindWalks}" AutomationProperties.Name="Speed" />
+          <u:NumericIntUpDown Value="{Binding KindSight}" Minimum="1" Maximum="32" InnerLeftContent="Sees, in tiles" IsVisible="{Binding KindFollows}" ToolTip.Tip="How near the player must be before it follows" AutomationProperties.Name="How far it sees, in tiles" />
           <CheckBox IsChecked="{Binding KindSolid}">Blocks the player</CheckBox>
           <CheckBox IsChecked="{Binding KindPushable}">Can be pushed</CheckBox>
+          <TextBlock Classes="muted" Text="When the player touches it" />
+          <ComboBox ItemsSource="{x:Static m:RoomEditor.TouchNames}" SelectedIndex="{Binding KindTouch}" AutomationProperties.Name="When the player touches it" />
+          <StackPanel Spacing="8" IsVisible="{Binding KindTouches}">
+            <StackPanel Spacing="8" IsVisible="{Binding KindCounts}">
+              <TextBlock Classes="muted" Text="{Binding KindCounterLabel}" />
+              <ComboBox ItemsSource="{Binding CounterNames}" SelectedIndex="{Binding KindCounter}" AutomationProperties.Name="What it counts" />
+            </StackPanel>
+            <u:NumericIntUpDown Value="{Binding KindAmount}" Minimum="1" Maximum="99" InnerLeftContent="{Binding KindAmountLabel}" AutomationProperties.Name="Amount" />
+            <TextBlock Classes="muted" Text="Sound" />
+            <ComboBox ItemsSource="{Binding KindSoundNames}" SelectedIndex="{Binding KindSound}" AutomationProperties.Name="Its sound" />
+            <CheckBox IsChecked="{Binding KindReturns}" IsVisible="{Binding KindCounts}">Back when the room is entered again</CheckBox>
+          </StackPanel>
           <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding KindNote}" />
           <Button HorizontalAlignment="Stretch" Click="DrawKind">Draw it</Button>
           <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteKind" IsVisible="{Binding KindUnused}">Delete this kind</Button>
@@ -107,6 +131,7 @@
     <v:ArtInspector IsVisible="{Binding IsSprites}" />
     <v:EventsReading IsVisible="{Binding IsEvents}" />
     <v:MusicInspector IsVisible="{Binding IsMusic}" />
+    <v:ScreensInspector IsVisible="{Binding IsScreens}" />
     <v:CodeHelp IsVisible="{Binding IsCode}" />
     <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="8" IsVisible="{Binding IsBuild}">
       <TextBlock Classes="title" Text="Project" />

@@ -151,7 +151,7 @@ public sealed record ReadyKind(string Name, string About, ObjectKind Kind, strin
 
     private static Rgb Colour(char c) => c switch
     {
-        'o' => new(17, 17, 34), 'w' => new(255, 255, 255), 'g' => new(102, 204, 85), 'd' => new(51, 136, 68), 'y' => new(255, 204, 51), 'n' => new(204, 136, 34),
+        'o' => new(17, 17, 34), 'w' => new(255, 255, 255), 'g' => new(238, 102, 68), 'd' => new(170, 51, 51), 'y' => new(255, 204, 51), 'n' => new(204, 136, 34),
         'b' => new(204, 136, 68), 'r' => new(136, 85, 51), 'h' => new(238, 51, 68), _ => new(153, 34, 51),
     };
 

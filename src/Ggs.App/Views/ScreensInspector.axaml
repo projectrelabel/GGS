@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:u="https://irihi.tech/ursa"
+             x:Class="Ggs.App.Views.ScreensInspector" x:DataType="m:Studio">
+  <ScrollViewer>
+    <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Screens}">
+      <StackPanel Spacing="8" IsVisible="{Binding HasScreen}">
+        <TextBlock Classes="title" Text="{Binding Title}" />
+        <TextBlock Classes="muted" Text="Heading" />
+        <TextBox Name="HeadingBox" Text="{Binding Heading}" MaxLength="24" AcceptsReturn="True" ToolTip.Tip="Two lines of 10 letters" AutomationProperties.Name="Heading" />
+        <TextBlock Classes="muted" Text="Words" />
+        <TextBox Text="{Binding Words}" MaxLength="60" AcceptsReturn="True" TextWrapping="Wrap" ToolTip.Tip="Three lines of 18 letters" AutomationProperties.Name="Words" />
+        <StackPanel Spacing="8" IsVisible="{Binding HasChoices}">
+          <TextBlock Classes="muted" Text="{Binding FirstLabel}" />
+          <TextBox Text="{Binding First}" MaxLength="14" AutomationProperties.Name="First choice" />
+          <TextBlock Classes="muted" Text="{Binding SecondLabel}" />
+          <TextBox Text="{Binding Second}" MaxLength="14" AutomationProperties.Name="Second choice" />
+        </StackPanel>
+        <TextBlock Classes="muted" Text="Behind the words" />
+        <ComboBox ItemsSource="{Binding RoomNames}" SelectedIndex="{Binding RoomIndex}" AutomationProperties.Name="Behind the words" />
+        <TextBlock Classes="muted" Text="Music" />
+        <ComboBox ItemsSource="{Binding MusicNames}" SelectedIndex="{Binding MusicIndex}" AutomationProperties.Name="Music of the screen" />
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding Note}" />
+        <Button Classes="danger" HorizontalAlignment="Stretch" Click="Remove">Remove this screen</Button>
+      </StackPanel>
+      <StackPanel Spacing="8" IsVisible="{Binding IsPlay}">
+        <TextBlock Classes="title" Text="Health" />
+        <CheckBox IsChecked="{Binding HasHealth}">The player has health</CheckBox>
+        <u:NumericIntUpDown Value="{Binding FullHealth}" Minimum="1" Maximum="99" InnerLeftContent="Full health" IsVisible="{Binding HasHealth}" AutomationProperties.Name="Full health" />
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Things that hurt the player take health away. At 0 the game is over." />
+      </StackPanel>
+      <StackPanel Spacing="8" IsVisible="{Binding IsPlay}">
+        <TextBlock Classes="title" Text="Counts on screen" />
+        <StackPanel Name="Counts" Spacing="8" />
+        <Button HorizontalAlignment="Stretch" Click="AddCount" IsEnabled="{Binding CanAddCount}">Add a count</Button>
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Up to four, in the top corners. Numbers above 99 show as 99." />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <c:Icon Kind="Error" Classes="error" VerticalAlignment="Top" />
+        <TextBlock Name="ProblemText" Classes="body" TextWrapping="Wrap" MaxWidth="210" Text="{Binding Problem}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

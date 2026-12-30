@@ -22,6 +22,7 @@ public sealed partial class CentreView : UserControl
     private void ZoomIn(object? sender, RoutedEventArgs e) => Canvas.ZoomBy(1);
     private void ZoomOut(object? sender, RoutedEventArgs e) => Canvas.ZoomBy(-1);
     private void ZoomFit(object? sender, RoutedEventArgs e) => Canvas.Fit();
+    private void AddScreen(object? sender, RoutedEventArgs e) => Studio.Screens.Add();
     private async void InstallCompiler(object? sender, RoutedEventArgs e) => await Studio.InstallCompilerAsync();
 
     private async void OnDrop(object? sender, DragEventArgs e)

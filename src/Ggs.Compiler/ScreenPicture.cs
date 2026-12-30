@@ -82,6 +82,9 @@ public static partial class ScreenPicture
         var (w, _) = Size(target);
         var palette = project.Palettes[project.Sprites[start.Sprite].Palette];
         var colours = Picture.Colours(palette, target);
+        var player = project.Sprites[start.Sprite];
+        var room = project.Rooms[start.Room];
+        if (player.Animations.GetValueOrDefault("down") is { IsDefaultOrEmpty: false } down) DrawSprite(pixels, target, room, Picture.DrawFrame(project, player, down[0], target), player.FrameWidth, start.X * 8, start.Y * 8 + 16 - player.FrameHeight);
         for (int i = 0; i < project.Hud.Length && i < HudItem.Most; i++)
         {
             int Value(int n) => Math.Min(99, n < project.Hud.Length ? project.Variables.FirstOrDefault(v => v.Name == project.Hud[n].Variable)?.Start ?? 0 : 0);
@@ -112,13 +115,20 @@ public static partial class ScreenPicture
         {
             if (!project.Objects.TryGetValue(o.Kind, out var kind) || !project.Sprites.TryGetValue(kind.Sprite, out var sprite)) continue;
             var cell = (sprite.Animations.GetValueOrDefault("idle") is { IsDefaultOrEmpty: false } idle ? idle : sprite.Animations.GetValueOrDefault("down") is { IsDefaultOrEmpty: false } down ? down : [default])[0];
-            var art = Picture.DrawFrame(project, sprite, cell, target);
-            for (int i = 0; i < art.Length; i++)
-            {
-                int x = left + o.X * 8 + i % sprite.FrameWidth, y = top + o.Y * 8 + i / sprite.FrameWidth;
-                if (art[i] != 0 && x < w && y < h) pixels[y * w + x] = art[i];
-            }
+            DrawSprite(pixels, target, room, Picture.DrawFrame(project, sprite, cell, target), sprite.FrameWidth, o.X * 8, o.Y * 8);
         }
         return pixels;
+    }
+
+    private static void DrawSprite(uint[] pixels, Target target, Room room, uint[] art, int width, int left, int top)
+    {
+        var (w, h) = Size(target);
+        left += Math.Max(0, (w - room.Width * 8) / 2 & ~7);
+        top += Math.Max(0, (h - room.Height * 8) / 2 & ~7);
+        for (int i = 0; i < art.Length; i++)
+        {
+            int x = left + i % width, y = top + i / width;
+            if (art[i] != 0 && x >= 0 && y >= 0 && x < w && y < h) pixels[y * w + x] = art[i];
+        }
     }
 }

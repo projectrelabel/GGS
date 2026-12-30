@@ -709,7 +709,7 @@ public class ArtTests
         Assert.Equal(2, Line("Sprites on a line").Used);
         desk.Rooms.Layer = Layer.Objects;
         desk.Settle();
-        desk.Click(desk.Button("New kind of object"));
+        ScreensTests.AddReady(desk, "Something else");
         Assert.True(desk.Rooms.HasKind);
         desk.Rooms.KindName = "Barrel";
         desk.Rooms.KindPushable = true;

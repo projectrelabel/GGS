@@ -15,6 +15,7 @@ public sealed partial class UpdateModel(Studio studio, IUpdates updates) : Obser
     private bool _restart;
 
     public static string Version => $"Version {Updates.Version}";
+    public string Number => Updates.Version;
     public bool IsInstalled => updates.IsInstalled;
     /// <summary>What happened last, for Preferences.</summary>
     [ObservableProperty] public partial string Text { get; private set; } = updates.IsInstalled ? "" : "This copy was not installed, so it cannot update itself.";

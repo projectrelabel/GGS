@@ -29,6 +29,15 @@ public sealed partial class QuestionDialog(string title, string message, string 
     [RelayCommand] private void Refuse() => Finish(Answer.No);
 }
 
+/// <summary>One change. The first of each version carries its number, if there is more than one version to tell of.</summary>
+public sealed record NewsLine(string? Version, string Title, string Text);
+
+public sealed partial class NewsDialog(Studio studio, ImmutableArray<News> news) : DialogModel(news.Length == 1 ? $"What's new in GGS {news[0].Version}" : "What's new in GGS")
+{
+    public ImmutableArray<NewsLine> Lines { get; } = [.. news.SelectMany(n => n.Changes.Select((c, i) => new NewsLine(i == 0 && news.Length > 1 ? $"Version {n.Version}" : null, c.Title, c.Text)))];
+    [RelayCommand] private void Guide() { Finish(null); studio.Shell.ShowGuide(); }
+}
+
 public sealed partial class NewProjectDialog(Studio studio) : DialogModel("New project")
 {
     [ObservableProperty] public partial string Name { get; set; } = "My game";
@@ -92,6 +101,8 @@ public sealed partial class ProjectDialog : DialogModel
 
 public sealed partial class PreferencesDialog(Studio studio) : DialogModel("Preferences")
 {
+    /// <summary>One dialog at a time, so this one makes way.</summary>
+    [RelayCommand] private void News() { Finish(null); studio.WhatsNew.Execute(); }
     private AppSettings S => studio.Settings;
     /// <summary>The window applies the look when this is raised.</summary>
     public static event Action? LookChanged;

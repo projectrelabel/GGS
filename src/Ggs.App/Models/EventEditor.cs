@@ -66,7 +66,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
     public void AddFor(string room, string? thing, string? area)
     {
         var at = studio.Project.Rooms[room];
-        string kind = thing is not null ? studio.Project.Objects.GetValueOrDefault(at.Objects.First(o => o.Name == thing).Kind)?.Pushable == true && at.Triggers.Length > 0 ? "object-enters" : "player-uses" : "player-enters";
+        string kind = thing is not null ? studio.Project.Objects.GetValueOrDefault(at.Objects.First(o => o.Name == thing).Kind)?.Pushable == true && at.Triggers.Length > 0 ? "object-enters" : studio.Project.Objects.GetValueOrDefault(at.Objects.First(o => o.Name == thing).Kind) is { Solid: false } or { Touch: not TouchAction.None } ? "player-touches" : "player-uses" : "player-enters";
         var when = Fill(EventCatalogue.Find(kind)!, at);
         if (thing is not null) when = when.With("object", thing);
         if (area is not null) when = when.With("trigger", area);
@@ -179,6 +179,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
             FieldType.Variable => [.. p.Variables.Select(v => Same(v.Name))],
             FieldType.Trigger => [.. room?.Triggers.Select(t => Same(t.Name)) ?? []],
             FieldType.Object => [.. room?.Objects.Select(o => Same(o.Name)) ?? []],
+            FieldType.Kind => [.. p.Objects.Select(o => (o.Key, o.Value.Name))],
             FieldType.Room => [.. p.Rooms.Select(r => (r.Key, r.Value.Name))],
             FieldType.Tile => room is null ? [] : [.. p.Tilesets[room.Tileset].Tiles.Select((t, i) => (t.Name ?? $"#{i}", t.Name ?? $"Tile {i}"))],
             FieldType.Compare => [.. EventCatalogue.Comparisons.Select(c => Same(c.Words))],
@@ -200,6 +201,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
             if (Sheet is not { } sheet) return "";
             string Say(EventPart p) => EventCatalogue.Describe(
                 p.Is == "go-to" && studio.Project.Rooms.TryGetValue(p["room"], out var to) ? p.With("room", to.Name)
+                : p.Is == "player-touches-any" && studio.Project.Objects.TryGetValue(p["kind"], out var kind) ? p.With("kind", kind.Name)
                 : p.Is == "play-music" && studio.Project.Songs.TryGetValue(p["song"], out var song) ? p.With("song", song.Name)
                 : p.Is == "play-sound" && studio.Project.Sounds.TryGetValue(p["sound"], out var sound) ? p.With("sound", sound.Name) : p);
             return string.Join("\n\n", sheet.Rules.Select(r =>
@@ -221,8 +223,8 @@ public sealed class EventEditor(Studio studio) : ObservableObject
     public void SetStart(string name, byte start) => studio.Edit("Change where the variable starts", p => p with { Variables = [.. p.Variables.Select(v => v.Name == name ? v with { Start = start } : v)] }, $"start-{name}");
     public async Task DeleteVariableAsync(string name)
     {
-        int uses = studio.Project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.If.Add(r.When).AddRange(r.Then)).Count(p => EventCatalogue.Find(p.Is)?.Fields.Any(f => f.Type == FieldType.Variable && p[f.Name] == name) == true);
-        if (uses > 0 && await studio.Shell.AskAsync($"Delete {name}?", $"Events use it in {uses.ToString(CultureInfo.CurrentCulture)} {(uses == 1 ? "place" : "places")}. The game will not build until those are changed. You can undo this.", "Delete", danger: true) != Services.Answer.Yes) return;
-        studio.Edit("Delete the variable", p => p with { Variables = p.Variables.RemoveAll(v => v.Name == name) });
+        int uses = ProjectEdit.CountVariableUses(studio.Project, name);
+        if (uses > 0 && await studio.Shell.AskAsync($"Delete {name}?", $"The game uses it in {uses.ToString(CultureInfo.CurrentCulture)} {(uses == 1 ? "place" : "places")}. The game will not build until those are changed. You can undo this.", "Delete", danger: true) != Services.Answer.Yes) return;
+        studio.Edit("Delete the variable", p => p with { Variables = p.Variables.RemoveAll(v => v.Name == name), Hud = p.Hud.RemoveAll(h => h.Variable == name) });
     }
 }

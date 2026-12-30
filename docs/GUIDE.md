@@ -18,7 +18,7 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 ## Finding your way
 
 - Ctrl+K searches everything: rooms, objects, events, music, and every action by name.
-- Ctrl+1 to Ctrl+6 go to Rooms, Sprites, Events, Music, Code and Build.
+- Ctrl+1 to Ctrl+7 go to Rooms, Sprites, Events, Music, Screens, Code and Build.
 - Ctrl+Z undoes and Ctrl+Y does it again. Code has its own undo.
 - Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time.
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
@@ -34,6 +34,8 @@ Preferences, or Ctrl+comma, has eight choices: Dark, Light, Glass, Arcade, Paper
 
 When GGS starts, it asks its releases page on GitHub for a newer version and fetches one if there is. It sends nothing about you or your games. **Restart to update** then appears at the top. If you leave it, the update is installed when you close GGS, and never while it is open. **Check for updates** is in the project menu, and Preferences can turn off the check at the start. Your projects, settings and compiler are not touched.
 
+The first time a new version opens, it says what changed. **What's new**, in the project menu, shows that again.
+
 ## Rooms
 
 Choose **Tiles** under Layers to paint. The tools are Select, Paint, Fill, Rectangle and Erase, with the keys S, B, G, R and E. Right-click picks up the tile under the pointer. X and Y flip the tile you paint with.
@@ -44,13 +46,48 @@ Under **Objects** you can add:
 
 - **Exits**, which lead to another room. Choose where to on the right.
 - **Areas**, which players cannot see. Events use them to know where something happens.
-- **Objects**, such as crates. **New kind of object** makes your own. Each kind can block the player, and can be pushed.
+- **Objects**, such as crates, coins and enemies. **New kind of object** makes one that is ready to use, or one of your own.
 
 The player's starting place is in one room. Drag the player to move it.
 
 **Reference image** lets you trace a sketch or a photo. Drop one on the room. It never goes into the game.
 
 Rooms can be up to 32 by 28 tiles. A Game Gear shows 20 by 18 tiles at a time and a Master System shows 32 by 24, so larger rooms scroll.
+
+## Enemies, coins, keys and doors
+
+Choose **Objects** under Layers, then **New kind of object**. Pick one, then click the floor to place as many as you like:
+
+- **Enemy** wanders about and takes one health when it touches the player.
+- **Coin** is picked up and counted.
+- **Key** opens a **Locked door**, which uses the key up.
+- **Heart** gives back one health.
+
+Each brings its picture, its sound and its count on screen. The first enemy or heart also gives the player three health. Change the picture under Sprites, as with any other.
+
+With an object chosen, the panel on the right sets how every one of its kind behaves:
+
+- **How it moves.** It stays put, wanders about, walks a path, or follows the player when it sees them. It has three speeds.
+- **When the player touches it.** It is picked up, hurts the player, opens for a key, or does nothing by itself.
+- **Back when the room is entered again.** Without this, what is taken or opened stays gone, also in a saved game.
+
+**To draw a path**, choose **Walks a path** and place the object. Drag the numbered places it walks to, and use **Add a stop** for more, up to eight. It goes across first, then up or down, and from the last stop back to where it stands. GGS warns you if a wall is in the way. To move a stop with the arrow keys, choose it in the list, then click into the room.
+
+Give a sprite animations called down, up, left and right, and it faces the way it walks.
+
+For anything else, use events: **The player touches an object**, **A variable reaches a value**, **Stop an object moving**.
+
+## Title screen, game over and ending
+
+The **Screens** section has three screens. Each is optional. Change the words, choose a room or a plain colour behind them, and choose the music. The picture in the middle is what the console shows.
+
+- **Title screen** starts a new game. **Continue** appears once there is a saved game, so an event has to save it.
+- **Game over** shows when health runs out, or when an event ends the game. **Try again** starts the room afresh with full health.
+- **The end** shows when an event does **Show the ending**.
+
+**During play** turns the player's health on, sets how much is full, and chooses up to four counts for the top corners.
+
+F6 skips the title screen and goes straight into the room.
 
 ## Sprites and tiles
 
@@ -111,7 +148,7 @@ The panel on the right lists what the engine can do. **Names, as C** lists the n
 
 The **Hardware budget** shows how much of the console the game uses. It warns you before something no longer fits, and says which room or sprite to change.
 
-The limit people meet first is sprites on a line: eight, each 8 pixels wide. The player and every object use two. So the player and three crates can stand in one row, and a fourth crate makes something flicker.
+The limit people meet first is sprites on a line: eight, each 8 pixels wide. The player and every object use two. So the player and three crates can stand in one row, and a fourth crate makes something flicker. Counts on screen are sprites too, in the top rows of the picture.
 
 ## Finishing a game
 

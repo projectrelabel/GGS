@@ -21,7 +21,7 @@ public class DemoTests
             foreach (string room in desk.Studio.Project.Rooms.Keys) { desk.Rooms.Open(room); desk.Shot("demo-" + room); }
             desk.Press(Key.M, RawInputModifiers.Control);
             desk.Shot("demo-map");
-            foreach (var (key, name) in new[] { (Key.D2, "sprites"), (Key.D3, "events"), (Key.D4, "music"), (Key.D5, "code") }) { desk.Press(key, RawInputModifiers.Control); desk.Shot("demo-" + name); }
+            foreach (var (key, name) in new[] { (Key.D2, "sprites"), (Key.D3, "events"), (Key.D4, "music"), (Key.D5, "screens"), (Key.D6, "code") }) { desk.Press(key, RawInputModifiers.Control); desk.Shot("demo-" + name); }
             Assert.Empty(desk.Studio.Problems);
             Assert.False(desk.Studio.Save.CanExecute(), "Looking round must not change the project.");
 

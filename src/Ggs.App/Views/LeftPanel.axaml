@@ -9,7 +9,7 @@
           <StackPanel Spacing="8" IsVisible="{Binding ShowObjects}">
             <TextBlock Classes="title" Text="Add" />
             <ListBox Name="Adding" ItemsSource="{Binding AddableNames}" SelectedIndex="{Binding AddingIndex}" AutomationProperties.Name="Add" />
-            <Button HorizontalAlignment="Stretch" Click="NewKind">New kind of object</Button>
+            <Button HorizontalAlignment="Stretch" Name="NewKind">New kind of object</Button>
           </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding !ShowObjects}">
             <c:TilePicker Name="Tiles" Editor="{Binding}" AutomationProperties.Name="Tiles" />
@@ -36,6 +36,12 @@
     <v:ArtSide IsVisible="{Binding IsSprites}" />
     <v:EventsSide IsVisible="{Binding IsEvents}" />
     <v:MusicSide IsVisible="{Binding IsMusic}" />
+    <DockPanel Margin="{DynamicResource PanelPadding}" IsVisible="{Binding IsScreens}">
+      <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
+      <StackPanel Spacing="8" DataContext="{Binding Screens}">
+        <ListBox Name="ScreenList" ItemsSource="{Binding Names}" SelectedIndex="{Binding Index}" AutomationProperties.Name="Screens" />
+      </StackPanel>
+    </DockPanel>
     <v:CodeSide IsVisible="{Binding IsCode}" />
     <DockPanel Margin="{DynamicResource PanelPadding}" IsVisible="{Binding IsBuild}">
       <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />

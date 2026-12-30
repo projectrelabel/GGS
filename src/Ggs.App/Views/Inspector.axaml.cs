@@ -13,6 +13,9 @@ public sealed partial class Inspector : UserControl
     private void RemoveReference(object? sender, RoutedEventArgs e) => Rooms.RemoveReference();
     private void OpenExitRoom(object? sender, RoutedEventArgs e) => Rooms.OpenExitRoom();
     private void DeleteExit(object? sender, RoutedEventArgs e) => Rooms.DeleteChosen();
+    private void DeleteObject(object? sender, RoutedEventArgs e) { Rooms.ChosenStop = -1; Rooms.DeleteChosen(); }
+    private void AddStop(object? sender, RoutedEventArgs e) => Rooms.AddStop();
+    private void RemoveStop(object? sender, RoutedEventArgs e) => Rooms.RemoveStop();
     private void DrawKind(object? sender, RoutedEventArgs e) => Rooms.DrawKind();
     private void DeleteKind(object? sender, RoutedEventArgs e) => Rooms.DeleteKind();
     private void MakeEvent(object? sender, RoutedEventArgs e) => Rooms.MakeEvent();

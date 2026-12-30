@@ -50,6 +50,16 @@
     <v:ArtView IsVisible="{Binding IsSprites}" />
     <v:EventsView IsVisible="{Binding IsEvents}" />
     <v:MusicView IsVisible="{Binding IsMusic}" />
+    <Panel IsVisible="{Binding IsScreens}">
+      <Panel DataContext="{Binding Screens}">
+        <Border Classes="canvas" IsVisible="{Binding HasPreview}"><c:ScreenPreview Name="ScreenPreview" AutomationProperties.Name="{Binding Title}" /></Border>
+        <StackPanel Margin="24" Spacing="12" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding HasNoScreen}">
+          <TextBlock Classes="heading" Text="{Binding Title}" />
+          <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding Without}" />
+          <Button Name="AddScreenButton" Classes="primary" HorizontalAlignment="Left" Click="AddScreen" Content="{Binding AddText}" />
+        </StackPanel>
+      </Panel>
+    </Panel>
     <v:CodeView IsVisible="{Binding IsCode}" />
     <!-- Build -->
     <ScrollViewer IsVisible="{Binding IsBuild}">
