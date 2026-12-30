@@ -274,3 +274,4 @@ After each: run tests, launch the app, review screenshots, fix, commit, and repo
 | Work folder | `.ggs/` in the project, safe to delete |
 | ROM date | Comes from the project, not the clock, so the same project always gives the same ROM |
 | Room size | Up to 32x28 tiles (256x224). Larger rooms would need map streaming, which is not planned |
+| Dock and code editor themes | The Semi versions are not open source, so GGS uses the MIT ones, restyled through `Theme/Tokens.axaml` |

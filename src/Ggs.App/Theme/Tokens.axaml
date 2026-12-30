@@ -1,0 +1,148 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Every colour, size, font and duration in GGS. Nothing else may hard-code one.
+       ThemeBridge.cs passes these on to the library themes. -->
+
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="WindowColor">#131416</Color>
+      <Color x:Key="PanelColor">#1E1F22</Color>
+      <Color x:Key="RaisedColor">#2B2D31</Color>
+      <Color x:Key="LineColor">#3D4047</Color>
+      <Color x:Key="TextColor">#E4E6EB</Color>
+      <Color x:Key="MutedColor">#A7ABB6</Color>
+      <Color x:Key="AccentColor">#8FB4FF</Color>
+      <Color x:Key="SelectionColor">#2B4C8C</Color>
+      <Color x:Key="SuccessColor">#6FD3A0</Color>
+      <Color x:Key="WarningColor">#F0B95B</Color>
+      <Color x:Key="ErrorColor">#FF9489</Color>
+      <Color x:Key="OnAccentColor">#0E1A33</Color>
+      <Color x:Key="OnSelectionColor">#FFFFFF</Color>
+      <Color x:Key="InputColor">#1C1D20</Color>
+      <Color x:Key="CanvasColor">#17181A</Color>
+      <Color x:Key="HoverColor">#393B40</Color>
+      <Color x:Key="TrackColor">#34363C</Color>
+      <Color x:Key="ConnectorColor">#6B7080</Color>
+      <Color x:Key="DashedColor">#5A5E68</Color>
+      <Color x:Key="AccentTextColor">#B9D0FF</Color>
+      <Color x:Key="DisabledColor">#7A7F8A</Color>
+      <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
+      <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
+      <SolidColorBrush x:Key="RaisedBrush" Color="{StaticResource RaisedColor}" />
+      <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}" />
+      <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+      <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
+      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+      <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource SelectionColor}" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+      <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
+      <SolidColorBrush x:Key="OnSelectionBrush" Color="{StaticResource OnSelectionColor}" />
+      <SolidColorBrush x:Key="InputBrush" Color="{StaticResource InputColor}" />
+      <SolidColorBrush x:Key="CanvasBrush" Color="{StaticResource CanvasColor}" />
+      <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource HoverColor}" />
+      <SolidColorBrush x:Key="TrackBrush" Color="{StaticResource TrackColor}" />
+      <SolidColorBrush x:Key="ConnectorBrush" Color="{StaticResource ConnectorColor}" />
+      <SolidColorBrush x:Key="DashedBrush" Color="{StaticResource DashedColor}" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="{StaticResource AccentTextColor}" />
+      <SolidColorBrush x:Key="DisabledBrush" Color="{StaticResource DisabledColor}" />
+      <BoxShadows x:Key="FloatShadow">0 8 24 0 #66000000</BoxShadows>
+      <SolidColorBrush x:Key="ScrimBrush" Color="#99000000" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="WindowColor">#DFE1E7</Color>
+      <Color x:Key="PanelColor">#F6F7F9</Color>
+      <Color x:Key="RaisedColor">#E6E8ED</Color>
+      <Color x:Key="LineColor">#C2C6CF</Color>
+      <Color x:Key="TextColor">#1A1C21</Color>
+      <Color x:Key="MutedColor">#535864</Color>
+      <Color x:Key="AccentColor">#2C5BC0</Color>
+      <Color x:Key="SelectionColor">#2C5BC0</Color>
+      <Color x:Key="SuccessColor">#17693F</Color>
+      <Color x:Key="WarningColor">#7D5000</Color>
+      <Color x:Key="ErrorColor">#B0251C</Color>
+      <Color x:Key="OnAccentColor">#FFFFFF</Color>
+      <Color x:Key="OnSelectionColor">#FFFFFF</Color>
+      <Color x:Key="InputColor">#FFFFFF</Color>
+      <Color x:Key="CanvasColor">#D5D8DE</Color>
+      <Color x:Key="HoverColor">#D8DBE2</Color>
+      <Color x:Key="TrackColor">#CDD1D9</Color>
+      <Color x:Key="ConnectorColor">#7C8291</Color>
+      <Color x:Key="DashedColor">#878D9B</Color>
+      <Color x:Key="AccentTextColor">#244EA8</Color>
+      <Color x:Key="DisabledColor">#8A8F9B</Color>
+      <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
+      <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
+      <SolidColorBrush x:Key="RaisedBrush" Color="{StaticResource RaisedColor}" />
+      <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}" />
+      <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+      <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
+      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+      <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource SelectionColor}" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+      <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
+      <SolidColorBrush x:Key="OnSelectionBrush" Color="{StaticResource OnSelectionColor}" />
+      <SolidColorBrush x:Key="InputBrush" Color="{StaticResource InputColor}" />
+      <SolidColorBrush x:Key="CanvasBrush" Color="{StaticResource CanvasColor}" />
+      <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource HoverColor}" />
+      <SolidColorBrush x:Key="TrackBrush" Color="{StaticResource TrackColor}" />
+      <SolidColorBrush x:Key="ConnectorBrush" Color="{StaticResource ConnectorColor}" />
+      <SolidColorBrush x:Key="DashedBrush" Color="{StaticResource DashedColor}" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="{StaticResource AccentTextColor}" />
+      <SolidColorBrush x:Key="DisabledBrush" Color="{StaticResource DisabledColor}" />
+      <BoxShadows x:Key="FloatShadow">0 8 24 0 #33000000</BoxShadows>
+      <SolidColorBrush x:Key="ScrimBrush" Color="#66000000" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Fonts -->
+  <FontFamily x:Key="UiFont">avares://Ggs.App/Assets/Fonts#Inter</FontFamily>
+  <FontFamily x:Key="HeadingFont">avares://Ggs.App/Assets/Fonts#Saira</FontFamily>
+  <FontFamily x:Key="CodeFont">avares://Ggs.App/Assets/Fonts#JetBrains Mono</FontFamily>
+  <x:Double x:Key="DisplaySize">28</x:Double>
+  <x:Double x:Key="HeadingSize">18</x:Double>
+  <x:Double x:Key="PanelTitleSize">14</x:Double>
+  <x:Double x:Key="LabelSize">12</x:Double>
+  <x:Double x:Key="BodySize">13</x:Double>
+  <x:Double x:Key="CodeSize">12</x:Double>
+  <x:Double x:Key="DisplayLine">34</x:Double>
+  <x:Double x:Key="HeadingLine">24</x:Double>
+  <x:Double x:Key="PanelTitleLine">19</x:Double>
+  <x:Double x:Key="LabelLine">17</x:Double>
+  <x:Double x:Key="BodyLine">20</x:Double>
+  <x:Double x:Key="CodeLine">18</x:Double>
+
+  <!-- Spacing -->
+  <x:Double x:Key="Space2">2</x:Double>
+  <x:Double x:Key="Space4">4</x:Double>
+  <x:Double x:Key="Space8">8</x:Double>
+  <x:Double x:Key="Space12">12</x:Double>
+  <x:Double x:Key="Space16">16</x:Double>
+  <x:Double x:Key="Space24">24</x:Double>
+  <x:Double x:Key="Space32">32</x:Double>
+  <Thickness x:Key="PanelPadding">12</Thickness>
+  <Thickness x:Key="ControlPadding">12 0</Thickness>
+  <Thickness x:Key="ItemPadding">12 0</Thickness>
+  <Thickness x:Key="DialogPadding">24</Thickness>
+
+  <!-- Sizes. ThemeBridge replaces ControlHeight when the density changes. -->
+  <x:Double x:Key="ControlHeight">30</x:Double>
+  <x:Double x:Key="NavWidth">72</x:Double>
+  <x:Double x:Key="NavItemHeight">52</x:Double>
+  <x:Double x:Key="HeaderHeight">44</x:Double>
+  <x:Double x:Key="IconSize">16</x:Double>
+  <x:Double x:Key="BarHeight">6</x:Double>
+
+  <!-- Corners and lines -->
+  <CornerRadius x:Key="ControlRadius">6</CornerRadius>
+  <CornerRadius x:Key="PanelRadius">10</CornerRadius>
+  <CornerRadius x:Key="BarRadius">3</CornerRadius>
+  <Thickness x:Key="LineThickness">1</Thickness>
+  <Thickness x:Key="FocusThickness">2</Thickness>
+
+  <!-- Motion. ThemeBridge sets these to zero when motion is reduced. -->
+  <x:TimeSpan x:Key="MotionFast">0:0:0.12</x:TimeSpan>
+  <x:TimeSpan x:Key="MotionNormal">0:0:0.18</x:TimeSpan>
+</ResourceDictionary>

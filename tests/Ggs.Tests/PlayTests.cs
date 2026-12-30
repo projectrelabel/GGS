@@ -31,6 +31,9 @@ internal sealed class Game(EmulatorSession emulator, IReadOnlyDictionary<string,
         return game;
     }
 
+    /// <summary>The emulator passes colours through 16-bit pixels, so compare the four highest bits of each channel.</summary>
+    public static (int, int, int) Shown(Rgb c) => (c.R >> 4, c.G >> 4, c.B >> 4);
+
     public ValueTask DisposeAsync() => emulator.DisposeAsync();
 }
 
@@ -51,7 +54,7 @@ public class PlayTests
         int left = target == Target.GameGear ? 0 : 48, top = target == Target.GameGear ? 0 : 24;
         var tileset = project.Tilesets["annex"];
         var colours = project.Palettes["annex"].For(target);
-        Assert.Equal(Shown(colours[tileset.Tiles[3].Pixels[0]]), Shown(frame[left, top]));
+        Assert.Equal(Game.Shown(colours[tileset.Tiles[3].Pixels[0]]), Game.Shown(frame[left, top]));
 
         // Moves one pixel per frame.
         await game.Emulator.PressAsync(Keys.Right, 10);
@@ -65,7 +68,7 @@ public class PlayTests
         await game.Emulator.PressAsync(Keys.Start, 2);
         Assert.Equal(1, (await game.StateAsync()).Paused);
         var dimmed = await game.Emulator.GetFrameAsync();
-        Assert.NotEqual(Shown(frame[left, top]), Shown(dimmed[left, top]));
+        Assert.NotEqual(Game.Shown(frame[left, top]), Game.Shown(dimmed[left, top]));
         await game.Emulator.PressAsync(Keys.Right, 10);
         Assert.Equal((0, 5, 72), Position(await game.StateAsync()));
         await game.Emulator.PressAsync(Keys.Start, 2);
@@ -79,6 +82,11 @@ public class PlayTests
         Assert.Equal(0, (await game.StateAsync()).Room);
     }
 
+    private static (int, int, int) Position(Game.State s) => (s.Room, s.X, s.Y);
+}
+
+public class ScrollTests
+{
     [Theory]
     [InlineData(Target.GameGear)]
     [InlineData(Target.MasterSystem)]
@@ -103,11 +111,14 @@ public class PlayTests
                 int rx = x - originX + cameraX, ry = y + cameraY;
                 if (rx < 0 || rx >= room.Width * 8 || rx >= 26 * 8 && rx < 28 * 8 && ry >= 22 * 8 && ry < 24 * 8) continue; // outside, or under the player
                 var expected = colours[tiles[room[rx / 8, ry / 8].Index].Pixels[ry % 8 * 8 + rx % 8]];
-                if (Shown(expected) != Shown(frame[x, y])) wrong++;
+                if (Game.Shown(expected) != Game.Shown(frame[x, y])) wrong++;
             }
         Assert.Equal(0, wrong);
     }
+}
 
+public class DoorTests
+{
     [Theory]
     [InlineData(Keys.Left, 0, 8)]
     [InlineData(Keys.Right, 19, 8)]
@@ -123,7 +134,10 @@ public class PlayTests
         await game.Emulator.PressAsync(way, 90);
         Assert.Equal(1, (await game.StateAsync()).Room);
     }
+}
 
+public class RepeatableBuildTests
+{
     [Fact]
     public async Task Same_project_same_rom()
     {
@@ -153,9 +167,4 @@ public class PlayTests
         ours.AsSpan(0x7FE0, 32).Fill(0xFF);
         Assert.Equal(reference, ours);
     }
-
-    private static (int, int, int) Position(Game.State s) => (s.Room, s.X, s.Y);
-
-    /// <summary>The emulator passes colours through 16-bit pixels, so compare the four highest bits of each channel.</summary>
-    private static (int, int, int) Shown(Rgb c) => (c.R >> 4, c.G >> 4, c.B >> 4);
 }

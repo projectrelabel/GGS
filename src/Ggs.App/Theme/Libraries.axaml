@@ -1,0 +1,94 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Our tokens under the names that the Dock and code editor themes look for. -->
+  <SolidColorBrush x:Key="DockSurfaceWorkbenchBrush" Color="{DynamicResource WindowColor}" />
+  <SolidColorBrush x:Key="DockSurfaceSidebarBrush" Color="{DynamicResource WindowColor}" />
+  <SolidColorBrush x:Key="DockSurfaceEditorBrush" Color="{DynamicResource PanelColor}" />
+  <SolidColorBrush x:Key="DockSurfacePanelBrush" Color="{DynamicResource PanelColor}" />
+  <SolidColorBrush x:Key="DockSurfaceHeaderBrush" Color="{DynamicResource PanelColor}" />
+  <SolidColorBrush x:Key="DockSurfaceHeaderActiveBrush" Color="{DynamicResource PanelColor}" />
+  <SolidColorBrush x:Key="DockBorderSubtleBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockBorderStrongBrush" Color="{DynamicResource LineColor}" />
+  <SolidColorBrush x:Key="DockSeparatorBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockDocumentContentBorderBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockSplitterIdleBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockSplitterHoverBrush" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="DockSplitterDragBrush" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="DockTabBackgroundBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockTabHoverBackgroundBrush" Color="{DynamicResource RaisedColor}" />
+  <SolidColorBrush x:Key="DockTabActiveBackgroundBrush" Color="{DynamicResource SelectionColor}" />
+  <SolidColorBrush x:Key="DockTabActiveIndicatorBrush" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="DockTabForegroundBrush" Color="{DynamicResource MutedColor}" />
+  <SolidColorBrush x:Key="DockTabSelectedForegroundBrush" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="DockTabActiveForegroundBrush" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="DockTabCloseHoverBackgroundBrush" Color="{DynamicResource HoverColor}" />
+  <SolidColorBrush x:Key="DockDocumentTabStripBackgroundBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockDocumentTabSelectedForegroundBrush" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="DockDocumentTabPointerOverForegroundBrush" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="DockDocumentTabCloseSelectedForegroundBrush" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="DockDocumentTabClosePointerOverForegroundBrush" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="DockTargetIndicatorBrush" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="DockChromeButtonHoverBackgroundBrush" Color="{DynamicResource RaisedColor}" />
+  <SolidColorBrush x:Key="DockChromeButtonPressedBackgroundBrush" Color="{DynamicResource HoverColor}" />
+  <SolidColorBrush x:Key="DockChromeButtonDangerHoverBrush" Color="{DynamicResource RaisedColor}" />
+  <SolidColorBrush x:Key="DockChromeButtonForegroundBrush" Color="{DynamicResource MutedColor}" />
+  <SolidColorBrush x:Key="DockToolChromeIconBrush" Color="{DynamicResource MutedColor}" />
+  <SolidColorBrush x:Key="DockChromeGripBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockWindowChromeForegroundBrush" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="DockWindowChromeBackgroundBrush" Color="{DynamicResource WindowColor}" />
+  <SolidColorBrush x:Key="DockWindowChromeTitleBarBackgroundBrush" Color="{DynamicResource WindowColor}" />
+  <SolidColorBrush x:Key="DockWindowChromeBorderBrush" Color="{DynamicResource LineColor}" />
+  <SolidColorBrush x:Key="DockThemeForegroundBrush" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="DockThemeBackgroundBrush" Color="{DynamicResource PanelColor}" />
+  <SolidColorBrush x:Key="DockThemeAccentBrush" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="DockThemeControlBackgroundBrush" Color="{DynamicResource InputColor}" />
+  <SolidColorBrush x:Key="DockThemeBorderLowBrush" Color="{DynamicResource LineColor}" />
+  <SolidColorBrush x:Key="DockApplicationAccentBrushLow" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="DockApplicationAccentBrushMed" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="DockApplicationAccentBrushHigh" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="DockApplicationAccentForegroundBrush" Color="{DynamicResource OnAccentColor}" />
+  <SolidColorBrush x:Key="DockApplicationAccentBrushIndicator" Color="{DynamicResource AccentColor}" />
+  <x:Double x:Key="DockFontSizeNormal">14</x:Double>
+  <Thickness x:Key="DockToolChromeHeaderMargin">12 10 8 0</Thickness>
+  <Thickness x:Key="DockToolChromeTitleMargin">0 2 8 2</Thickness>
+  <x:Double x:Key="DockToolChromeDividerThickness">0</x:Double>
+  <x:Double x:Key="DockChromeButtonWidth">22</x:Double>
+  <x:Double x:Key="DockChromeButtonHeight">22</x:Double>
+  <Thickness x:Key="DockChromeButtonPadding">6</Thickness>
+  <x:Double x:Key="DockSelectorOverlayBadgeFontSize">12</x:Double>
+  <x:Double x:Key="DockDragPreviewFontSize">12</x:Double>
+  <CornerRadius x:Key="DockDragPreviewCornerRadius">6</CornerRadius>
+  <CornerRadius x:Key="DockDialogCornerRadius">10</CornerRadius>
+  <CornerRadius x:Key="DockOverlayCardCornerRadius">10</CornerRadius>
+  <!-- Semi: focus outline, slider and switch -->
+  <SolidColorBrush x:Key="AdornerLayerBorderBrush" Color="{DynamicResource AccentColor}" />
+  <Thickness x:Key="AdornerLayerBorderThickness">2</Thickness>
+  <CornerRadius x:Key="AdornerLayerCornerRadius">6</CornerRadius>
+  <x:Double x:Key="SliderTrackWidth">6</x:Double>
+  <x:Double x:Key="SliderThumbWidth">14</x:Double>
+  <x:Double x:Key="SliderThumbHeight">14</x:Double>
+  <SolidColorBrush x:Key="SliderTrackBackground" Color="{DynamicResource TrackColor}" />
+  <SolidColorBrush x:Key="SliderThumbBackground" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="SliderTrackDisabledForeground" Color="{DynamicResource LineColor}" />
+  <SolidColorBrush x:Key="SliderThumbDisabledBorderBrush" Color="{DynamicResource DisabledColor}" />
+  <SolidColorBrush x:Key="SliderTrackDisabledBackground" Color="{DynamicResource TrackColor}" />
+  <SolidColorBrush x:Key="ToggleSwitchContainerCheckedDefaultBackground" Color="{DynamicResource AccentColor}" />
+  <SolidColorBrush x:Key="ToggleSwitchContainerCheckedPointeroverBackground" Color="{DynamicResource AccentTextColor}" />
+  <SolidColorBrush x:Key="ToggleSwitchContainerCheckedPressedBackground" Color="{DynamicResource AccentTextColor}" />
+  <!-- The section buttons on the left choose the editor, so its tab strip would repeat them. -->
+  <x:Boolean x:Key="DockDocumentControlTabStripVisible">False</x:Boolean>
+  <x:Boolean x:Key="DockDocumentTabStripSeparatorVisible">False</x:Boolean>
+  <Thickness x:Key="DockDocumentContentBorderThickness">0</Thickness>
+  <x:Double x:Key="ControlContentThemeFontSize">12</x:Double>
+  <SolidColorBrush x:Key="CompletionToolTipBackground" Color="{DynamicResource RaisedColor}" />
+  <SolidColorBrush x:Key="CompletionToolTipForeground" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="CompletionToolTipBorderBrush" Color="{DynamicResource LineColor}" />
+  <SolidColorBrush x:Key="OverloadViewerBackground" Color="{DynamicResource RaisedColor}" />
+  <SolidColorBrush x:Key="OverloadViewerForeground" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="OverloadViewerBorderBrush" Color="{DynamicResource LineColor}" />
+  <SolidColorBrush x:Key="SearchPanelBackgroundBrush" Color="{DynamicResource RaisedColor}" />
+  <SolidColorBrush x:Key="SearchPanelBorderBrush" Color="{DynamicResource LineColor}" />
+  <SolidColorBrush x:Key="TextAreaSelectionBrush" Color="{DynamicResource SelectionColor}" />
+  <FontFamily x:Key="ContentControlThemeFontFamily">avares://Ggs.App/Assets/Fonts#Inter</FontFamily>
+  <Thickness x:Key="CompletionToolTipBorderThickness">1</Thickness>
+  <Thickness x:Key="ToolTipBorderThemeThickness">1</Thickness>
+</ResourceDictionary>

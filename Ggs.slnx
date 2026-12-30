@@ -1,11 +1,13 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Ggs.App/Ggs.App.csproj" />
     <Project Path="src/Ggs.Cli/Ggs.Cli.csproj" />
     <Project Path="src/Ggs.Compiler/Ggs.Compiler.csproj" />
     <Project Path="src/Ggs.Core/Ggs.Core.csproj" />
     <Project Path="src/Ggs.Emulation/Ggs.Emulation.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Ggs.App.Tests/Ggs.App.Tests.csproj" />
     <Project Path="tests/Ggs.Tests/Ggs.Tests.csproj" />
   </Folder>
 </Solution>

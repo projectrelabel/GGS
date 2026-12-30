@@ -1,0 +1,188 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Ggs.App.Controls" xmlns:u="https://irihi.tech/ursa" xmlns:ae="https://github.com/avaloniaui/avaloniaedit">
+  <!-- Our versions of the standard controls. Values come from Tokens.axaml only. -->
+
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{DynamicResource WindowBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+    <Setter Property="FontSize" Value="{DynamicResource LabelSize}" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="PopupRoot, OverlayPopupHost">
+    <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+    <Setter Property="FontSize" Value="{DynamicResource LabelSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="Popup"><Setter Property="InheritsTransform" Value="True" /></Style>
+
+  <!-- Text -->
+  <!-- Saira's descenders reach below the 1.2 line height the design asks for. -->
+  <Style Selector="TextBlock.display, TextBlock.heading, TextBlock.title"><Setter Property="ClipToBounds" Value="False" /></Style>
+  <Style Selector="TextBlock.display">
+    <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" /><Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="{DynamicResource DisplaySize}" /><Setter Property="LineHeight" Value="{DynamicResource DisplayLine}" />
+  </Style>
+  <Style Selector="TextBlock.heading">
+    <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" /><Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="{DynamicResource HeadingSize}" /><Setter Property="LineHeight" Value="{DynamicResource HeadingLine}" />
+  </Style>
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" /><Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="{DynamicResource PanelTitleSize}" /><Setter Property="LineHeight" Value="{DynamicResource PanelTitleLine}" />
+  </Style>
+  <Style Selector="TextBlock.body">
+    <Setter Property="FontWeight" Value="Regular" /><Setter Property="FontSize" Value="{DynamicResource BodySize}" />
+    <Setter Property="LineHeight" Value="{DynamicResource BodyLine}" /><Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+  <Style Selector="TextBlock.number"><Setter Property="FontFeatures" Value="tnum" /></Style>
+  <Style Selector="TextBlock.code">
+    <Setter Property="FontFamily" Value="{DynamicResource CodeFont}" /><Setter Property="FontWeight" Value="Regular" />
+    <Setter Property="FontSize" Value="{DynamicResource CodeSize}" /><Setter Property="LineHeight" Value="{DynamicResource CodeLine}" />
+  </Style>
+  <Style Selector="TextBlock.success"><Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" /></Style>
+  <Style Selector="TextBlock.warning"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></Style>
+  <Style Selector="TextBlock.error"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
+  <Style Selector="c|Icon.success"><Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" /></Style>
+  <Style Selector="c|Icon.warning"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></Style>
+  <Style Selector="c|Icon.error"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
+  <Style Selector="c|Icon.muted"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+
+  <!-- Surfaces -->
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{DynamicResource PanelBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource PanelRadius}" />
+  </Style>
+  <Style Selector="Border.divider"><Setter Property="Height" Value="1" /><Setter Property="Background" Value="{DynamicResource LineBrush}" /></Style>
+  <Style Selector="Border.float">
+    <Setter Property="Background" Value="{DynamicResource PanelBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource PanelRadius}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="{DynamicResource LineThickness}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource FloatShadow}" />
+  </Style>
+
+  <!-- Buttons: raised by default. One "primary" per screen. -->
+  <Style Selector="Button, ToggleButton, RadioButton.tool, RadioButton.nav">
+    <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource ControlPadding}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource LineThickness}" />
+    <Setter Property="FontSize" Value="{DynamicResource LabelSize}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Cursor" Value="Arrow" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="Body" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                          BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}" Foreground="{TemplateBinding Foreground}"
+                          Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" RecognizesAccessKey="True"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+          <ContentPresenter.Transitions>
+            <Transitions><BrushTransition Property="Background" Duration="0:0:0.12" /></Transitions>
+          </ContentPresenter.Transitions>
+        </ContentPresenter>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button:pointerover, ToggleButton:pointerover, RadioButton.tool:pointerover, RadioButton.nav:pointerover">
+    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+  </Style>
+  <Style Selector="Button:pressed, ToggleButton:pressed, RadioButton.tool:pressed, RadioButton.nav:pressed">
+    <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+  </Style>
+
+  <Style Selector="ToggleButton:checked"><Setter Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
+  <Style Selector="Button.primary">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="17 0" />
+  </Style>
+  <Style Selector="Button.primary:pointerover, Button.primary:pressed"><Setter Property="Background" Value="{DynamicResource AccentTextBrush}" /></Style>
+  <Style Selector="Button.outline"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /></Style>
+  <Style Selector="Button.outline:pointerover, ToggleButton.outline:pointerover"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
+  <Style Selector="ToggleButton.outline"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /></Style>
+  <Style Selector="ToggleButton.outline:checked"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Button.quiet, ToggleButton.quiet"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+  <Style Selector="Button.quiet:pointerover, ToggleButton.quiet:pointerover"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+  <Style Selector="Button.icon, ToggleButton.icon"><Setter Property="Padding" Value="0" /><Setter Property="MinWidth" Value="{DynamicResource ControlHeight}" /></Style>
+  <Style Selector="Button.danger"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
+  <Style Selector="Button.row"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Left" /></Style>
+  <Style Selector="Button.link">
+    <Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    <Setter Property="Padding" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="TextBlock.TextDecorations" Value="Underline" /><Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.link:pointerover, Button.link:pressed"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+
+  <Style Selector="ToggleButton.quiet:checked"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+
+  <!-- One of several: editor tools and the left-hand navigation -->
+  <Style Selector="RadioButton.tool, RadioButton.nav"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+  <Style Selector="RadioButton.tool:pointerover, RadioButton.nav:pointerover"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
+  <Style Selector="RadioButton.tool:checked"><Setter Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
+  <Style Selector="RadioButton.nav">
+    <Setter Property="Height" Value="{DynamicResource NavItemHeight}" /><Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="RadioButton.nav:checked"><Setter Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
+  <Style Selector="RadioButton.nav:disabled, RadioButton.tool:disabled"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource DisabledBrush}" /></Style>
+
+  <!-- Last, so that it wins over every variant above -->
+  <Style Selector="Button:disabled, ToggleButton:disabled, RadioButton.tool:disabled, RadioButton.nav:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource DisabledBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button:disabled:not(.quiet):not(.link), ToggleButton:disabled:not(.quiet)"><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /></Style>
+
+  <!-- Inputs -->
+  <Style Selector="TextBox, ComboBox, NumericUpDown, AutoCompleteBox">
+    <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" />
+    <Setter Property="FontSize" Value="{DynamicResource LabelSize}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource LineThickness}" />
+  </Style>
+  <Style Selector="ComboBox"><Setter Property="HorizontalAlignment" Value="Stretch" /></Style>
+  <Style Selector="CheckBox, RadioButton, ToggleSwitch"><Setter Property="FontSize" Value="{DynamicResource LabelSize}" /></Style>
+  <Style Selector="CheckBox, RadioButton:not(.tool):not(.nav)"><Setter Property="Padding" Value="4" /></Style>
+
+  <!-- Type a number, use the arrow keys, or drag. The stock up and down buttons are too small to be useful. -->
+  <Style Selector="u|NumericUpDown">
+    <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" /><Setter Property="FontSize" Value="{DynamicResource LabelSize}" />
+    <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="ShowButtonSpinner" Value="False" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+  </Style>
+
+  <!-- Lists -->
+  <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="Padding" Value="0" /></Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" /><Setter Property="Padding" Value="{DynamicResource ItemPadding}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" /><Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ListBoxItem:selected"><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
+
+  <!-- A message inside a page -->
+  <Style Selector="Border.note">
+    <Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="{DynamicResource PanelPadding}" />
+  </Style>
+  <Style Selector="ae|TextEditor">
+    <Setter Property="FontFamily" Value="{DynamicResource CodeFont}" /><Setter Property="FontSize" Value="{DynamicResource CodeSize}" /><Setter Property="FontWeight" Value="Regular" />
+    <Setter Property="Background" Value="{DynamicResource InputBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="LineNumbersForeground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+
+  <!-- Help and progress -->
+  <Style Selector="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="{DynamicResource LineThickness}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" /><Setter Property="FontSize" Value="{DynamicResource LabelSize}" /><Setter Property="MaxWidth" Value="320" />
+  </Style>
+  <Style Selector="ProgressBar">
+    <Setter Property="Height" Value="{DynamicResource BarHeight}" /><Setter Property="MinHeight" Value="{DynamicResource BarHeight}" /><Setter Property="CornerRadius" Value="{DynamicResource BarRadius}" />
+    <Setter Property="Background" Value="{DynamicResource TrackBrush}" /><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="ProgressBar.warning"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></Style>
+  <Style Selector="ProgressBar.error"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
+</Styles>

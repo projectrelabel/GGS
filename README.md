@@ -21,6 +21,8 @@ dotnet test Ggs.slnx
 
 `toolchain install` downloads the C compiler SDCC 4.6.0 from SourceForge and checks it. To use your own copy, set `GGS_SDCC` to its folder.
 
+Avalonia, the UI library, sends anonymous statistics when code that uses it is compiled. To [opt out](https://github.com/AvaloniaUI/Avalonia/wiki/Telemetry), set the environment variable `AVALONIA_TELEMETRY_OPTOUT` to `1`. GGS itself collects nothing.
+
 ## Make a ROM from the command line
 
 ```

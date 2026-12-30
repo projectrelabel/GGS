@@ -18,6 +18,9 @@ public static class ProcessRunner
             WorkingDirectory = folder ?? "",
         };
         foreach (string a in arguments) start.ArgumentList.Add(a);
+        // On Windows, SDCC's preprocessor looks for its other half on the PATH, so its own folder has to be there.
+        if (Path.GetDirectoryName(program) is { Length: > 0 } home)
+            start.Environment["PATH"] = home + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"{program} did not start.");
         var output = process.StandardOutput.ReadToEndAsync(cancel);
         var errors = process.StandardError.ReadToEndAsync(cancel);

@@ -1,0 +1,22 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:semi="https://irihi.tech/semi"
+             xmlns:dock="using:Dock.Avalonia.Themes.Fluent"
+             x:Class="Ggs.App.App" RequestedThemeVariant="Dark" Name="GGS">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <MergeResourceInclude Source="avares://Ggs.App/Theme/Tokens.axaml" />
+        <MergeResourceInclude Source="avares://Ggs.App/Theme/Icons.axaml" />
+        <MergeResourceInclude Source="avares://Ggs.App/Theme/Libraries.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <semi:SemiTheme Locale="en-US" />
+    <semi:UrsaSemiTheme Locale="en-US" />
+    <dock:DockFluentTheme />
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    <StyleInclude Source="avares://Ggs.App/Theme/Controls.axaml" />
+  </Application.Styles>
+</Application>
