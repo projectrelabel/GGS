@@ -240,6 +240,13 @@ public class PlayWindowTests
         value.Value = 40;
         await Push();
         await desk.WaitAsync(() => value.Value == 41, "the changed variable to count on");
+        // Taps that begin and end between two frames still count, each of them.
+        for (int i = 0; i < 3; i++)
+        {
+            play.KeyPress(Key.Z, RawInputModifiers.None, PhysicalKey.None, null);
+            play.KeyRelease(Key.Z, RawInputModifiers.None, PhysicalKey.None, null);
+        }
+        await desk.WaitAsync(() => value.Value == 44, "three quick taps to count");
         // Stop at the rule, look, and go on.
         All<CheckBox>()[0].IsChecked = true;
         await Push();
@@ -257,7 +264,7 @@ public class PlayWindowTests
         // The saved game outlives the window.
         string save = Path.Combine(desk.Folder, ".ggs", "saves", "gg.sav");
         await desk.WaitAsync(() => File.Exists(save), "the save file");
-        Assert.Contains(await File.ReadAllBytesAsync(save), b => b == 41);
+        Assert.Contains(await File.ReadAllBytesAsync(save), b => b == 44);
     }
 
     [AvaloniaFact]

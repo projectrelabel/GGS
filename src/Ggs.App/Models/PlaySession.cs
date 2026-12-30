@@ -26,12 +26,14 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
 {
     private const double FramesPerSecond = 59.9227;
     private const int MostSoundWaiting = 8;
+    /// <summary>In frames. A game that is busy for a frame or two, such as while saving, would miss a shorter one.</summary>
+    private const int ShortestTap = 3;
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentQueue<Func<CancellationToken, Task>> _requests = [];
     private readonly ImmutableArray<string> _rooms = [.. project.Rooms.Values.Select(r => r.Name)];
     private Task _loop = Task.CompletedTask;
     private byte[] _saved = [];
-    private volatile int _keys;
+    private readonly ConcurrentQueue<Keys> _keys = [];
     private volatile bool _paused, _step;
 
     public Target Target => build.Target;
@@ -45,7 +47,8 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
     public event Action<StopPoint>? Stopped;
     public event Action<string>? Failed;
 
-    public void Hold(Keys keys) => _keys = (int)keys;
+    /// <summary>Every change is kept and reaches the game, so a tap shorter than a frame is not lost.</summary>
+    public void Hold(Keys keys) => _keys.Enqueue(keys);
     public bool Frozen { get => _paused; set { _paused = value; if (value) sound?.Clear(); } }
     public bool Muted { get; set { field = value; if (value) sound?.Clear(); } }
     /// <summary>Runs one more frame, then stays frozen.</summary>
@@ -70,7 +73,7 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
         var cancel = _stop.Token;
         var clock = Stopwatch.StartNew();
         double due = 0;
-        int sent = 0, sinceSave = 0;
+        int sinceSave = 0, sinceKeys = ShortestTap;
         try
         {
             if (project.Saves && saveFile is not null && File.Exists(saveFile)) await emulator.RestoreSaveAsync(_saved = await File.ReadAllBytesAsync(saveFile, cancel), cancel);
@@ -78,6 +81,13 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
             {
                 bool asked = false;
                 while (_requests.TryDequeue(out var request)) { await request(cancel); asked = true; }
+                if (_paused)
+                {
+                    // While frozen only the latest keys matter.
+                    Keys? latest = null;
+                    while (_keys.TryDequeue(out var later)) latest = later;
+                    if (latest is { } last) await emulator.HoldAsync(last, cancel);
+                }
                 if (_paused && !_step)
                 {
                     if (asked) await LookAsync(cancel);
@@ -85,7 +95,6 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
                     due = clock.Elapsed.TotalSeconds;
                     continue;
                 }
-                if (_keys is var keys && keys != sent) { await emulator.HoldAsync((Keys)keys, cancel); sent = keys; }
                 // After a stall, run a few frames to catch up but never race to make up a long one.
                 double now = clock.Elapsed.TotalSeconds;
                 if (now - due > 0.25) due = now;
@@ -94,6 +103,7 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
                 if (_step) (frames, _step) = (1, false);
                 if (frames > 0)
                 {
+                    if ((sinceKeys += frames) >= ShortestTap && _keys.TryDequeue(out var keys)) { await emulator.HoldAsync(keys, cancel); sinceKeys = 0; }
                     int? at = await emulator.RunAsync(frames, cancel);
                     if (at is not null) Frozen = true;
                     FrameReady?.Invoke(await emulator.GetFrameAsync(cancel));
