@@ -28,12 +28,12 @@ internal sealed class Desk : IAsyncDisposable
     /// <summary>The loudest sample of every piece of sound sent out.</summary>
     public System.Collections.Concurrent.ConcurrentQueue<int> Heard { get; private init; } = [];
 
-    public static async Task<Desk> OpenAsync(Action<AppSettings>? settings = null, bool project = true)
+    public static async Task<Desk> OpenAsync(Action<AppSettings>? settings = null, bool project = true, IUpdates? updates = null)
     {
         var s = new AppSettings();
         settings?.Invoke(s);
         var heard = new System.Collections.Concurrent.ConcurrentQueue<int>();
-        var desk = new Desk { Heard = heard, Window = new MainWindow(new Studio(s, () => new Ear(heard))) };
+        var desk = new Desk { Heard = heard, Window = new MainWindow(new Studio(s, () => new Ear(heard), updates)) };
         desk.Window.Show();
         if (project) Assert.Null(await desk.Studio.CreateAsync("Tide house", desk._folder, [Target.GameGear, Target.MasterSystem]));
         desk.Settle();
@@ -129,6 +129,7 @@ internal sealed class Picker(IShell real) : IShell
     public Task ShowDialogAsync(object model) => real.ShowDialogAsync(model);
     public void Notify(string message, bool isError = false) { Told.Add(message); real.Notify(message, isError); }
     public void ShowGuide() => real.ShowGuide();
+    public void Close() { }
     public void ShowPlayWindow(IReadOnlyList<PlaySession> sessions) => real.ShowPlayWindow(sessions);
 }
 
@@ -207,10 +208,10 @@ public class StudioTests
         Assert.Equal(corner, desk.Rooms.Room[6, 6]);
     }
 
-    [AvaloniaFact]
-    public async Task Painting_does_not_get_much_slower()
+    [AvaloniaTheory, InlineData(LookChoice.Dark), InlineData(LookChoice.Glass)]
+    public async Task Painting_does_not_get_much_slower(LookChoice theme)
     {
-        await using var desk = await Desk.OpenAsync();
+        await using var desk = await Desk.OpenAsync(s => s.Theme = theme);
         desk.Studio.Edit("largest room", p => p.EditRoom("porch", r => RoomEdit.Resize(r, 32, 28)));
         desk.Settle();
         double Median(Action<int> step)
@@ -237,7 +238,7 @@ public class StudioTests
         double step = Median(i => { desk.Rooms.Brush = new(3 + i % 2); desk.Rooms.Apply(Tool.Paint, [(1 + i % 30, 1 + i / 30)], 0, 0); });
         desk.Studio.Session!.EndGroup();
         Assert.NotEqual(before.Tiles, desk.Rooms.Room.Tiles);
-        TestContext.Current.SendDiagnosticMessage($"paint: a brush step takes {step:0.0} ms, of which about {display:0.0} is the test display");
+        TestContext.Current.SendDiagnosticMessage($"paint: {theme}, a brush step takes {step:0.0} ms, of which about {display:0.0} is the test display");
         // Measured at 14 ms when written. This catches a big slowdown; it does not show 60 frames a second on a real screen.
         Assert.True(step - display < 45, $"A brush step takes {step - display:0.0} ms on top of the test display.");
     }

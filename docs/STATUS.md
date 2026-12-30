@@ -18,7 +18,7 @@ Works, checked by tests that use the real window with mouse and keys, and by loo
 - Room strip and full map: move rooms, connect them, play from any of them.
 - Play (F5) and Play from this room (F6) build in the background and run the game in its own window.
 - Problems are explained and lead back to their room.
-- Search with Ctrl+K, dark and light themes, 100 to 200% scale, two densities, dockable panels.
+- Search with Ctrl+K, six themes, one that follows the system, and one made from the user's own colours, all checked for 4.5:1 text contrast, 100 to 200% scale, two densities, dockable panels.
 
 ## M3 Creation: done
 
@@ -70,7 +70,7 @@ Works, checked by automated tests:
 How the demo was made: its files are in the studio's own project format and open, edit and build there. They were written directly, with small programs for the pictures, not drawn by hand in the studio's editors.
 
 Limits:
-- The installer is not signed, so Windows may warn about it. GGS does not look for updates.
+- The installer is not signed, so Windows may warn about it. It updates itself from GitHub releases. That needs the repository, or at least its releases, to be public.
 - There is no installer for macOS or Linux.
 
 ## Needs a person

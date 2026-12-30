@@ -1,0 +1,46 @@
+# Publishes a version: change Directory.Build.props, push, wait for CI to pass, then push a tag such as v0.2.0
+# (or start this workflow by hand). Installed copies of GGS find the release by themselves.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      VPK_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Check the version
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw "The tag is $env:GITHUB_REF_NAME but Directory.Build.props says $version" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Fetch the last release, if there is one, to make a small update from it
+        run: |
+          dotnet tool restore
+          $releases = Invoke-RestMethod "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases" -Headers @{ Authorization = "Bearer $env:VPK_TOKEN" }
+          if ($releases | Where-Object tag_name -eq "v$env:VERSION") { throw "Version $env:VERSION has already been released" }
+          if ($releases) {
+            dotnet vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --outputDir dist
+            if ($LASTEXITCODE) { throw 'The last release could not be fetched' }
+          }
+      - name: Pack
+        run: ./pack.ps1 -Next
+      - name: Publish
+        run: |
+          dotnet vpk upload github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --outputDir dist --publish --releaseName "GGS $env:VERSION" --tag "v$env:VERSION" --targetCommitish $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw 'The release was not published' }

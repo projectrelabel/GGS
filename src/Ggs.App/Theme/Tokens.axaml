@@ -1,11 +1,17 @@
-<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:t="using:Ggs.App.Theme">
   <!-- Every colour, size, font and duration in GGS. Nothing else may hard-code one.
-       ThemeBridge.cs passes these on to the library themes. -->
+       A theme is one list of colours. ThemeBridge.cs makes a brush for each (WindowColor gives WindowBrush) and passes
+       them on to the library themes. Palette.cs works the same list out from the user's own four colours.
+       Float is for things that open over others, so it is always solid. PanelLine is the edge of a panel.
+       Glow1 to Glow3, where there are any, are the soft lights behind a see-through theme. -->
 
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Dark">
       <Color x:Key="WindowColor">#131416</Color>
       <Color x:Key="PanelColor">#1E1F22</Color>
+      <Color x:Key="FloatColor">#1E1F22</Color>
+      <Color x:Key="PanelLineColor">Transparent</Color>
       <Color x:Key="RaisedColor">#2B2D31</Color>
       <Color x:Key="LineColor">#3D4047</Color>
       <Color x:Key="TextColor">#E4E6EB</Color>
@@ -25,33 +31,14 @@
       <Color x:Key="DashedColor">#5A5E68</Color>
       <Color x:Key="AccentTextColor">#B9D0FF</Color>
       <Color x:Key="DisabledColor">#7A7F8A</Color>
-      <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
-      <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
-      <SolidColorBrush x:Key="RaisedBrush" Color="{StaticResource RaisedColor}" />
-      <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}" />
-      <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
-      <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
-      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
-      <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource SelectionColor}" />
-      <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
-      <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
-      <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
-      <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
-      <SolidColorBrush x:Key="OnSelectionBrush" Color="{StaticResource OnSelectionColor}" />
-      <SolidColorBrush x:Key="InputBrush" Color="{StaticResource InputColor}" />
-      <SolidColorBrush x:Key="CanvasBrush" Color="{StaticResource CanvasColor}" />
-      <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource HoverColor}" />
-      <SolidColorBrush x:Key="TrackBrush" Color="{StaticResource TrackColor}" />
-      <SolidColorBrush x:Key="ConnectorBrush" Color="{StaticResource ConnectorColor}" />
-      <SolidColorBrush x:Key="DashedBrush" Color="{StaticResource DashedColor}" />
-      <SolidColorBrush x:Key="AccentTextBrush" Color="{StaticResource AccentTextColor}" />
-      <SolidColorBrush x:Key="DisabledBrush" Color="{StaticResource DisabledColor}" />
       <BoxShadows x:Key="FloatShadow">0 8 24 0 #66000000</BoxShadows>
-      <SolidColorBrush x:Key="ScrimBrush" Color="#99000000" />
+      <Color x:Key="ScrimColor">#99000000</Color>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Light">
       <Color x:Key="WindowColor">#DFE1E7</Color>
       <Color x:Key="PanelColor">#F6F7F9</Color>
+      <Color x:Key="FloatColor">#F6F7F9</Color>
+      <Color x:Key="PanelLineColor">Transparent</Color>
       <Color x:Key="RaisedColor">#E6E8ED</Color>
       <Color x:Key="LineColor">#C2C6CF</Color>
       <Color x:Key="TextColor">#1A1C21</Color>
@@ -71,29 +58,119 @@
       <Color x:Key="DashedColor">#878D9B</Color>
       <Color x:Key="AccentTextColor">#244EA8</Color>
       <Color x:Key="DisabledColor">#8A8F9B</Color>
-      <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
-      <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
-      <SolidColorBrush x:Key="RaisedBrush" Color="{StaticResource RaisedColor}" />
-      <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}" />
-      <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
-      <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
-      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
-      <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource SelectionColor}" />
-      <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
-      <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
-      <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
-      <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
-      <SolidColorBrush x:Key="OnSelectionBrush" Color="{StaticResource OnSelectionColor}" />
-      <SolidColorBrush x:Key="InputBrush" Color="{StaticResource InputColor}" />
-      <SolidColorBrush x:Key="CanvasBrush" Color="{StaticResource CanvasColor}" />
-      <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource HoverColor}" />
-      <SolidColorBrush x:Key="TrackBrush" Color="{StaticResource TrackColor}" />
-      <SolidColorBrush x:Key="ConnectorBrush" Color="{StaticResource ConnectorColor}" />
-      <SolidColorBrush x:Key="DashedBrush" Color="{StaticResource DashedColor}" />
-      <SolidColorBrush x:Key="AccentTextBrush" Color="{StaticResource AccentTextColor}" />
-      <SolidColorBrush x:Key="DisabledBrush" Color="{StaticResource DisabledColor}" />
       <BoxShadows x:Key="FloatShadow">0 8 24 0 #33000000</BoxShadows>
-      <SolidColorBrush x:Key="ScrimBrush" Color="#66000000" />
+      <Color x:Key="ScrimColor">#66000000</Color>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="{x:Static t:Looks.Glass}">
+      <Color x:Key="WindowColor">#10142B</Color>
+      <Color x:Key="PanelColor">#9912172F</Color>
+      <Color x:Key="FloatColor">#1B2142</Color>
+      <Color x:Key="PanelLineColor">#38FFFFFF</Color>
+      <Color x:Key="RaisedColor">#1AFFFFFF</Color>
+      <Color x:Key="LineColor">#40FFFFFF</Color>
+      <Color x:Key="TextColor">#F4F6FF</Color>
+      <Color x:Key="MutedColor">#D3D9F0</Color>
+      <Color x:Key="AccentColor">#8FD8FF</Color>
+      <Color x:Key="SelectionColor">#3E54C4</Color>
+      <Color x:Key="SuccessColor">#8AEBBE</Color>
+      <Color x:Key="WarningColor">#FFD48A</Color>
+      <Color x:Key="ErrorColor">#FFC9C6</Color>
+      <Color x:Key="OnAccentColor">#07202F</Color>
+      <Color x:Key="OnSelectionColor">#FFFFFF</Color>
+      <Color x:Key="InputColor">#66080B1C</Color>
+      <Color x:Key="CanvasColor">#80080B1C</Color>
+      <Color x:Key="HoverColor">#2BFFFFFF</Color>
+      <Color x:Key="TrackColor">#33FFFFFF</Color>
+      <Color x:Key="ConnectorColor">#8C96C4</Color>
+      <Color x:Key="DashedColor">#7680AE</Color>
+      <Color x:Key="AccentTextColor">#B8E6FF</Color>
+      <Color x:Key="DisabledColor">#8C94B5</Color>
+      <Color x:Key="ScrimColor">#73060814</Color>
+      <Color x:Key="Glow1Color">#3D2A88</Color>
+      <Color x:Key="Glow2Color">#0C5468</Color>
+      <Color x:Key="Glow3Color">#6E2459</Color>
+      <BoxShadows x:Key="FloatShadow">0 12 32 0 #80000000</BoxShadows>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="{x:Static t:Looks.Arcade}">
+      <Color x:Key="WindowColor">#0D0717</Color>
+      <Color x:Key="PanelColor">#180F29</Color>
+      <Color x:Key="FloatColor">#180F29</Color>
+      <Color x:Key="PanelLineColor">#3A2360</Color>
+      <Color x:Key="RaisedColor">#261841</Color>
+      <Color x:Key="LineColor">#43296E</Color>
+      <Color x:Key="TextColor">#F5ECFF</Color>
+      <Color x:Key="MutedColor">#BBA9D6</Color>
+      <Color x:Key="AccentColor">#FF7AD1</Color>
+      <Color x:Key="SelectionColor">#7A2BA8</Color>
+      <Color x:Key="SuccessColor">#5FE3B0</Color>
+      <Color x:Key="WarningColor">#FFC857</Color>
+      <Color x:Key="ErrorColor">#FF8C94</Color>
+      <Color x:Key="OnAccentColor">#2A0620</Color>
+      <Color x:Key="OnSelectionColor">#FFFFFF</Color>
+      <Color x:Key="InputColor">#120A20</Color>
+      <Color x:Key="CanvasColor">#0A0512</Color>
+      <Color x:Key="HoverColor">#352256</Color>
+      <Color x:Key="TrackColor">#2E1D4C</Color>
+      <Color x:Key="ConnectorColor">#8A6BB8</Color>
+      <Color x:Key="DashedColor">#6E5396</Color>
+      <Color x:Key="AccentTextColor">#6FE7F5</Color>
+      <Color x:Key="DisabledColor">#84739F</Color>
+      <Color x:Key="ScrimColor">#99000000</Color>
+      <BoxShadows x:Key="FloatShadow">0 8 24 0 #80000000</BoxShadows>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="{x:Static t:Looks.Paper}">
+      <Color x:Key="WindowColor">#E4D9C3</Color>
+      <Color x:Key="PanelColor">#FBF5E9</Color>
+      <Color x:Key="FloatColor">#FBF5E9</Color>
+      <Color x:Key="PanelLineColor">#D3C4A6</Color>
+      <Color x:Key="RaisedColor">#F0E6D2</Color>
+      <Color x:Key="LineColor">#CDBD9D</Color>
+      <Color x:Key="TextColor">#33291C</Color>
+      <Color x:Key="MutedColor">#62533D</Color>
+      <Color x:Key="AccentColor">#A3401F</Color>
+      <Color x:Key="SelectionColor">#A3401F</Color>
+      <Color x:Key="SuccessColor">#375E1D</Color>
+      <Color x:Key="WarningColor">#7A4E00</Color>
+      <Color x:Key="ErrorColor">#A62318</Color>
+      <Color x:Key="OnAccentColor">#FFFFFF</Color>
+      <Color x:Key="OnSelectionColor">#FFFFFF</Color>
+      <Color x:Key="InputColor">#FFFDF7</Color>
+      <Color x:Key="CanvasColor">#D9CCB2</Color>
+      <Color x:Key="HoverColor">#E6DAC1</Color>
+      <Color x:Key="TrackColor">#D8CAAD</Color>
+      <Color x:Key="ConnectorColor">#8D7C5F</Color>
+      <Color x:Key="DashedColor">#978768</Color>
+      <Color x:Key="AccentTextColor">#8C3316</Color>
+      <Color x:Key="DisabledColor">#978A74</Color>
+      <Color x:Key="ScrimColor">#66201505</Color>
+      <BoxShadows x:Key="FloatShadow">0 8 24 0 #33402A10</BoxShadows>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="{x:Static t:Looks.Contrast}">
+      <Color x:Key="WindowColor">#000000</Color>
+      <Color x:Key="PanelColor">#000000</Color>
+      <Color x:Key="FloatColor">#000000</Color>
+      <Color x:Key="PanelLineColor">#FFFFFF</Color>
+      <Color x:Key="RaisedColor">#1C1C1C</Color>
+      <Color x:Key="LineColor">#FFFFFF</Color>
+      <Color x:Key="TextColor">#FFFFFF</Color>
+      <Color x:Key="MutedColor">#E2E2E2</Color>
+      <Color x:Key="AccentColor">#FFE14D</Color>
+      <Color x:Key="SelectionColor">#1D4ED8</Color>
+      <Color x:Key="SuccessColor">#6BFF9E</Color>
+      <Color x:Key="WarningColor">#FFC933</Color>
+      <Color x:Key="ErrorColor">#FFA39B</Color>
+      <Color x:Key="OnAccentColor">#000000</Color>
+      <Color x:Key="OnSelectionColor">#FFFFFF</Color>
+      <Color x:Key="InputColor">#000000</Color>
+      <Color x:Key="CanvasColor">#000000</Color>
+      <Color x:Key="HoverColor">#333333</Color>
+      <Color x:Key="TrackColor">#3D3D3D</Color>
+      <Color x:Key="ConnectorColor">#FFFFFF</Color>
+      <Color x:Key="DashedColor">#C8C8C8</Color>
+      <Color x:Key="AccentTextColor">#FFEC8A</Color>
+      <Color x:Key="DisabledColor">#A0A0A0</Color>
+      <Color x:Key="ScrimColor">#CC000000</Color>
+      <BoxShadows x:Key="FloatShadow">0 0 0 1 #FFFFFFFF</BoxShadows>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
   <!-- Piano keys look the same in both themes. -->

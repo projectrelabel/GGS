@@ -8,7 +8,9 @@ GGS is not connected with or endorsed by Sega.
 
 ## Install it on Windows
 
-There is no public release yet. Each automated build of `main` makes an installer: open the newest run under Actions and download **GGS-for-Windows**. Or make one with `./pack.ps1`.
+Download the file ending in `Setup.exe` from [Releases](https://github.com/projectrelabel/GGS/releases). After that, GGS updates itself. Version 0.1.0 could not, so install a newer one over it once. You can also make an installer with `./pack.ps1`.
+
+Installed copies read the releases page without signing in. **While this repository is private, they cannot see it and will not find updates.**
 
 The installer is not signed, so Windows may warn that it does not know the publisher. It installs for you only and asks for no permission. The first build then downloads the C compiler, SDCC, and Windows may ask for permission for that.
 
@@ -31,7 +33,7 @@ dotnet test Ggs.slnx
 
 Start the studio with `dotnet run --project src/Ggs.App`. Add a project folder to open it, or `-- --gallery` to see every control.
 
-Avalonia, the UI library, sends anonymous statistics when code that uses it is compiled. To [opt out](https://github.com/AvaloniaUI/Avalonia/wiki/Telemetry), set the environment variable `AVALONIA_TELEMETRY_OPTOUT` to `1`. GGS itself collects nothing.
+Avalonia, the UI library, sends anonymous statistics when code that uses it is compiled. To [opt out](https://github.com/AvaloniaUI/Avalonia/wiki/Telemetry), set the environment variable `AVALONIA_TELEMETRY_OPTOUT` to `1`. GGS itself collects nothing. An installed copy asks GitHub for newer releases when it starts, which Preferences can turn off.
 
 ## Make a ROM from the command line
 
@@ -55,5 +57,12 @@ The `.gg` and `.sms` files go to `samples/first-steps/.ggs/out`.
 | `samples` | Example projects |
 
 To write finished ROMs with a build report and a hardware checklist, use `export` in place of `build`. They go to an `export` folder in the project, or where `--out` says.
+
+## Release a version
+
+1. Change the version in `Directory.Build.props`, push it, and wait for CI to pass.
+2. Push a tag with the same number, such as `v0.2.0`, or start the Release workflow by hand.
+
+The workflow builds the installer and the update files, and publishes them as a GitHub release. To try updating without one, set `GGS_UPDATES` to a folder that `pack.ps1` filled.
 
 Licence: GPL-3.0-or-later. Other software used is in [THIRD_PARTY.md](THIRD_PARTY.md).

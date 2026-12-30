@@ -215,7 +215,7 @@ public sealed class RoomCanvas : Control
         var words = this.Words(text, "Text");
         double left = Math.Clamp(r.Center.X - words.Width / 2, 6, Math.Max(6, Bounds.Width - words.Width - 6)), top = r.Y - words.Height - 8;
         if (top < 4) top = r.Bottom + 6;
-        context.DrawRectangle(this.Token("Raised"), null, new Rect(left - 6, top - 2, words.Width + 12, words.Height + 4), 4, 4);
+        context.DrawRectangle(this.Token("Float"), null, new Rect(left - 6, top - 2, words.Width + 12, words.Height + 4), 4, 4);
         context.DrawText(words, new(left, top));
     }
 

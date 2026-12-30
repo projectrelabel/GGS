@@ -1,19 +1,24 @@
 using System.Text.Json;
+using Ggs.App.Theme;
 using Ggs.Compiler;
 using Ggs.Core;
 
 namespace Ggs.App.Services;
 
-public enum LookChoice { Dark, Light, System }
+/// <summary>Saved as a number, so new ones go at the end.</summary>
+public enum LookChoice { Dark, Light, System, Glass, Arcade, Paper, Contrast, Own }
 
 /// <summary>The user's preferences for the app itself. Nothing here belongs to a project.</summary>
 public sealed class AppSettings
 {
     public LookChoice Theme { get; set; } = LookChoice.Dark;
+    public OwnColours Own { get; set; } = new();
     public bool Comfortable { get; set; }
     public bool ReduceMotion { get; set; }
     /// <summary>Per cent, 100 to 200.</summary>
     public int Scale { get; set; } = 100;
+    /// <summary>Look for a newer GGS at the start, and fetch it.</summary>
+    public bool AutoUpdate { get; set; } = true;
     public bool ReferenceNoteSeen { get; set; }
     public List<string> Recent { get; set; } = [];
     public string? Layout { get; set; }
@@ -29,6 +34,8 @@ public sealed class AppSettings
             {
                 found.Scale = Math.Clamp(found.Scale, 100, 200);
                 found.Recent ??= [];
+                found.Own ??= new();
+                if (!Enum.IsDefined(found.Theme)) found.Theme = LookChoice.Dark;
                 return found;
             }
         }

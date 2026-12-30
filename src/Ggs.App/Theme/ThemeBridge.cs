@@ -1,12 +1,17 @@
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Ggs.App.Services;
 
 namespace Ggs.App.Theme;
 
 /// <summary>
-/// Feeds our tokens to the library themes, and applies density and motion settings.
+/// Turns each theme's colours into brushes, feeds them to the library themes, and applies density and motion settings.
 /// Semi and Ursa define a few palette brushes that thousands of control keys point to, so
 /// recolouring those brush objects recolours everything. Sizes are copied, not shared, so
 /// each library key that holds a stock size gets an override instead.
@@ -35,27 +40,112 @@ public sealed class ThemeBridge
         ("DangerLight", "Raised", 1), ("DangerLightPointerover", "Hover", 1), ("DangerLightActive", "Hover", 1),
         ("Text0", "Text", 1), ("Text1", "Text", 1), ("Text2", "Muted", 1), ("Text3", "Muted", 1),
         ("Link", "AccentText", 1), ("LinkPointerover", "Accent", 1), ("LinkActive", "Accent", 1), ("LinkVisited", "AccentText", 1),
-        ("Background0", "Window", 1), ("Background1", "Panel", 1), ("Background2", "Panel", 1), ("Background3", "Panel", 1), ("Background4", "Raised", 1),
+        ("Background0", "Window", 1), ("Background1", "Float", 1), ("Background2", "Float", 1), ("Background3", "Float", 1), ("Background4", "Raised", 1),
         ("Fill0", "Raised", 1), ("Fill1", "Hover", 1), ("Fill2", "Hover", 1), ("Border", "Line", 1),
         ("DisabledText", "Disabled", 1), ("DisabledBorder", "Line", 1), ("DisabledBackground", "Panel", 1), ("DisabledFill", "Panel", 1),
         ("NavBackground", "Panel", 1), ("FocusBorder", "Accent", 1), ("White", "OnAccent", 1),
     ];
 
+    private readonly Dictionary<ThemeVariant, Palette> _palettes = [];
+
     public ThemeBridge(Application app)
     {
         _app = app;
-        foreach (var variant in new[] { ThemeVariant.Dark, ThemeVariant.Light }) Recolour(variant);
+        foreach (var variant in Looks.BuiltIn)
+        {
+            var dictionary = (ResourceDictionary)app.Resources.ThemeDictionaries[variant];
+            var palette = new Palette(dictionary.Where(p => p is { Key: string k, Value: Color } && k.EndsWith("Color", StringComparison.Ordinal)).ToImmutableDictionary(p => ((string)p.Key)[..^5], p => (Color)p.Value!));
+            _palettes[variant] = palette;
+            AddBrushes(dictionary, palette);
+        }
         foreach (var style in app.Styles.OfType<Styles>().Where(s => s.GetType().Name is "SemiTheme" or "UrsaSemiTheme")) CollectSizes(style.Resources);
-        Apply(comfortable: false, reduceMotion: false);
+        UseOwn(new());
+        Recolour(ThemeVariant.Light);
+        Recolour(ThemeVariant.Dark);
+        app.ActualThemeVariantChanged += (_, _) => Recolour(app.ActualThemeVariant);
+        Size(comfortable: false, reduceMotion: false);
     }
 
-    public Color Colour(string token, ThemeVariant variant) =>
-        _app.Resources.TryGetResource(token + "Color", variant, out object? value) && value is Color c ? c : throw new KeyNotFoundException($"There is no colour token called {token}.");
+    /// <summary>The colours of a theme. For the user's own, those last worked out.</summary>
+    public Palette Palette(ThemeVariant variant) => _palettes[variant];
+    public Palette Own { get; private set; } = null!;
+    /// <summary>Which of the user's own colours had to be changed to keep words readable.</summary>
+    public ImmutableArray<string> Moved { get; private set; } = [];
+
+    /// <summary>True if the colours changed under the same theme name, which no control hears about: use <see cref="Redraw"/>.</summary>
+    public bool Apply(AppSettings s)
+    {
+        Size(s.Comfortable, s.ReduceMotion);
+        var before = _own;
+        bool own = s.Theme == LookChoice.Own;
+        var variant = own ? UseOwn(s.Own) : Looks.Fixed(s.Theme) ?? ThemeVariant.Default;
+        bool same = _app.RequestedThemeVariant == variant;
+        _app.RequestedThemeVariant = variant;
+        if (!own || !same || before == _own) return false;
+        Recolour(variant);
+        return true;
+    }
+
+    /// <summary>Draws a window's own-drawn controls again.</summary>
+    public static void Redraw(Visual root)
+    {
+        root.InvalidateVisual();
+        foreach (var part in root.GetVisualDescendants())
+            if (part is AvaloniaEdit.Rendering.TextView code) code.Redraw(); // it keeps its coloured lines
+            else part.InvalidateVisual();
+    }
+
+    private OwnColours? _own;
+    private ThemeVariant _ownVariant = Looks.OwnDark;
+    private ThemeVariant UseOwn(OwnColours colours)
+    {
+        if (_own == colours) return _ownVariant;
+        _own = colours;
+        Own = Theme.Palette.From(colours, _palettes[ThemeVariant.Dark], _palettes[ThemeVariant.Light], out bool dark, out var moved);
+        Moved = moved;
+        _ownVariant = dark ? Looks.OwnDark : Looks.OwnLight;
+        _palettes[_ownVariant] = Own;
+        var made = new ResourceDictionary();
+        foreach (var (token, colour) in Own.All) made[token + "Color"] = colour;
+        made["FloatShadow"] = ((ResourceDictionary)_app.Resources.ThemeDictionaries[dark ? ThemeVariant.Dark : ThemeVariant.Light])["FloatShadow"];
+        AddBrushes(made, Own);
+        _app.Resources.ThemeDictionaries[_ownVariant] = made; // in one step, so that windows are told once
+        return _ownVariant;
+    }
+
+    private static void AddBrushes(ResourceDictionary dictionary, Palette palette)
+    {
+        foreach (var (token, colour) in palette.All) dictionary[token + "Brush"] = new SolidColorBrush(colour);
+        dictionary["BackdropBrush"] = palette.IsSeeThrough ? new ImageBrush(Backdrop(palette)) { Stretch = Stretch.Fill } : new SolidColorBrush(palette["Window"]);
+        dictionary["PanelEdge"] = new Thickness(palette["PanelLine"].A > 0 ? 1 : 0);
+    }
+
+    /// <summary>Painted once and stretched, so soft lights cost no more to draw than a flat colour.</summary>
+    private static WriteableBitmap Backdrop(Palette palette)
+    {
+        const int width = 384, height = 240;
+        var picture = new WriteableBitmap(new(width, height), new(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+        using var locked = picture.Lock();
+        var row = new byte[width * 4];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                var c = palette.Backdrop(x / (width - 1.0), y / (height - 1.0));
+                (row[x * 4], row[x * 4 + 1], row[x * 4 + 2], row[x * 4 + 3]) = (c.B, c.G, c.R, 255);
+            }
+            System.Runtime.InteropServices.Marshal.Copy(row, 0, locked.Address + y * locked.RowBytes, row.Length);
+        }
+        return picture;
+    }
 
     public bool ReduceMotion { get; private set; }
 
-    public void Apply(bool comfortable, bool reduceMotion)
+    private (bool, bool)? _sized;
+    private void Size(bool comfortable, bool reduceMotion)
     {
+        if (_sized == (comfortable, reduceMotion)) return; // each size below is announced to every control, which takes a while
+        _sized = (comfortable, reduceMotion);
         ReduceMotion = reduceMotion;
         double height = comfortable ? 36 : 30;
         _app.Resources["ControlHeight"] = height;
@@ -64,12 +154,14 @@ public sealed class ThemeBridge
         foreach (var (key, value) in _sizes) _app.Resources[key] = value(height);
     }
 
+    // The libraries know only dark and light, so the theme in use lends its colours to the one it is based on.
     private void Recolour(ThemeVariant variant)
     {
+        if (!_palettes.TryGetValue(variant, out var palette)) return;
         foreach (var (key, token, opacity) in Colours)
         {
             if (!TryLibrary("SemiColor" + key, variant, out object? found) || found is not SolidColorBrush brush) continue;
-            brush.Color = Colour(token, variant);
+            brush.Color = palette[token];
             brush.Opacity = opacity;
         }
     }

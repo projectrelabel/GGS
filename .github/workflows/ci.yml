@@ -72,6 +72,10 @@ jobs:
           global-json-file: global.json
       - name: Pack
         run: ./pack.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GGS-for-Windows
+          path: dist/*Setup.exe
       - name: Install
         run: |
           $setup = Get-ChildItem dist/*Setup.exe | Select-Object -First 1
@@ -109,12 +113,31 @@ jobs:
             Shot $start.name
             Stop-Process -Id $studio.Id
           }
+      # A made-up newer version in a folder stands in for the releases page.
+      - name: Update the installed copy
+        run: |
+          function Version { (Get-Item "$env:LOCALAPPDATA/GgsStudio/current/Ggs.App.exe").VersionInfo.FileVersion }
+          $before = Version
+          ./pack.ps1 -Version 9.9.9 -Next
+          if (-not (Get-ChildItem dist/*9.9.9*delta*)) { throw 'No small update was made' }
+          $env:GGS_UPDATES = "$PWD/dist"
+          $update = Start-Process "$env:LOCALAPPDATA/GgsStudio/current/Ggs.App.exe" -ArgumentList '--update' -PassThru -Wait
+          if ($update.ExitCode) { Get-Content "$env:TEMP/ggs-update.log" -ErrorAction SilentlyContinue; throw "Updating stopped with code $($update.ExitCode)" }
+          for ($i = 0; $i -lt 60 -and (Version) -notlike '9.9.9*'; $i++) { Start-Sleep 1 }
+          "$before became $(Version)"
+          if ((Version) -notlike '9.9.9*') { Get-Content "$env:LOCALAPPDATA/GgsStudio/velopack.log" -Tail 40 -ErrorAction SilentlyContinue; throw 'The update was not installed' }
+          $app = "$env:LOCALAPPDATA/GgsStudio/current"
+          & "$app/ggs.exe" export "$app/demo" --out exported-after
+          if ($LASTEXITCODE) { throw 'The updated copy did not build the demo' }
+          $again = Start-Process "$app/Ggs.App.exe" -ArgumentList '--update' -PassThru -Wait
+          if ($again.ExitCode -ne 3) { throw "A second update said $($again.ExitCode), not that this is the newest" }
+          $studio = Start-Process "$app/Ggs.App.exe" -PassThru
+          Start-Sleep 15
+          $studio.Refresh()
+          if ($studio.HasExited -or -not $studio.MainWindowTitle) { throw 'The updated studio did not start' }
+          Stop-Process -Id $studio.Id
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows-screenshots
           path: windows
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GGS-for-Windows
-          path: dist/*Setup.exe

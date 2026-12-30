@@ -11,6 +11,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Ggs.App.Models;
 using Ggs.App.Services;
+using Ggs.App.Theme;
 using Ursa.Controls;
 
 namespace Ggs.App.Views;
@@ -46,8 +47,8 @@ public sealed partial class MainWindow : Window, IShell
     private void ApplyLook()
     {
         var s = Studio.Settings;
-        Application.Current!.RequestedThemeVariant = s.Theme switch { LookChoice.Light => ThemeVariant.Light, LookChoice.System => ThemeVariant.Default, _ => ThemeVariant.Dark };
-        ((App)Application.Current).Look.Apply(s.Comfortable, s.ReduceMotion);
+        if (((App)Application.Current!).Look.Apply(s)) foreach (var window in OwnedWindows.Prepend(this)) ThemeBridge.Redraw(window);
+        Frost();
         Scaler.LayoutTransform = s.Scale == 100 ? null : new ScaleTransform(s.Scale / 100.0, s.Scale / 100.0);
     }
 
@@ -78,7 +79,7 @@ public sealed partial class MainWindow : Window, IShell
         e.Cancel = Studio.Session is { IsChanged: true };
         if (e.Cancel)
         {
-            if (!await Studio.MayLeaveAsync()) return;
+            if (!await Studio.MayLeaveAsync()) { Studio.Updates.CloseCancelled(); return; }
             _mayClose = true;
             Dispatcher.UIThread.Post(Close); // a window may not be closed while it is closing
             return;
@@ -94,6 +95,7 @@ public sealed partial class MainWindow : Window, IShell
         PreferencesDialog.LayoutReset -= _workbench.Reset;
         PlayWindow?.Close();
         Studio.Dispose();
+        Studio.Updates.Closed();
     }
 
     // ---- What the models ask for
@@ -140,14 +142,23 @@ public sealed partial class MainWindow : Window, IShell
 
     public Task ShowDialogAsync(object model) => ShowAsync(model);
 
+    /// <summary>In a see-through theme, a dialog blurs what is behind it.</summary>
+    private void Frost()
+    {
+        if (Application.Current is App app) Desk.Effect = _dialogs > 0 && app.Look.Palette(ActualThemeVariant).IsSeeThrough ? new BlurEffect { Radius = 14 } : null;
+    }
+
     private async Task<object?> ShowAsync(object model)
     {
         var before = FocusManager?.GetFocusedElement();
         _dialogs++;
+        Frost();
         try
         {
             var search = model is SearchDialog;
             var view = Application.Current!.DataTemplates.First(t => t.Match(model)).Build(model)!;
+            // A dialog that is taller than the window scrolls inside, so its buttons stay in reach.
+            view.Bind(MaxHeightProperty, new Avalonia.Data.Binding("Bounds.Height") { Source = Dialogs, Converter = new Avalonia.Data.Converters.FuncValueConverter<double, double>(h => Math.Max(200, h - 32)) });
             // Start where typing or Enter is most useful.
             view.Loaded += (_, _) => (view.FindControl<Control>("First") is { IsEffectivelyVisible: true } first ? first : null)?.Focus();
             return await OverlayDialog.ShowCustomAsync<object>(view, model, _host, new()
@@ -160,6 +171,7 @@ public sealed partial class MainWindow : Window, IShell
         finally
         {
             _dialogs--;
+            Frost();
             before?.Focus();
         }
     }

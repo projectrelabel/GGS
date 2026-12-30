@@ -1,21 +1,50 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models"
              x:Class="Ggs.App.Views.PreferencesView" x:DataType="m:PreferencesDialog">
-  <StackPanel Margin="{DynamicResource DialogPadding}" Spacing="16" Width="420">
-    <TextBlock Classes="heading" Text="{Binding Title}" />
-    <StackPanel Spacing="4">
-      <TextBlock Classes="muted" Text="Theme" />
-      <ComboBox Name="First" SelectedIndex="{Binding ThemeIndex}" AutomationProperties.Name="Theme"><ComboBoxItem>Dark</ComboBoxItem><ComboBoxItem>Light</ComboBoxItem><ComboBoxItem>Same as the system</ComboBoxItem></ComboBox>
-    </StackPanel>
-    <StackPanel Spacing="4">
-      <TextBlock Classes="muted" Text="Size of everything" />
-      <ComboBox ItemsSource="{x:Static m:PreferencesDialog.ScaleNames}" SelectedIndex="{Binding ScaleIndex}" AutomationProperties.Name="Size of everything" />
-    </StackPanel>
-    <CheckBox IsChecked="{Binding Comfortable}">Comfortable spacing, with taller controls</CheckBox>
-    <CheckBox IsChecked="{Binding ReduceMotion}">Reduce motion</CheckBox>
-    <DockPanel LastChildFill="False">
+  <DockPanel Margin="{DynamicResource DialogPadding}" Width="452">
+    <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{Binding Title}" Margin="0 0 0 16" />
+    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0 16 0 0">
       <Button Classes="quiet" Command="{Binding ResetLayoutCommand}">Put panels back</Button>
       <Button DockPanel.Dock="Right" Classes="primary" Command="{Binding CloseCommand}" IsDefault="True">Done</Button>
     </DockPanel>
-  </StackPanel>
+    <ScrollViewer>
+      <StackPanel Spacing="16">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="Theme" />
+          <ListBox Name="First" Classes="cards" SelectedIndex="{Binding ThemeIndex}" AutomationProperties.Name="Theme" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          </ListBox>
+        </StackPanel>
+        <Border Name="OwnPanel" Classes="note" IsVisible="{Binding IsOwn}">
+          <StackPanel Spacing="8">
+            <c:ColourField Label="Background" Value="{Binding Background}" />
+            <c:ColourField Label="Panels" Value="{Binding Panels}" />
+            <c:ColourField Label="Text" Value="{Binding Text}" />
+            <c:ColourField Label="Accent" Value="{Binding Accent}" />
+            <CheckBox IsChecked="{Binding SeeThrough}">See-through panels over soft light</CheckBox>
+            <TextBlock Name="OwnNote" Classes="body muted" Text="{Binding OwnNote}" IsVisible="{Binding OwnNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ComboBox ItemsSource="{x:Static m:PreferencesDialog.StartNames}" SelectedIndex="{Binding StartIndex}" AutomationProperties.Name="Copy a theme's colours" />
+          </StackPanel>
+        </Border>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="Size of everything" />
+          <ComboBox ItemsSource="{x:Static m:PreferencesDialog.ScaleNames}" SelectedIndex="{Binding ScaleIndex}" AutomationProperties.Name="Size of everything" />
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <CheckBox IsChecked="{Binding Comfortable}">Comfortable spacing, with taller controls</CheckBox>
+          <CheckBox IsChecked="{Binding ReduceMotion}">Reduce motion</CheckBox>
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Command="{Binding Updates.CheckCommand}" IsEnabled="{Binding Updates.IsInstalled}" IsVisible="{Binding !Updates.IsReady}">Check for updates</Button>
+            <Button DockPanel.Dock="Right" Command="{Binding Updates.RestartCommand}" IsVisible="{Binding Updates.IsReady}">Restart to update</Button>
+            <TextBlock Classes="muted number" Text="{x:Static m:UpdateModel.Version}" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock Name="UpdateText" Classes="body" Text="{Binding Updates.Text}" IsVisible="{Binding Updates.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ProgressBar Value="{Binding Updates.Percent}" IsVisible="{Binding Updates.IsBusy}" AutomationProperties.Name="Update progress" />
+          <CheckBox IsChecked="{Binding AutoUpdate}" IsEnabled="{Binding Updates.IsInstalled}">Look for updates when GGS starts</CheckBox>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

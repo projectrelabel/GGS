@@ -22,7 +22,17 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 - Ctrl+Z undoes and Ctrl+Y does it again. Code has its own undo.
 - Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time.
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
-- Preferences also has light and dark themes, larger text, taller controls and less motion.
+- Preferences also has larger text, taller controls and less motion.
+
+## Themes
+
+Preferences, or Ctrl+comma, has eight choices: Dark, Light, Glass, Arcade, Paper, High contrast, My colours, and Same as system.
+
+**My colours** is yours to change. Pick a background, panels, text and an accent, with sliders or by typing a colour code, and the studio changes as you do. **See-through panels over soft light** gives your colours the look of Glass. **Copy a theme** starts you from another theme, and its **GGS colours** puts back the ones you began with. If a colour would make words hard to read, GGS shows it a little lighter or darker and says so. Your choice is kept as you made it.
+
+## Updates
+
+When GGS starts, it asks its releases page on GitHub for a newer version and fetches one if there is. It sends nothing about you or your games. **Restart to update** then appears at the top. If you leave it, the update is installed when you close GGS, and never while it is open. **Check for updates** is in the project menu, and Preferences can turn off the check at the start. Your projects, settings and compiler are not touched.
 
 ## Rooms
 

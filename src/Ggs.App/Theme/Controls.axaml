@@ -3,7 +3,7 @@
   <!-- Our versions of the standard controls. Values come from Tokens.axaml only. -->
 
   <Style Selector="Window">
-    <Setter Property="Background" Value="{DynamicResource WindowBrush}" />
+    <Setter Property="Background" Value="{DynamicResource BackdropBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
     <Setter Property="FontSize" Value="{DynamicResource LabelSize}" />
@@ -52,10 +52,11 @@
   <!-- Surfaces -->
   <Style Selector="Border.panel">
     <Setter Property="Background" Value="{DynamicResource PanelBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource PanelRadius}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PanelLineBrush}" /><Setter Property="BorderThickness" Value="{DynamicResource PanelEdge}" />
   </Style>
   <Style Selector="Border.divider"><Setter Property="Height" Value="1" /><Setter Property="Background" Value="{DynamicResource LineBrush}" /></Style>
   <Style Selector="Border.float">
-    <Setter Property="Background" Value="{DynamicResource PanelBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource PanelRadius}" />
+    <Setter Property="Background" Value="{DynamicResource FloatBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource PanelRadius}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="{DynamicResource LineThickness}" />
     <Setter Property="BoxShadow" Value="{DynamicResource FloatShadow}" />
   </Style>
@@ -90,7 +91,7 @@
     <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
   </Style>
   <Style Selector="Button:pressed, ToggleButton:pressed, RadioButton.tool:pressed, RadioButton.nav:pressed">
-    <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+    <Setter Property="Background" Value="{DynamicResource TrackBrush}" />
   </Style>
 
   <Style Selector="ToggleButton:checked"><Setter Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
@@ -147,7 +148,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <DockableControl Name="PART_DockableControl" TrackingMode="Visible" DockProperties.IsDropArea="True" DockProperties.IsDockTarget="True">
-          <Border CornerRadius="{DynamicResource PanelRadius}" ClipToBounds="True">
+          <Border CornerRadius="{DynamicResource PanelRadius}" ClipToBounds="True" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelLineBrush}" BorderThickness="{DynamicResource PanelEdge}">
             <ToolChromeControl x:DataType="dmc:IToolDock" IsActive="{Binding IsActive}" IsVisible="{Binding !!VisibleDockables.Count}"><ToolControl /></ToolChromeControl>
           </Border>
         </DockableControl>
@@ -158,7 +159,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <DockableControl TrackingMode="Visible">
-          <Border CornerRadius="{DynamicResource PanelRadius}" ClipToBounds="True"><DocumentControl x:DataType="dmc:IDocumentDock" IsActive="{Binding IsActive}" /></Border>
+          <Border CornerRadius="{DynamicResource PanelRadius}" ClipToBounds="True" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelLineBrush}" BorderThickness="{DynamicResource PanelEdge}"><DocumentControl x:DataType="dmc:IDocumentDock" IsActive="{Binding IsActive}" /></Border>
         </DockableControl>
       </ControlTemplate>
     </Setter>
@@ -208,6 +209,8 @@
   </Style>
   <Style Selector="ListBoxItem:selected"><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
 
+  <Style Selector="ListBox.cards ListBoxItem"><Setter Property="Padding" Value="6" /><Setter Property="Margin" Value="0 0 4 4" /></Style>
+
   <!-- A message inside a page -->
   <Style Selector="Border.note">
     <Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
@@ -219,9 +222,11 @@
     <Setter Property="LineNumbersForeground" Value="{DynamicResource MutedBrush}" />
   </Style>
 
+  <Style Selector="ae|TextArea"><Setter Property="SelectionForeground" Value="{DynamicResource OnSelectionBrush}" /></Style>
+
   <!-- Help and progress -->
   <Style Selector="ToolTip">
-    <Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="Background" Value="{DynamicResource FloatBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="{DynamicResource LineThickness}" />
     <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" /><Setter Property="FontSize" Value="{DynamicResource LabelSize}" /><Setter Property="MaxWidth" Value="320" />
   </Style>

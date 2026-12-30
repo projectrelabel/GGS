@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Avalonia.Media;
 using Ggs.App.Services;
+using Ggs.App.Theme;
 using Ggs.Core;
 using Irihi.Avalonia.Shared.Contracts;
 
@@ -94,9 +96,50 @@ public sealed partial class PreferencesDialog(Studio studio) : DialogModel("Pref
     /// <summary>The window applies the look when this is raised.</summary>
     public static event Action? LookChanged;
 
-    public int ThemeIndex { get => (int)S.Theme; set { if (value >= 0) Set(() => S.Theme = (LookChoice)value); } }
+    /// <summary>A place in <see cref="Looks.Choices"/>.</summary>
+    public int ThemeIndex
+    {
+        get => Looks.Choices.ToList().FindIndex(c => c.Choice == S.Theme);
+        set { if (value >= 0 && value != ThemeIndex) Set(() => S.Theme = Looks.Choices[value].Choice); }
+    }
+    public bool IsOwn => S.Theme == LookChoice.Own;
+    public Color Background { get => Read(S.Own.Background); set => SetOwn(S.Own with { Background = Write(value) }); }
+    public Color Panels { get => Read(S.Own.Panels); set => SetOwn(S.Own with { Panels = Write(value) }); }
+    public Color Text { get => Read(S.Own.Text); set => SetOwn(S.Own with { Text = Write(value) }); }
+    public Color Accent { get => Read(S.Own.Accent); set => SetOwn(S.Own with { Accent = Write(value) }); }
+    public bool SeeThrough { get => S.Own.SeeThrough; set => SetOwn(S.Own with { SeeThrough = value }); }
+
+    public static IReadOnlyList<string> StartNames { get; } = ["Copy a theme", "GGS colours", .. Looks.Choices.Where(c => Looks.Fixed(c.Choice) is not null).Select(c => c.Name)];
+    /// <summary>Copies another theme's colours, then goes back to its first line.</summary>
+    public int StartIndex
+    {
+        get => 0;
+        set
+        {
+            if (value <= 0) return;
+            if (value == 1) { SetOwn(new()); return; }
+            var p = Look.Palette(Looks.Fixed(Looks.Choices.First(c => c.Name == StartNames[value]).Choice)!);
+            SetOwn(new() { Background = Write(p["Window"]), Panels = Write(p["Panel"]), Text = Write(p["Text"]), Accent = Write(p["Accent"]), SeeThrough = p.IsSeeThrough });
+        }
+    }
+    /// <summary>Says which colours are shown differently from the choice, and why.</summary>
+    public string? OwnNote => Look.Moved.IsEmpty ? null
+        : $"{Look.Moved[0]}{string.Concat(Look.Moved.Skip(1).Select((m, i) => (i == Look.Moved.Length - 2 ? " and " : ", ") + m.ToLowerInvariant()))} {(Look.Moved is ["Panels"] or { Length: > 1 } ? "are" : "is")} shown a little differently, so that words stay readable.";
+    private static ThemeBridge Look => ((App)Avalonia.Application.Current!).Look;
+    private static Color Read(string text) => Color.TryParse(text, out var c) ? c : Colors.Gray;
+    private static string Write(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+    private void SetOwn(OwnColours own)
+    {
+        if (own == S.Own) { OnPropertyChanged(nameof(StartIndex)); return; }
+        S.Own = own; // saved when the dialog closes, because dragging a slider changes it many times a second
+        LookChanged?.Invoke();
+        OnPropertyChanged(string.Empty);
+    }
+
     public bool Comfortable { get => S.Comfortable; set => Set(() => S.Comfortable = value); }
     public bool ReduceMotion { get => S.ReduceMotion; set => Set(() => S.ReduceMotion = value); }
+    public UpdateModel Updates => studio.Updates;
+    public bool AutoUpdate { get => S.AutoUpdate; set => Set(() => S.AutoUpdate = value); }
     public static ImmutableArray<int> Scales => [100, 125, 150, 175, 200];
     public static IReadOnlyList<string> ScaleNames { get; } = [.. Scales.Select(s => $"{s}%")];
     public int ScaleIndex { get => Math.Max(0, Scales.IndexOf(S.Scale)); set { if (value >= 0) Set(() => S.Scale = Scales[value]); } }
@@ -114,8 +157,8 @@ public sealed partial class PreferencesDialog(Studio studio) : DialogModel("Pref
     {
         change();
         S.Save();
-        OnPropertyChanged(string.Empty);
         LookChanged?.Invoke();
+        OnPropertyChanged(string.Empty);
     }
 }
 

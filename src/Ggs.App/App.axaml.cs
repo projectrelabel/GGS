@@ -26,6 +26,7 @@ public sealed class App : Application
             {
                 var window = new MainWindow();
                 desktop.MainWindow = window;
+                window.Opened += async (_, _) => await window.Studio.Updates.StartAsync();
                 if (args.FirstOrDefault(a => !a.StartsWith('-')) is { } folder)
                     window.Opened += async (_, _) => { if (await window.Studio.OpenAsync(folder) is { } error) window.Notify(error, isError: true); };
             }

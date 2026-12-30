@@ -22,7 +22,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     private readonly Func<ISoundStream?> _sound;
 
     /// <param name="sound">Where previews and games are heard. The computer's own sound output unless a test gives another.</param>
-    public Studio(AppSettings settings, Func<ISoundStream?>? sound = null)
+    public Studio(AppSettings settings, Func<ISoundStream?>? sound = null, IUpdates? updates = null)
     {
         Settings = settings;
         _sound = sound ?? SoundOut.Open;
@@ -31,6 +31,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         Events = new EventEditor(this);
         Music = new MusicEditor(this, _sound);
         Code = new CodeEditor(this);
+        Updates = new UpdateModel(this, updates ?? new Updates());
         Commands = CreateCommands();
         _recoveryTimer = new(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => KeepRecoveryCopy());
         _recoveryTimer.Stop();
@@ -43,6 +44,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public EventEditor Events { get; }
     public MusicEditor Music { get; }
     public CodeEditor Code { get; }
+    public UpdateModel Updates { get; }
     public ImmutableArray<Command> Commands { get; }
 
     public EditSession? Session { get; private set; }
@@ -528,7 +530,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             Example = new("Open the example game", "Play", async () => { if (await OpenDemoAsync(ProjectsFolder) is { } error) Shell.Notify(error, isError: true); }),
             Guide = new("User guide", "Info", () => Shell.ShowGuide(), null, new(Key.F1)),
             Search = new("Search everything", "Search", () => Shell.ShowDialogAsync(new SearchDialog(this)), null, new(Key.K, ctrl)),
-            Preferences = new("Preferences", "Settings", () => Shell.ShowDialogAsync(new PreferencesDialog(this)), null, new(Key.OemComma, ctrl)),
+            Preferences = new("Preferences", "Settings", async () => { await Shell.ShowDialogAsync(new PreferencesDialog(this)); Settings.Save(); }, null, new(Key.OemComma, ctrl)),
+            CheckForUpdates = new("Check for updates", "Refresh", () => Updates.CheckAsync()),
             ProjectDetails = new("Project details", "Pencil", () => Shell.ShowDialogAsync(new ProjectDialog(this)), Ready),
             FullMap = new("Full map", "Map", () => { Section = Section.Rooms; Rooms.ShowMap = !Rooms.ShowMap; }, Ready, new(Key.M, ctrl)),
             new("Add a room", "Plus", Rooms.AddRoom, Ready),
@@ -567,6 +570,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command Guide { get; private set; } = null!;
     public Command Search { get; private set; } = null!;
     public Command Preferences { get; private set; } = null!;
+    public Command CheckForUpdates { get; private set; } = null!;
     public Command ProjectDetails { get; private set; } = null!;
     public Command FullMap { get; private set; } = null!;
 

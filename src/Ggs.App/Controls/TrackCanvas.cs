@@ -24,7 +24,7 @@ public sealed class TrackCanvas : Control
     /// <summary>Hisses first, because those are the ones drums are made of.</summary>
     private static readonly byte[] NoiseNotes = [6, 7, 8, 9, 2, 3, 4, 5];
 
-    private readonly Dictionary<(string, string), FormattedText> _words = [];
+    private readonly Dictionary<(string, IBrush), FormattedText> _words = [];
     private readonly DispatcherTimer _timer;
     private MusicEditor? _editor;
     private double _top;
@@ -109,8 +109,10 @@ public sealed class TrackCanvas : Control
 
     private FormattedText Words(string text, string brush)
     {
-        if (_words.TryGetValue((text, brush), out var made)) return made;
-        return _words[(text, brush)] = new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface((FontFamily)Application.Current!.FindResource("CodeFont")!), 13, this.Token(brush));
+        var colour = this.Token(brush);
+        if (_words.TryGetValue((text, colour), out var made)) return made;
+        if (_words.Count > 4000) _words.Clear();
+        return _words[(text, colour)] = new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface((FontFamily)Application.Current!.FindResource("CodeFont")!), 13, colour);
     }
 
     public override void Render(DrawingContext context)

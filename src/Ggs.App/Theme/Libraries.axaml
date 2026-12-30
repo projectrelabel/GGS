@@ -1,11 +1,12 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Our tokens under the names that the Dock and code editor themes look for. -->
-  <SolidColorBrush x:Key="DockSurfaceWorkbenchBrush" Color="{DynamicResource WindowColor}" />
-  <SolidColorBrush x:Key="DockSurfaceSidebarBrush" Color="{DynamicResource WindowColor}" />
-  <SolidColorBrush x:Key="DockSurfaceEditorBrush" Color="{DynamicResource PanelColor}" />
-  <SolidColorBrush x:Key="DockSurfacePanelBrush" Color="{DynamicResource PanelColor}" />
-  <SolidColorBrush x:Key="DockSurfaceHeaderBrush" Color="{DynamicResource PanelColor}" />
-  <SolidColorBrush x:Key="DockSurfaceHeaderActiveBrush" Color="{DynamicResource PanelColor}" />
+  <!-- The border that rounds a panel also paints it, once, so that a see-through panel is even. -->
+  <SolidColorBrush x:Key="DockSurfaceWorkbenchBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockSurfaceSidebarBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockSurfaceEditorBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockSurfacePanelBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockSurfaceHeaderBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="DockSurfaceHeaderActiveBrush" Color="Transparent" />
   <SolidColorBrush x:Key="DockBorderSubtleBrush" Color="Transparent" />
   <SolidColorBrush x:Key="DockBorderStrongBrush" Color="{DynamicResource LineColor}" />
   <SolidColorBrush x:Key="DockSeparatorBrush" Color="Transparent" />
@@ -19,7 +20,7 @@
   <SolidColorBrush x:Key="DockTabActiveIndicatorBrush" Color="{DynamicResource AccentColor}" />
   <SolidColorBrush x:Key="DockTabForegroundBrush" Color="{DynamicResource MutedColor}" />
   <SolidColorBrush x:Key="DockTabSelectedForegroundBrush" Color="{DynamicResource TextColor}" />
-  <SolidColorBrush x:Key="DockTabActiveForegroundBrush" Color="{DynamicResource TextColor}" />
+  <SolidColorBrush x:Key="DockTabActiveForegroundBrush" Color="{DynamicResource OnSelectionColor}" />
   <SolidColorBrush x:Key="DockTabCloseHoverBackgroundBrush" Color="{DynamicResource HoverColor}" />
   <SolidColorBrush x:Key="DockDocumentTabStripBackgroundBrush" Color="Transparent" />
   <SolidColorBrush x:Key="DockDocumentTabSelectedForegroundBrush" Color="{DynamicResource TextColor}" />
@@ -38,7 +39,7 @@
   <SolidColorBrush x:Key="DockWindowChromeTitleBarBackgroundBrush" Color="{DynamicResource WindowColor}" />
   <SolidColorBrush x:Key="DockWindowChromeBorderBrush" Color="{DynamicResource LineColor}" />
   <SolidColorBrush x:Key="DockThemeForegroundBrush" Color="{DynamicResource TextColor}" />
-  <SolidColorBrush x:Key="DockThemeBackgroundBrush" Color="{DynamicResource PanelColor}" />
+  <SolidColorBrush x:Key="DockThemeBackgroundBrush" Color="{DynamicResource FloatColor}" />
   <SolidColorBrush x:Key="DockThemeAccentBrush" Color="{DynamicResource AccentColor}" />
   <SolidColorBrush x:Key="DockThemeControlBackgroundBrush" Color="{DynamicResource InputColor}" />
   <SolidColorBrush x:Key="DockThemeBorderLowBrush" Color="{DynamicResource LineColor}" />
@@ -82,13 +83,13 @@
   <x:Boolean x:Key="DockDocumentTabStripSeparatorVisible">False</x:Boolean>
   <Thickness x:Key="DockDocumentContentBorderThickness">0</Thickness>
   <x:Double x:Key="ControlContentThemeFontSize">12</x:Double>
-  <SolidColorBrush x:Key="CompletionToolTipBackground" Color="{DynamicResource RaisedColor}" />
+  <SolidColorBrush x:Key="CompletionToolTipBackground" Color="{DynamicResource FloatColor}" />
   <SolidColorBrush x:Key="CompletionToolTipForeground" Color="{DynamicResource TextColor}" />
   <SolidColorBrush x:Key="CompletionToolTipBorderBrush" Color="{DynamicResource LineColor}" />
-  <SolidColorBrush x:Key="OverloadViewerBackground" Color="{DynamicResource RaisedColor}" />
+  <SolidColorBrush x:Key="OverloadViewerBackground" Color="{DynamicResource FloatColor}" />
   <SolidColorBrush x:Key="OverloadViewerForeground" Color="{DynamicResource TextColor}" />
   <SolidColorBrush x:Key="OverloadViewerBorderBrush" Color="{DynamicResource LineColor}" />
-  <SolidColorBrush x:Key="SearchPanelBackgroundBrush" Color="{DynamicResource RaisedColor}" />
+  <SolidColorBrush x:Key="SearchPanelBackgroundBrush" Color="{DynamicResource FloatColor}" />
   <SolidColorBrush x:Key="SearchPanelBorderBrush" Color="{DynamicResource LineColor}" />
   <SolidColorBrush x:Key="TextAreaSelectionBrush" Color="{DynamicResource SelectionColor}" />
   <FontFamily x:Key="ContentControlThemeFontFamily">avares://Ggs.App/Assets/Fonts#Inter</FontFamily>
