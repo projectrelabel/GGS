@@ -20,10 +20,25 @@ Works, checked by tests that use the real window with mouse and keys, and by loo
 - Problems are explained and lead back to their room.
 - Search with Ctrl+K, dark and light themes, 100 to 200% scale, two densities, dockable panels.
 
-Not ready, and switched off in the app: sprites, events, music, code.
+## M3 Creation: done
+
+Works, checked by tests that use the real window and build the result. Other tests run crates, events, dialogue and scripts in an emulator on both consoles:
+- Sprites and tiles: pencil, line, rectangle, fill, pick, erase, flip, shift, copy. Animations with mirrored steps and a live preview. Colours for each console, side by side.
+- Picture import: choose tiles, a new set or a sprite, see the reduced colours first, and keep repeated or mirrored tiles only once.
+- Objects such as a pushable crate, and areas, placed in rooms with no code. New kinds of object can be made and drawn.
+- Events: When, If and Then with 9 triggers, 4 conditions and 12 actions, variables, and dialogue. Each event is read back in plain words.
+- C scripts in their own files, which only ever hold what the user typed. Mistakes lead to the right line. The C made from events can be read.
+- Hardware budget, always in view. Tests check that it equals the real build. It names the room or sprite to change when something is close to a limit.
+
+Not ready, and switched off in the app: music. Events cannot play sounds or save yet.
+
+Limits by design, for now:
+- Sprites are 16x16, and all of them share the player's 16 colours.
+- Objects go back to their places whenever a room is entered, so a pushing puzzle can always be started again.
+- Crates are drawn as sprites even while they rest. The plan was to draw resting ones as background tiles. Until then a row holds the player and three crates, and the budget warns about more.
 
 Known limits:
-- 60 frames a second while painting is not confirmed. On the test machine, which has no graphics card, a brush step takes about 14 ms plus about 16 ms for the test display itself. It needs a check on a Windows PC.
+- 60 frames a second while painting is not confirmed. On the test machine, which has no graphics card, a brush step takes about 10 ms plus about 17 ms for the test display itself. It needs a check on a Windows PC.
 - Dragging panels, and choosing, dropping or pasting a reference picture through the desktop, have been built but not tried on a real desktop.
 
 ## Not tested

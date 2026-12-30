@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views"
+             x:Class="Ggs.App.Views.ArtSide" x:DataType="m:Studio">
+  <DockPanel Margin="{DynamicResource PanelPadding}">
+    <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
+    <ScrollViewer>
+      <StackPanel Spacing="16" DataContext="{Binding Art}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="Sprites" />
+          <ListBox Name="Sprites" ItemsSource="{Binding SpriteNames}" SelectedIndex="{Binding SpriteIndex}" AutomationProperties.Name="Sprites" />
+          <Button HorizontalAlignment="Stretch" Click="NewSprite">New sprite</Button>
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="Sets of tiles" />
+          <ListBox Name="Sets" ItemsSource="{Binding SetNames}" SelectedIndex="{Binding SetIndex}" AutomationProperties.Name="Sets of tiles" />
+          <Button HorizontalAlignment="Stretch" Click="NewSet">New set</Button>
+        </StackPanel>
+        <Button HorizontalAlignment="Stretch" Click="Import">Import a picture</Button>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

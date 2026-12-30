@@ -1,0 +1,34 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Ggs.App.Models;
+
+namespace Ggs.App.Views;
+
+public sealed partial class ArtInspector : UserControl
+{
+    private ArtEditor? _art;
+    public ArtInspector()
+    {
+        InitializeComponent();
+        // A tile's name is used by events, so it changes once the name is finished.
+        TileName.LostFocus += (_, _) => _art?.RenameTile(TileName.Text ?? "");
+        TileName.KeyDown += (_, e) => { if (e.Key == Key.Enter) { _art?.RenameTile(TileName.Text ?? ""); e.Handled = true; } };
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_art is not null) _art.Changed -= Show;
+        _art = Palette.Editor = Steps.Editor = Preview.Editor = (DataContext as Studio)?.Art;
+        if (_art is not null) _art.Changed += Show;
+        Show();
+    }
+
+    private void Show() { if (_art is not null && !TileName.IsKeyboardFocusWithin) TileName.Text = _art.TileName; }
+    private void Match(object? sender, RoutedEventArgs e) => _art?.MatchMasterSystem();
+    private void AddStep(object? sender, RoutedEventArgs e) => _art?.AddStep();
+    private void MirrorStep(object? sender, RoutedEventArgs e) => _art?.MirrorStep();
+    private void RemoveStep(object? sender, RoutedEventArgs e) => _art?.RemoveStep();
+    private async void DeleteArt(object? sender, RoutedEventArgs e) { if (_art is not null) await _art.DeleteArtAsync(); }
+}

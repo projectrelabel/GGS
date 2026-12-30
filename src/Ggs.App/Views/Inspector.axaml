@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
              x:Class="Ggs.App.Views.Inspector" x:DataType="m:Studio">
+  <DockPanel>
+  <v:BudgetPanel DockPanel.Dock="Bottom" />
   <Panel>
     <ScrollViewer IsVisible="{Binding IsRooms}">
       <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Rooms}">
@@ -52,11 +54,20 @@
         <StackPanel Spacing="8" IsVisible="{Binding HasObject}">
           <TextBlock Classes="title" Text="Object" />
           <TextBox Text="{Binding ObjectName}" MaxLength="30" AutomationProperties.Name="Object name" />
+          <Button HorizontalAlignment="Stretch" Click="MakeEvent">Make an event for it</Button>
+          <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete object</Button>
+        </StackPanel>
+        <!-- Kind of object, for the one that is chosen or about to be added -->
+        <StackPanel Spacing="8" IsVisible="{Binding HasKind}">
+          <TextBlock Classes="title" Text="Kind of object" />
+          <TextBox Text="{Binding KindName}" MaxLength="30" AutomationProperties.Name="Kind name" />
+          <TextBlock Classes="muted" Text="Looks like" />
+          <ComboBox ItemsSource="{Binding KindSprites}" SelectedIndex="{Binding KindSprite}" AutomationProperties.Name="Looks like" />
           <CheckBox IsChecked="{Binding KindSolid}">Blocks the player</CheckBox>
           <CheckBox IsChecked="{Binding KindPushable}">Can be pushed</CheckBox>
           <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding KindNote}" />
-          <Button HorizontalAlignment="Stretch" Click="MakeEvent">Make an event for it</Button>
-          <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete object</Button>
+          <Button HorizontalAlignment="Stretch" Click="DrawKind">Draw it</Button>
+          <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteKind" IsVisible="{Binding KindUnused}">Delete this kind</Button>
         </StackPanel>
         <!-- Area -->
         <StackPanel Spacing="8" IsVisible="{Binding HasArea}">
@@ -80,6 +91,8 @@
         <StackPanel Spacing="8" IsVisible="{Binding ShowsRoom}">
           <TextBlock Classes="title" Text="Room" />
           <TextBox Text="{Binding RoomName}" MaxLength="40" AutomationProperties.Name="Room name" />
+          <TextBlock Classes="muted" Text="Tiles" />
+          <ComboBox ItemsSource="{Binding TilesetNames}" SelectedIndex="{Binding TilesetIndex}" AutomationProperties.Name="Tiles of the room" />
           <TextBlock Classes="muted" Text="Size in tiles" />
           <Grid ColumnDefinitions="*,8,*">
             <u:NumericIntUpDown Value="{Binding RoomWidth}" Minimum="4" Maximum="32" InnerLeftContent="Wide" AutomationProperties.Name="Width in tiles" />
@@ -89,6 +102,7 @@
         </StackPanel>
       </StackPanel>
     </ScrollViewer>
+    <v:ArtInspector IsVisible="{Binding IsSprites}" />
     <v:EventsReading IsVisible="{Binding IsEvents}" />
     <v:CodeHelp IsVisible="{Binding IsCode}" />
     <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="8" IsVisible="{Binding IsBuild}">
@@ -97,4 +111,5 @@
       <Button HorizontalAlignment="Stretch" Command="{Binding ProjectDetails}">Edit details</Button>
     </StackPanel>
   </Panel>
+  </DockPanel>
 </UserControl>

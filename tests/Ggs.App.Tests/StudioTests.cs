@@ -10,6 +10,7 @@ using Ggs.App.Controls;
 using Ggs.App.Models;
 using Ggs.App.Services;
 using Ggs.App.Views;
+using Ggs.Compiler;
 using Ggs.Core;
 using Ggs.Core.Editing;
 
@@ -190,7 +191,9 @@ public class StudioTests
         Median(_ => desk.Canvas.InvalidateVisual());
         double display = Median(_ => card.InvalidateVisual());
         var before = desk.Rooms.Room;
+        desk.Studio.Session!.BeginGroup("Paint"); // as a stroke of the mouse does
         double step = Median(i => { desk.Rooms.Brush = new(3 + i % 2); desk.Rooms.Apply(Tool.Paint, [(1 + i % 30, 1 + i / 30)], 0, 0); });
+        desk.Studio.Session!.EndGroup();
         Assert.NotEqual(before.Tiles, desk.Rooms.Room.Tiles);
         TestContext.Current.SendDiagnosticMessage($"paint: a brush step takes {step:0.0} ms, of which about {display:0.0} is the test display");
         // Measured at 14 ms when written. This catches a big slowdown; it does not show 60 frames a second on a real screen.
@@ -461,7 +464,6 @@ public class EventsTests
         Assert.Equal("The door opens.", desk.Studio.Events.Sheet!.Rules[0].Then[0]["text"]);
         Assert.True(words.IsKeyboardFocusWithin, "typing must not lose the focus");
         desk.Shot("events");
-        desk.Studio.Settings.Theme = LookChoice.Light;
         Assert.Contains("When Crate moves onto Plate, if counter is equal to 1, say \"The door opens.\", then add 1 to counter.", desk.Studio.Events.Reading);
         Assert.Empty(desk.Studio.Events.Problems);
 
@@ -533,5 +535,160 @@ public class EventsTests
     {
         string header = File.ReadAllText(Path.Combine(Ggs.Compiler.SupportLibrary.SourceFolder, "engine", "ggs_engine.h"));
         foreach (var (call, _) in CodeEditor.Calls) Assert.Contains(call.Split('(', '[')[0], header);
+    }
+}
+
+/// <summary>Drawing, importing, and what it all takes up.</summary>
+public class ArtTests
+{
+    private static async Task<Desk> OpenArtAsync()
+    {
+        var desk = await Desk.OpenAsync();
+        desk.Press(Key.D2, RawInputModifiers.Control);
+        Assert.True(desk.Studio.IsSprites);
+        return desk;
+    }
+
+    private static void Stroke(Desk desk, params (int X, int Y)[] cells)
+    {
+        var canvas = desk.Get<ArtCanvas>();
+        var points = cells.Select(c => desk.At(canvas, canvas.CentreOf(c.X, c.Y))).ToList();
+        desk.Window.MouseMove(points[0]);
+        desk.Window.MouseDown(points[0], MouseButton.Left);
+        foreach (var p in points.Skip(1)) desk.Window.MouseMove(p);
+        desk.Window.MouseUp(points[^1], MouseButton.Left);
+        desk.Settle();
+    }
+
+    [AvaloniaFact]
+    public async Task A_sprite_is_drawn_with_every_tool()
+    {
+        await using var desk = await OpenArtAsync();
+        desk.Shot("sprite");
+        desk.Click(desk.Button("New sprite"));
+        var art = desk.Studio.Art;
+        Assert.Equal(("sprite", 1), (art.Id, art.Count));
+        desk.Click(desk.Get<PaletteGrid>("Palette"), desk.Get<PaletteGrid>("Palette").CentreOf(9));
+        Stroke(desk, (2, 2), (10, 6));
+        Assert.All(RoomEdit.Line(2, 2, 10, 6), c => Assert.Equal(9, art.Pixels[c.Y * 16 + c.X]));
+        desk.Press(Key.Z, RawInputModifiers.Control);
+        Assert.All(art.Pixels, p => Assert.Equal(0, p));
+        art.Tool = ArtTool.Rectangle;
+        Stroke(desk, (1, 1), (14, 14));
+        Assert.Equal((9, 0, 9), (art.Pixels[17], art.Pixels[34], art.Pixels[14 * 16 + 14]));
+        art.Colour = 5;
+        art.Tool = ArtTool.Fill;
+        Stroke(desk, (5, 5));
+        Assert.Equal((5, 0), (art.Pixels[34], art.Pixels[0]));
+        art.Tool = ArtTool.Line;
+        art.Colour = 13;
+        Stroke(desk, (2, 13), (13, 2));
+        Assert.Equal(13, art.Pixels[2 * 16 + 13]);
+        // The same from the keyboard: move, draw, and take a colour.
+        desk.Get<ArtCanvas>().Focus();
+        desk.Press(Key.B);
+        for (int i = 0; i < 15; i++) { desk.Press(Key.Left); desk.Press(Key.Up); }
+        desk.Press(Key.Enter);
+        Assert.Equal(13, art.Pixels[0]);
+        desk.Press(Key.X);
+        Assert.Equal((0, 13), (art.Pixels[0], art.Pixels[15]));
+        desk.Click(desk.Button("Copy"));
+        Assert.Equal((2, 1), (art.Count, art.Index));
+        desk.Press(Key.Y);
+        desk.Click(desk.Button("Add this frame"));
+        Assert.Equal([new(0), new(1)], art.Steps);
+        desk.Click(desk.Button("Mirror"));
+        Assert.True(art.Steps[1].FlipX);
+        desk.Shot("sprite-drawn");
+        Assert.True(await desk.Studio.SaveAsync());
+        Assert.Empty(ProjectStore.Load(desk.Folder).Diagnostics);
+    }
+
+    [AvaloniaFact]
+    public async Task Tiles_are_drawn_named_and_used_in_a_room()
+    {
+        await using var desk = await Desk.OpenAsync();
+        int before = desk.Rooms.Tileset.Tiles.Length;
+        desk.Click(desk.Button("Draw a new tile"));
+        var art = desk.Studio.Art;
+        Assert.Equal((true, before), (desk.Studio.IsSprites && art.IsTiles, art.Index));
+        art.Colour = 6;
+        art.Tool = ArtTool.Fill;
+        Stroke(desk, (3, 3));
+        var name = desk.Get<TextBox>("TileName");
+        name.Focus();
+        desk.Type("Floor plate");
+        desk.Press(Key.Enter);
+        Assert.Equal("floor-plate", art.TileName);
+        art.TileSolid = true;
+        art.GearRed = 15;
+        art.MatchMasterSystem();
+        Assert.Equal((15, 3), (art.GearRed, art.MasterRed));
+        desk.Shot("tile");
+        desk.Studio.Section = Section.Rooms;
+        desk.Rooms.Layer = Layer.Tiles;
+        desk.Settle();
+        desk.Click(desk.Get<TilePicker>(), desk.Get<TilePicker>().CentreOf(before));
+        desk.Drag((4, 4), (6, 4));
+        Assert.Equal(before, desk.Rooms.Room[5, 4].Index);
+        desk.Studio.Session!.Undo();
+        Assert.NotEqual(before, desk.Rooms.Room[5, 4].Index);
+    }
+
+    [AvaloniaFact]
+    public async Task A_picture_is_previewed_then_added()
+    {
+        await using var desk = await OpenArtAsync();
+        var rgba = new byte[64 * 48 * 4];
+        for (int i = 0; i < 64 * 48; i++) { var (x, y) = (i % 64, i / 64); (rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]) = ((byte)(x * 4), (byte)(90 + y * 3), (byte)(200 - x), 255); }
+        var dialog = new ImportDialog(desk.Studio, "Sea wall", Pictures.Read(PngImage.EncodeRgba(64, 48, rgba))!, tiles: true) { Use = 1 };
+        var shown = desk.Studio.Shell.ShowDialogAsync(dialog);
+        await desk.WaitAsync(() => dialog.CanAdd && dialog.Result is not null, "the preview");
+        dialog.Mix = true;
+        await desk.WaitAsync(() => dialog.CanAdd, "the preview");
+        desk.Shot("import");
+        desk.Click(desk.Button("Add to the project"));
+        await shown;
+        Assert.Equal("sea-wall", desk.Studio.Art.Id);
+        Assert.InRange(desk.Studio.Project.Tilesets["sea-wall"].Tiles.Length, 8, 48);
+        desk.Settle();
+        desk.Shot("imported");
+        desk.Studio.Rooms.TilesetIndex = desk.Studio.Rooms.TilesetNames.ToList().IndexOf("sea-wall");
+        Assert.Equal("sea-wall", desk.Rooms.Room.Tileset);
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_kind_of_object_is_made_and_the_budget_follows()
+    {
+        await using var desk = await Desk.OpenAsync();
+        await desk.WaitAsync(() => desk.Studio.HasBudget, "the budget");
+        BudgetLine Line(string name) => desk.Studio.Budget.First(b => b.Name == name);
+        Assert.Equal(2, Line("Sprites on a line").Used);
+        desk.Rooms.Layer = Layer.Objects;
+        desk.Settle();
+        desk.Click(desk.Button("New kind of object"));
+        Assert.True(desk.Rooms.HasKind);
+        desk.Rooms.KindName = "Barrel";
+        desk.Rooms.KindPushable = true;
+        for (int i = 0; i < 4; i++) desk.Drag((10, 4 + i * 2), (10, 4 + i * 2));
+        Assert.Equal(["Barrel", "Barrel 2", "Barrel 3", "Barrel 4"], desk.Rooms.Room.Objects.Select(o => o.Name));
+        await desk.WaitAsync(() => Line("Sprites on a line").Used == 10, "the budget to follow");
+        Assert.Equal(BudgetLevel.Over, Line("Sprites on a line").Level);
+        desk.Shot("budget");
+
+        var built = (await desk.Studio.BuildAsync())!.Report!;
+        await desk.WaitAsync(() => desk.Studio.Budget.Any(b => b.Name == "Code") && !Line("Code").Text.Contains("last"), "the budget of the build");
+        Assert.Equal((built.BackgroundTiles, built.SpriteTiles, built.CodeUsed, built.RamUsed), (Line("Background tiles").Used, Line("Sprite tiles").Used, Line("Code").Used, Line("Work RAM").Used));
+        Assert.Equal(32 + 16 * built.DataBanks.Count, Line("ROM").Used);
+        desk.Studio.Section = Section.Build;
+        desk.Shot("budget-build");
+        Avalonia.Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+        foreach (var (section, name) in new[] { (Section.Sprites, "sprite-light"), (Section.Events, "events-light"), (Section.Code, "code-light") })
+        {
+            if (section == Section.Events) desk.Studio.Events.Add("porch");
+            desk.Studio.Section = section;
+            desk.Shot(name);
+        }
+        Avalonia.Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
     }
 }

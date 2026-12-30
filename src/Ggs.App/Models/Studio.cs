@@ -10,7 +10,7 @@ using Ggs.Emulation;
 
 namespace Ggs.App.Models;
 
-public enum Section { Rooms, Events, Code, Build }
+public enum Section { Rooms, Sprites, Events, Code, Build }
 
 /// <summary>The open project and everything that can be done with it as a whole.</summary>
 public sealed partial class Studio : ObservableObject, IDisposable
@@ -24,6 +24,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         Settings = settings;
         Rooms = new RoomEditor(this);
+        Art = new ArtEditor(this);
         Events = new EventEditor(this);
         Code = new CodeEditor(this);
         Commands = CreateCommands();
@@ -34,6 +35,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public AppSettings Settings { get; }
     public IShell Shell { get; set; } = null!;
     public RoomEditor Rooms { get; }
+    public ArtEditor Art { get; }
     public EventEditor Events { get; }
     public CodeEditor Code { get; }
     public ImmutableArray<Command> Commands { get; }
@@ -44,12 +46,13 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public bool IsOpen => Session is not null;
     public string ProjectName => Session?.Project.Settings.Name ?? "GGS";
     public string WindowTitle => Session is null ? "GGS" : $"{ProjectName}{(Session.IsChanged ? "*" : "")} - GGS";
-    public string Context => Session is null ? "" : Section switch { Section.Rooms => Rooms.RoomName, Section.Events => Events.SheetName, Section.Code => Code.Title, _ => "Build" };
+    public string Context => Session is null ? "" : Section switch { Section.Rooms => Rooms.RoomName, Section.Sprites => Art.Id, Section.Events => Events.SheetName, Section.Code => Code.Title, _ => "Build" };
     public string SavedText => Session is null ? "" : Session.IsChanged ? "Not saved yet" : "Saved";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsEvents), nameof(IsCode), nameof(IsBuild), nameof(Context))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsSprites), nameof(IsEvents), nameof(IsCode), nameof(IsBuild), nameof(Context))]
     public partial Section Section { get; set; }
     public bool IsRooms { get => Section == Section.Rooms; set { if (value) Section = Section.Rooms; } }
+    public bool IsSprites { get => Section == Section.Sprites; set { if (value) Section = Section.Sprites; } }
     public bool IsEvents { get => Section == Section.Events; set { if (value) Section = Section.Events; } }
     public bool IsCode { get => Section == Section.Code; set { if (value) Section = Section.Code; } }
     public bool IsBuild { get => Section == Section.Build; set { if (value) Section = Section.Build; } }
@@ -82,6 +85,35 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public event Action<Project?>? ProjectChanged;
 
     public void Edit(string label, Func<Project, Project> edit, string? mergeKey = null) => Session?.Apply(label, edit, mergeKey);
+
+    // ---- What the game takes up
+
+    private BuildReport? _report;
+    private Project? _reported;
+    private Task _measuring = Task.CompletedTask;
+    /// <summary>Empty while the project has a problem that stops it being measured.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBudget), nameof(HasNoBudget))] public partial ImmutableArray<BudgetLine> Budget { get; private set; } = [];
+    [ObservableProperty] public partial ImmutableArray<BudgetLine> ColourBudget { get; private set; } = [];
+    public bool HasBudget => !Budget.IsEmpty;
+    public bool HasNoBudget => Budget.IsEmpty;
+
+    /// <summary>Measures in the background, one at a time, and again if the project changed meanwhile.</summary>
+    private async void MeasureBudget()
+    {
+        if (!_measuring.IsCompleted || Session is null) return;
+        while (Session is not null)
+        {
+            await (_measuring = Task.Delay(150)); // a brush stroke is many edits
+            if (Session is null) return;
+            var (project, target, report) = (Project, Target, _report?.Target == Target ? _report : null);
+            bool current = ReferenceEquals(project, _reported);
+            var work = Task.Run(() => Validator.Check(project).HasErrors() ? ([], []) : (Compiler.Budget.Measure(project, target, report, current), Compiler.Budget.Colours(project)));
+            _measuring = work;
+            try { (Budget, ColourBudget) = await work; }
+            catch (ProjectException) { (Budget, ColourBudget) = ([], []); }
+            if (Session is null || ReferenceEquals(project, Project) && target == Target && (_report?.Target != Target || ReferenceEquals(report, _report))) return;
+        }
+    }
 
     // ---- Opening and saving
 
@@ -137,6 +169,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         Close();
         (Folder, Session) = (folder, session);
         session.Changed += OnSessionChanged;
+        session.GroupEnded += OnGroupEnded;
         Target = Project.Settings.Targets[0];
         Settings.Remember(folder);
         Rooms.Open(Project.Settings.Player.Room);
@@ -149,8 +182,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         _build?.Cancel();
         _recoveryTimer.Stop();
-        if (Session is not null) Session.Changed -= OnSessionChanged;
-        (Folder, Session) = (null, null);
+        if (Session is not null) { Session.Changed -= OnSessionChanged; Session.GroupEnded -= OnGroupEnded; }
+        (Folder, Session, _report, _reported, Budget) = (null, null, null, null, []);
         (Problems, BuildWorked, Status, ReportText) = ([], null, "Not built yet", "");
     }
 
@@ -160,16 +193,40 @@ public sealed partial class Studio : ObservableObject, IDisposable
         if (!Project.Settings.Targets.Contains(Target)) Target = Project.Settings.Targets[0];
         _recoveryTimer.Stop();
         _recoveryTimer.Start();
+        // While a stroke is being drawn only its picture is updated. The rest of the window follows when it ends.
+        if (Session!.IsGrouping)
+        {
+            _behind ??= new(before);
+            if (IsRooms) Rooms.Draw();
+            else if (IsSprites) Art.Draw();
+            return;
+        }
         RefreshAll(before);
+    }
+
+    private sealed record Before(Project Project);
+    private Before? _behind;
+    private void OnGroupEnded()
+    {
+        if (_behind is { } b && IsOpen) RefreshAll(b.Project);
     }
 
     private void RefreshAll(Project? before)
     {
+        _behind = null;
         Rooms.RefreshAll();
-        Events.Refresh();
+        RefreshSection();
+        MeasureBudget();
         ProjectChanged?.Invoke(before);
         OnPropertyChanged(string.Empty);
         RefreshCommands();
+    }
+
+    /// <summary>Only what is on screen follows each edit, so that painting stays quick.</summary>
+    private void RefreshSection()
+    {
+        if (IsSprites) Art.Refresh();
+        if (IsEvents) Events.Refresh();
     }
 
     /// <summary>Tells the window that the room or section on screen changed.</summary>
@@ -273,6 +330,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             }
             Problems = result.Diagnostics;
             ReportText = result.Report!.ToText();
+            (_report, _reported) = (result.Report, edited);
+            MeasureBudget();
             bool current = ReferenceEquals(edited, Session?.Project);
             BuildWorked = current ? true : null;
             Status = current ? $"ROM ready, {result.Rom!.Length / 1024} KB" : "Changed since the last build";
@@ -343,6 +402,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             string id = Path.GetFileNameWithoutExtension(file);
             if (Project.Rooms.ContainsKey(id)) Rooms.Open(id);
         }
+        else if (problem.File is { } sprite && sprite.StartsWith("sprites/", StringComparison.Ordinal) && IsOpen && Project.Sprites.ContainsKey(Path.GetFileNameWithoutExtension(sprite))) { Section = Section.Sprites; Art.Open(Path.GetFileNameWithoutExtension(sprite), false); }
+        else if (problem.File is { } tiles && tiles.StartsWith("tiles/", StringComparison.Ordinal) && IsOpen && Project.Tilesets.ContainsKey(Path.GetFileNameWithoutExtension(tiles))) { Section = Section.Sprites; Art.Open(Path.GetFileNameWithoutExtension(tiles), true); }
         else if (problem.File is { } events && events.StartsWith("events/", StringComparison.Ordinal) && IsOpen) Events.Open(Path.GetFileNameWithoutExtension(events));
         else if (problem.File is { } script && script.StartsWith("scripts/", StringComparison.Ordinal) && IsOpen) Code.Open(Path.GetFileNameWithoutExtension(script), problem.Line);
         else if (problem.File == ProjectStore.ProjectFile && IsOpen)
@@ -385,6 +446,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             new("Copy selection", "Copy", Rooms.CopySelection, () => InRooms() && Rooms.Selection is not null, new(Key.C, ctrl)),
             new("Show or hide the reference image", "Eye", () => Rooms.ReferenceVisible = !Rooms.ReferenceVisible, () => InRooms() && Rooms.HasReference, new(Key.H, ctrl)),
             new("Go to rooms", "Rooms", () => Section = Section.Rooms, Ready, new(Key.D1, ctrl)),
+            new("Go to sprites and tiles", "Sprites", () => Section = Section.Sprites, Ready, new(Key.D2, ctrl)),
+            new("Import a picture as tiles or a sprite", "Import", () => { Section = Section.Sprites; return Art.ImportAsync(); }, Ready),
             new("Go to events", "Events", () => Section = Section.Events, Ready, new(Key.D3, ctrl)),
             new("Go to code", "Code", () => Section = Section.Code, Ready, new(Key.D5, ctrl)),
             new("Go to build", "Build", () => Section = Section.Build, Ready, new(Key.D6, ctrl)),
@@ -410,12 +473,15 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         if (oldValue == Section.Code) _ = Code.WriteAsync();
         if (newValue == Section.Code) Code.Load();
+        RefreshSection();
         RefreshCommands();
     }
     partial void OnTargetChanged(Target value)
     {
         if (BuildWorked is not null) (BuildWorked, Status) = (null, "Not built for this console yet");
         Rooms.RefreshAll();
+        RefreshSection();
+        MeasureBudget();
     }
 
     public void Dispose()

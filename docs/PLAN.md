@@ -51,8 +51,6 @@ I am running in a cloud container, not on your computer, so this says nothing ab
 | .NET | 10 LTS, supported to 14 November 2028 | MIT |
 | Avalonia, Desktop, Headless | 12.2.2 | MIT |
 | Semi.Avalonia | 12.2.0 | MIT |
-| Semi.Avalonia.Dock | 12.0.0.2 | Licence file in package, to record |
-| Semi.Avalonia.AvaloniaEdit | 12.0.0 | Licence file in package, to record |
 | Irihi.Ursa, Irihi.Ursa.Themes.Semi | 2.3.2 | MIT |
 | Dock.Avalonia, Model.Mvvm, Serializer.SystemTextJson | 12.2.0 | MIT |
 | Avalonia.AvaloniaEdit | 12.0.0 | MIT |
@@ -192,7 +190,7 @@ Your brief's figures hold up. Details that affect the design:
 - **448 tiles, not 512, are normally free.** The screen map and sprite table use the rest. Your mockup already shows 448.
 - **Sprites can only use 256 of those tiles at a time.**
 - **Sprite colour 0 is transparent**, leaving 15 usable colours.
-- **A 16-pixel-wide character uses 2 of the 8 sprites on a line**, so only four fit side by side. The engine will draw resting crates as background tiles and use sprites only while they move.
+- **A 16-pixel-wide character uses 2 of the 8 sprites on a line**, so only four fit side by side. The engine was going to draw resting crates as background tiles. That is put off: they are sprites for now, and the budget panel warns when more than four things could share a row.
 - **Off-screen and fully transparent sprites still count** towards the 8 per line, so the budget panel must count them.
 - **PAL Master Systems run at 50 frames per second**, so games play slower there. Default: design for 60 and state this in the export report.
 - **Export Master Systems check the header and checksum** at start-up, so these must be right.

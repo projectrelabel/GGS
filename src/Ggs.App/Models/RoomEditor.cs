@@ -84,6 +84,9 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         studio.Touch();
     }
 
+    /// <summary>Only the picture, for use while something is being drawn.</summary>
+    public void Draw() => Redraw?.Invoke();
+
     public void RefreshAll()
     {
         if (studio.IsOpen && !studio.Project.Rooms.ContainsKey(RoomId)) RoomId = studio.Project.Settings.Player.Room;
@@ -272,7 +275,39 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
 
     private PlacedObject? Placed => HasRoom && Chosen.Thing == Thing.Object && Chosen.Index < Room.Objects.Length ? Room.Objects[Chosen.Index] : null;
     private Trigger? AreaChosen => HasRoom && Chosen.Thing == Thing.Area && Chosen.Index < Room.Triggers.Length ? Room.Triggers[Chosen.Index] : null;
-    private ObjectKind? Kind => Placed is { } o ? studio.Project.Objects.GetValueOrDefault(o.Kind) : null;
+    private string? KindId => Placed?.Kind ?? (ShowObjects && Chosen == ObjectChoice.None ? Adding.Kind : null);
+    private ObjectKind? Kind => studio.IsOpen && KindId is { } id ? studio.Project.Objects.GetValueOrDefault(id) : null;
+    public bool HasKind => Kind is not null;
+    public string KindName { get => Kind?.Name ?? ""; set { if (!string.IsNullOrWhiteSpace(value)) EditKind("Rename the kind of object", k => k with { Name = value }, "kind-name"); } }
+    private Kept _kindSprites, _tilesets;
+    public IReadOnlyList<string> KindSprites => _kindSprites.Of(studio.IsOpen ? studio.Project.Sprites.Keys : []);
+    public int KindSprite { get => Kind is { } k ? KindSprites.ToList().IndexOf(k.Sprite) : -1; set { if (value >= 0 && value < KindSprites.Count) EditKind("Change how it looks", k => k with { Sprite = KindSprites[value] }); } }
+    public bool KindUnused => KindId is { } id && Kind is not null && !studio.Project.Rooms.Values.Any(r => r.Objects.Any(o => o.Kind == id));
+
+    public void AddKind()
+    {
+        var p = studio.Project;
+        string name = ProjectEdit.NewName("Object", p.Objects.Values.Select(o => o.Name)), id = ProjectEdit.NewId(name, p.Objects.ContainsKey, "object");
+        string look = p.Sprites.Keys.FirstOrDefault(s => s != p.Settings.Player.Sprite) ?? p.Settings.Player.Sprite;
+        studio.Edit("Add a kind of object", q => q with { Objects = q.Objects.Add(id, new(name, look)) });
+        Chosen = ObjectChoice.None;
+        AddingIndex = Addables.ToList().FindIndex(a => a.Kind == id);
+    }
+    public void DeleteKind()
+    {
+        if (!KindUnused) return;
+        string id = KindId!;
+        studio.Edit("Delete the kind of object", p => p with { Objects = p.Objects.Remove(id) });
+    }
+    public void DrawKind() { if (Kind is { } k) { studio.Section = Section.Sprites; studio.Art.Open(k.Sprite, false); } }
+    public void DrawTile() { studio.Section = Section.Sprites; studio.Art.Open(Room.Tileset, true); studio.Art.Add(copy: false); }
+
+    public IReadOnlyList<string> TilesetNames => _tilesets.Of(studio.IsOpen ? studio.Project.Tilesets.Keys : []);
+    public int TilesetIndex
+    {
+        get => HasRoom ? TilesetNames.ToList().IndexOf(Room.Tileset) : -1;
+        set { if (HasRoom && value >= 0 && value < TilesetNames.Count && value != TilesetIndex) studio.Edit("Use other tiles", p => ArtEdit.ChangeTileset(p, RoomId, TilesetNames[value])); }
+    }
     public bool HasObject => Placed is not null;
     public bool HasArea => AreaChosen is not null;
     public string ObjectName { get => Placed?.Name ?? ""; set { if (Placed is not null && value is not null) studio.Edit("Rename the object", p => ProjectEdit.RenameObject(p, RoomId, Chosen.Index, value.Trim()), $"object-name-{Chosen}"); } }
@@ -280,9 +315,9 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public string KindNote => Kind is { } k ? $"These apply to every {k.Name.ToLowerInvariant()} in the game." : "";
     public bool KindSolid { get => Kind?.Solid == true; set => EditKind("Change what blocks the player", k => k with { Solid = value, Pushable = value && k.Pushable }); }
     public bool KindPushable { get => Kind?.Pushable == true; set => EditKind("Change what can be pushed", k => k with { Pushable = value, Solid = value || k.Solid }); }
-    private void EditKind(string label, Func<ObjectKind, ObjectKind> edit)
+    private void EditKind(string label, Func<ObjectKind, ObjectKind> edit, string? mergeKey = null)
     {
-        if (Placed is { } o && Kind is { } k && edit(k) is var next && next != k) studio.Edit(label, p => p with { Objects = p.Objects.SetItem(o.Kind, next) });
+        if (Kind is { } k && edit(k) is var next && next != k && KindId is { } id) studio.Edit(label, p => p with { Objects = p.Objects.SetItem(id, next) }, mergeKey is null ? null : $"{mergeKey}-{id}");
     }
     public int? AreaWidth { get => AreaChosen?.Width; set => SizeArea(value, null); }
     public int? AreaHeight { get => AreaChosen?.Height; set => SizeArea(null, value); }

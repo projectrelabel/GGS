@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models"
+             x:Class="Ggs.App.Views.ArtInspector" x:DataType="m:Studio">
+  <ScrollViewer>
+    <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Art}">
+      <StackPanel Spacing="8">
+        <c:PaletteGrid Name="Palette" AutomationProperties.Name="Palette" />
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding PaletteNote}" IsVisible="{Binding PaletteNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Spacing="4">
+        <TextBlock Classes="muted" Text="On the Game Gear" />
+        <Grid ColumnDefinitions="44,*,24" ColumnSpacing="8">
+          <TextBlock Classes="muted" VerticalAlignment="Center" Text="Red" />
+          <Slider Grid.Column="1" Minimum="0" Maximum="15" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding GearRed}" AutomationProperties.Name="Red, Game Gear" />
+          <TextBlock Grid.Column="2" Classes="number" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding GearRed}" />
+        </Grid>
+        <Grid ColumnDefinitions="44,*,24" ColumnSpacing="8">
+          <TextBlock Classes="muted" VerticalAlignment="Center" Text="Green" />
+          <Slider Grid.Column="1" Minimum="0" Maximum="15" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding GearGreen}" AutomationProperties.Name="Green, Game Gear" />
+          <TextBlock Grid.Column="2" Classes="number" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding GearGreen}" />
+        </Grid>
+        <Grid ColumnDefinitions="44,*,24" ColumnSpacing="8">
+          <TextBlock Classes="muted" VerticalAlignment="Center" Text="Blue" />
+          <Slider Grid.Column="1" Minimum="0" Maximum="15" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding GearBlue}" AutomationProperties.Name="Blue, Game Gear" />
+          <TextBlock Grid.Column="2" Classes="number" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding GearBlue}" />
+        </Grid>
+        </StackPanel>
+        <StackPanel Spacing="4">
+        <TextBlock Classes="muted" Text="On the Master System" />
+        <Grid ColumnDefinitions="44,*,24" ColumnSpacing="8">
+          <TextBlock Classes="muted" VerticalAlignment="Center" Text="Red" />
+          <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MasterRed}" AutomationProperties.Name="Red, Master System" />
+          <TextBlock Grid.Column="2" Classes="number" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding MasterRed}" />
+        </Grid>
+        <Grid ColumnDefinitions="44,*,24" ColumnSpacing="8">
+          <TextBlock Classes="muted" VerticalAlignment="Center" Text="Green" />
+          <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MasterGreen}" AutomationProperties.Name="Green, Master System" />
+          <TextBlock Grid.Column="2" Classes="number" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding MasterGreen}" />
+        </Grid>
+        <Grid ColumnDefinitions="44,*,24" ColumnSpacing="8">
+          <TextBlock Classes="muted" VerticalAlignment="Center" Text="Blue" />
+          <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MasterBlue}" AutomationProperties.Name="Blue, Master System" />
+          <TextBlock Grid.Column="2" Classes="number" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding MasterBlue}" />
+        </Grid>
+        </StackPanel>
+        <Button HorizontalAlignment="Stretch" Click="Match">Match the Game Gear colour</Button>
+      </StackPanel>
+      <Border Classes="divider" />
+      <Grid ColumnDefinitions="96,*" ColumnSpacing="12">
+        <c:ArtPreview Name="Preview" AutomationProperties.Name="Preview" />
+        <StackPanel Grid.Column="1" Spacing="8" IsVisible="{Binding IsTiles}">
+          <TextBlock Classes="title" Text="Tile" />
+          <TextBox Name="TileName" PlaceholderText="Name" MaxLength="32" AutomationProperties.Name="Tile name" />
+          <CheckBox IsChecked="{Binding TileSolid}">Blocks the player</CheckBox>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="8" IsVisible="{Binding IsSprite}">
+          <TextBlock Classes="title" Text="Animation" />
+          <ComboBox ItemsSource="{Binding AnimationNames}" SelectedIndex="{Binding AnimationIndex}" AutomationProperties.Name="Animation" />
+        </StackPanel>
+      </Grid>
+      <StackPanel Spacing="8" IsVisible="{Binding IsSprite}">
+        <c:ArtSheet Name="Steps" Steps="True" Size="32" IsVisible="{Binding HasSteps}" AutomationProperties.Name="Steps of the animation" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Click="AddStep">Add this frame</Button>
+          <Button Click="MirrorStep" IsEnabled="{Binding HasSteps}">Mirror</Button>
+          <Button Click="RemoveStep" IsEnabled="{Binding HasSteps}">Remove</Button>
+        </WrapPanel>
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding AnimationNote}" />
+      </StackPanel>
+      <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteArt" Content="{Binding DeleteText}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

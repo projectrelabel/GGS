@@ -187,7 +187,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
             if (Sheet is not { } sheet) return "";
             string Say(EventPart p) => p.Is == "go-to" && studio.Project.Rooms.TryGetValue(p["room"], out var to) ? EventCatalogue.Describe(p.With("room", to.Name)) : EventCatalogue.Describe(p);
             return string.Join("\n\n", sheet.Rules.Select(r =>
-                $"When {Say(r.When)}{(r.If.IsEmpty ? "" : $", if {string.Join(" and ", r.If.Select(Say))}")}, " + (r.Then.IsEmpty ? "nothing happens yet." : string.Join(", then ", r.Then.Select(Say)) + ".")));
+                $"When {Say(r.When)}{(r.If.IsEmpty ? "" : $", if {string.Join(" and ", r.If.Select(Say))}")}, " + (r.Then.IsEmpty ? "nothing happens yet." : string.Join(", then ", r.Then.Select(Say)) + (r.Then[^1].Is == "say" ? "" : "."))));
         }
     }
 

@@ -16,9 +16,9 @@ public sealed record GameData(
     public required IReadOnlyDictionary<string, Cell[]> Mapped { get; init; }
     /// <summary>The characters the words box needs, starting with the space. Empty if nothing speaks.</summary>
     public string Letters { get; init; } = "";
-    public int BackgroundTiles => TilesetBytes.Count == 0 ? 0 : TilesetBytes.Values.Max() / HardwareProfile.BytesPerTile;
+    public int BackgroundTiles => TilesetBytes.Count == 0 ? 0 : TilesetBytes.Values.Max() / HardwareProfile.BytesPerTile + Letters.Length;
 
-    public static GameData Convert(Project project, Target target)
+    public static GameData Convert(Project project, Target target, bool measureOnly = false)
     {
         var blocks = new List<DataBlock>();
         var roomIds = project.Rooms.Keys.ToList();
@@ -38,7 +38,7 @@ public sealed record GameData(
                 if (sheet.Room is not null && project.Rooms[sheet.Room].Tileset == id)
                     used.UnionWith(sheet.Rules.SelectMany(r => r.Then).Where(p => p.Is == "set-tile").Select(p => ProjectStore.FindTile(project.Tilesets[id], p["tile"])!.Value.Index));
             mapped[id] = [.. tiles.Select((t, i) => used.Contains(i) ? pool.Add(t.Pixels) : default)];
-            if (pool.Tiles.Count + letters.Length > HardwareProfile.BackgroundTiles)
+            if (!measureOnly && pool.Tiles.Count + letters.Length > HardwareProfile.BackgroundTiles)
                 throw new ProjectException(new(Severity.Error, "GGS220",
                     $"Tileset \"{id}\" uses {pool.Tiles.Count} different tiles{(letters.Length > 0 ? $" and the game's words need {letters.Length} letters" : "")}; at most {HardwareProfile.BackgroundTiles} fit beside the sprites.",
                     $"tiles/{id}.json", Fix: "Reuse tiles, or move some rooms to another tileset."));
@@ -68,7 +68,7 @@ public sealed record GameData(
         }
 
         // Only kinds that a room uses are worth their space.
-        var (spriteBytes, frames, objects) = ConvertSprites(project, project.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind).Distinct().Order(StringComparer.Ordinal));
+        var (spriteBytes, frames, objects) = ConvertSprites(measureOnly, project, project.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind).Distinct().Order(StringComparer.Ordinal));
         blocks.Add(new("sprites", "Sprites", spriteBytes, [("ggs_sprite_tiles", "unsigned char", 0)]));
         return new(target, project, BankAllocator.Plan(blocks), roomIds, tilesetIds, sizes, spriteBytes.Length / HardwareProfile.BytesPerTile, frames, objects) { Mapped = mapped, Letters = letters };
     }
@@ -85,7 +85,7 @@ public sealed record GameData(
     /// Every sprite the game uses, as one block. The player has two frames for each of down, up,
     /// left and right. The hardware cannot mirror sprites, so mirrored frames are stored.
     /// </summary>
-    private static (byte[] Bytes, ImmutableArray<int> Player, ImmutableArray<ObjectFrames> Objects) ConvertSprites(Project project, IEnumerable<string> kinds)
+    private static (byte[] Bytes, ImmutableArray<int> Player, ImmutableArray<ObjectFrames> Objects) ConvertSprites(bool measureOnly, Project project, IEnumerable<string> kinds)
     {
         var known = new Dictionary<(string Sprite, Cell Cell), int>();
         var bytes = new List<byte>();
@@ -116,7 +116,7 @@ public sealed record GameData(
             return new ObjectFrames(id, [.. (animations.GetValueOrDefault("idle") is { IsDefaultOrEmpty: false } idle ? idle : animations.Values.First()).Select(c => Frame(look, c))]);
         }).ToImmutableArray();
         int tiles = bytes.Count / HardwareProfile.BytesPerTile;
-        if (tiles > HardwareProfile.SpriteTiles)
+        if (!measureOnly && tiles > HardwareProfile.SpriteTiles)
             throw new ProjectException(new(Severity.Error, "GGS221", $"The sprites use {tiles} tiles; at most {HardwareProfile.SpriteTiles} fit.", Fix: "Remove some animation frames, or use one sprite for several objects."));
         return ([.. bytes], player, objects);
     }

@@ -9,9 +9,11 @@
           <StackPanel Spacing="8" IsVisible="{Binding ShowObjects}">
             <TextBlock Classes="title" Text="Add" />
             <ListBox Name="Adding" ItemsSource="{Binding AddableNames}" SelectedIndex="{Binding AddingIndex}" AutomationProperties.Name="Add" />
+            <Button HorizontalAlignment="Stretch" Click="NewKind">New kind of object</Button>
           </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding !ShowObjects}">
             <c:TilePicker Name="Tiles" Editor="{Binding}" AutomationProperties.Name="Tiles" />
+            <Button HorizontalAlignment="Stretch" Click="DrawTile">Draw a new tile</Button>
             <TextBlock Classes="muted" Text="{Binding BrushText}" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Classes="icon" Click="FlipAcross" ToolTip.Tip="Flip across (X)" AutomationProperties.Name="Flip across"><c:Icon Kind="FlipX" /></Button>
@@ -31,6 +33,7 @@
         </StackPanel>
       </ScrollViewer>
     </DockPanel>
+    <v:ArtSide IsVisible="{Binding IsSprites}" />
     <v:EventsSide IsVisible="{Binding IsEvents}" />
     <v:CodeSide IsVisible="{Binding IsCode}" />
     <DockPanel Margin="{DynamicResource PanelPadding}" IsVisible="{Binding IsBuild}">

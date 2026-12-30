@@ -31,13 +31,13 @@
     <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}" /><Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontSize" Value="{DynamicResource PanelTitleSize}" /><Setter Property="LineHeight" Value="{DynamicResource PanelTitleLine}" />
   </Style>
-  <Style Selector="TextBlock.body">
+  <Style Selector="TextBlock.body, SelectableTextBlock.body">
     <Setter Property="FontWeight" Value="Regular" /><Setter Property="FontSize" Value="{DynamicResource BodySize}" />
     <Setter Property="LineHeight" Value="{DynamicResource BodyLine}" /><Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
   <Style Selector="TextBlock.number"><Setter Property="FontFeatures" Value="tnum" /></Style>
-  <Style Selector="TextBlock.code">
+  <Style Selector="TextBlock.code, SelectableTextBlock.code">
     <Setter Property="FontFamily" Value="{DynamicResource CodeFont}" /><Setter Property="FontWeight" Value="Regular" />
     <Setter Property="FontSize" Value="{DynamicResource CodeSize}" /><Setter Property="LineHeight" Value="{DynamicResource CodeLine}" />
   </Style>

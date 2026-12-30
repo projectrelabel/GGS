@@ -47,6 +47,7 @@
         <Border Classes="canvas"><c:RoomMap Name="Map" /></Border>
       </DockPanel>
     </DockPanel>
+    <v:ArtView IsVisible="{Binding IsSprites}" />
     <v:EventsView IsVisible="{Binding IsEvents}" />
     <v:CodeView IsVisible="{Binding IsCode}" />
     <!-- Build -->

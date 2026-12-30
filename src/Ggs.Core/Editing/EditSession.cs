@@ -21,6 +21,10 @@ public sealed class EditSession(Project project)
     /// <summary>Raised after every change with the project as it was before.</summary>
     public event Action<Project>? Changed;
 
+    /// <summary>Raised when a group of edits, such as a brush stroke, is finished.</summary>
+    public event Action? GroupEnded;
+    public bool IsGrouping => _groupStart is not null;
+
     public bool CanUndo => _past.Count > 0 || _groupStart is not null;
     public bool CanRedo => _future.Count > 0;
     public string? UndoLabel => _past.Last?.Value.Label;
@@ -51,8 +55,10 @@ public sealed class EditSession(Project project)
     public void EndGroup()
     {
         if (_groupStart is { } start && !ReferenceEquals(start, Project)) Push(start, _groupLabel);
+        bool was = _groupStart is not null;
         _groupStart = null;
         _mergeKey = null;
+        if (was) GroupEnded?.Invoke();
     }
 
     public void Undo()
