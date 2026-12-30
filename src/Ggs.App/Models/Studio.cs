@@ -1,0 +1,402 @@
+using System.Collections.Immutable;
+using Avalonia.Input;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Ggs.App.Services;
+using Ggs.Compiler;
+using Ggs.Core;
+using Ggs.Core.Editing;
+using Ggs.Emulation;
+
+namespace Ggs.App.Models;
+
+public enum Section { Rooms, Build }
+
+/// <summary>The open project and everything that can be done with it as a whole.</summary>
+public sealed partial class Studio : ObservableObject, IDisposable
+{
+    private readonly DispatcherTimer _recoveryTimer;
+    private Project? _recovered;
+    private Task _recoveryWrite = Task.CompletedTask;
+    private CancellationTokenSource? _build;
+
+    public Studio(AppSettings settings)
+    {
+        Settings = settings;
+        Rooms = new RoomEditor(this);
+        Commands = CreateCommands();
+        _recoveryTimer = new(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => KeepRecoveryCopy());
+        _recoveryTimer.Stop();
+    }
+
+    public AppSettings Settings { get; }
+    public IShell Shell { get; set; } = null!;
+    public RoomEditor Rooms { get; }
+    public ImmutableArray<Command> Commands { get; }
+
+    public EditSession? Session { get; private set; }
+    public string? Folder { get; private set; }
+    public Project Project => Session?.Project ?? throw new InvalidOperationException("No project is open.");
+    public bool IsOpen => Session is not null;
+    public string ProjectName => Session?.Project.Settings.Name ?? "GGS";
+    public string WindowTitle => Session is null ? "GGS" : $"{ProjectName}{(Session.IsChanged ? "*" : "")} - GGS";
+    public string Context => Section == Section.Build ? "Build" : Session is null ? "" : Rooms.RoomName;
+    public string SavedText => Session is null ? "" : Session.IsChanged ? "Not saved yet" : "Saved";
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsBuild), nameof(Context))]
+    public partial Section Section { get; set; }
+    public bool IsRooms { get => Section == Section.Rooms; set { if (value) Section = Section.Rooms; } }
+    public bool IsBuild { get => Section == Section.Build; set { if (value) Section = Section.Build; } }
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TargetName), nameof(TargetIndex))] public partial Target Target { get; set; }
+    public string TargetName => HardwareProfile.For(Target).DisplayName;
+    private Kept _targetNames;
+    public IReadOnlyList<string> TargetNames => _targetNames.Of(Session is null ? [] : Project.Settings.Targets.Select(t => HardwareProfile.For(t).DisplayName));
+    public int TargetIndex
+    {
+        get => Session is null ? -1 : Project.Settings.Targets.IndexOf(Target);
+        set { if (Session is not null && value >= 0 && value < Project.Settings.Targets.Length) Target = Project.Settings.Targets[value]; }
+    }
+
+    // ---- Build state
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(HasProblems), nameof(IsUntried))] public partial ImmutableArray<Diagnostic> Problems { get; set; } = [];
+    [ObservableProperty] public partial string Status { get; set; } = "Not built yet";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(StatusIsGood), nameof(StatusIsBad))] public partial bool? BuildWorked { get; set; }
+    [ObservableProperty] public partial bool IsBuilding { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsUntried))] public partial string ReportText { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsUntried))] public partial bool NeedsCompiler { get; set; }
+    public bool HasProblems => !Problems.IsEmpty;
+    public bool IsUntried => !HasProblems && !NeedsCompiler && ReportText.Length == 0;
+    public bool StatusIsGood => BuildWorked == true;
+    public bool StatusIsBad => BuildWorked == false;
+    public string StatusIcon => BuildWorked switch { true => "Check", false => "Error", null => "Info" };
+
+    /// <summary>Raised when anything in the project changed; carries the project as it was.</summary>
+    public event Action<Project?>? ProjectChanged;
+
+    public void Edit(string label, Func<Project, Project> edit, string? mergeKey = null) => Session?.Apply(label, edit, mergeKey);
+
+    // ---- Opening and saving
+
+    public static string StarterFolder => Path.Combine(AppContext.BaseDirectory, "starter");
+
+    /// <returns>Null when it opened, or what went wrong.</returns>
+    public async Task<string?> OpenAsync(string folder)
+    {
+        folder = Path.GetFullPath(folder);
+        if (!await MayLeaveAsync()) return null;
+        var result = await Task.Run(() => ProjectStore.Load(folder));
+        if (result.Project is null) return string.Join("\n", result.Diagnostics.Take(3));
+        if (result.NeedsMigration)
+        {
+            string backup = await Task.Run(() => ProjectStore.BackUp(folder, DateTime.Now));
+            Shell.Notify($"This project came from an older GGS. The original is kept in {Path.GetRelativePath(folder, backup)}.");
+        }
+        Attach(folder, new EditSession(result.Project));
+        if (result.NeedsMigration) await SaveAsync();
+        Problems = result.Diagnostics;
+        if (await Task.Run(() => Recovery.Read(folder)) is { } recovered)
+        {
+            var answer = await Shell.AskAsync("Bring back unsaved work?", "GGS closed before the last changes were saved. You can undo this afterwards.", "Bring it back", "Discard it");
+            if (answer == Answer.Yes) Edit("Bring back unsaved work", _ => recovered);
+            else if (answer == Answer.No) Recovery.Clear(folder);
+        }
+        return null;
+    }
+
+    /// <summary>Copies the starter game, which is playable straight away, into a new folder.</summary>
+    public async Task<string?> CreateAsync(string name, string parent, ImmutableArray<Target> targets)
+    {
+        if (!await MayLeaveAsync()) return null;
+        string folder = Path.Combine(parent, ProjectEdit.NewId(name, id => Directory.Exists(Path.Combine(parent, id)), "game"));
+        var starter = ProjectStore.Load(StarterFolder).Project ?? throw new InvalidOperationException("The starter project is missing. Reinstall GGS.");
+        var project = starter with { Settings = starter.Settings with { Name = name, Author = "", Date = DateOnly.FromDateTime(DateTime.Today), Targets = targets } };
+        try
+        {
+            await Task.Run(() =>
+            {
+                ProjectStore.Save(folder, project);
+                File.WriteAllText(Path.Combine(folder, ".gitignore"), ProjectStore.WorkFolder + "/\n");
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"The project could not be made: {e.Message}"; }
+        // MayLeaveAsync already asked, and the old project must not be asked about twice.
+        Close();
+        return await OpenAsync(folder);
+    }
+
+    private void Attach(string folder, EditSession session)
+    {
+        Close();
+        (Folder, Session) = (folder, session);
+        session.Changed += OnSessionChanged;
+        Target = Project.Settings.Targets[0];
+        Settings.Remember(folder);
+        Rooms.Open(Project.Settings.Player.Room);
+        Section = Section.Rooms;
+        RefreshAll(null);
+    }
+
+    private void Close()
+    {
+        _build?.Cancel();
+        _recoveryTimer.Stop();
+        if (Session is not null) Session.Changed -= OnSessionChanged;
+        (Folder, Session) = (null, null);
+        (Problems, BuildWorked, Status, ReportText) = ([], null, "Not built yet", "");
+    }
+
+    private void OnSessionChanged(Project before)
+    {
+        if (BuildWorked is not null) (BuildWorked, Status) = (null, "Changed since the last build");
+        if (!Project.Settings.Targets.Contains(Target)) Target = Project.Settings.Targets[0];
+        _recoveryTimer.Stop();
+        _recoveryTimer.Start();
+        RefreshAll(before);
+    }
+
+    private void RefreshAll(Project? before)
+    {
+        Rooms.RefreshAll();
+        ProjectChanged?.Invoke(before);
+        OnPropertyChanged(string.Empty);
+        RefreshCommands();
+    }
+
+    /// <summary>Tells the window that the room or section on screen changed.</summary>
+    public void Touch()
+    {
+        OnPropertyChanged(string.Empty);
+        RefreshCommands();
+    }
+
+    public void RefreshCommands()
+    {
+        if (!Commands.IsDefault) foreach (var command in Commands) command.Refresh();
+    }
+
+    private void KeepRecoveryCopy()
+    {
+        if (!_recoveryWrite.IsCompleted) return; // still writing; the timer comes round again
+        _recoveryTimer.Stop();
+        if (Session is not { IsChanged: true } || ReferenceEquals(_recovered, Project)) return;
+        var (folder, project) = (Folder!, Project);
+        _recovered = project;
+        _recoveryWrite = Task.Run(() =>
+        {
+            try { Recovery.Write(folder, project); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // Save reports disk trouble; this copy is only a net
+        });
+    }
+
+    public async Task<bool> SaveAsync()
+    {
+        if (Session is not { } session || Folder is not { } folder) return false;
+        session.EndGroup();
+        _recoveryTimer.Stop();
+        await _recoveryWrite;
+        var (project, previous) = (session.Project, session.LastSaved);
+        try
+        {
+            await Task.Run(() => { ProjectStore.Save(folder, project, previous); Recovery.Clear(folder); });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Shell.Notify($"The project could not be saved: {e.Message}", isError: true);
+            return false;
+        }
+        session.MarkSaved(project);
+        if (session.IsChanged) _recoveryTimer.Start();
+        OnPropertyChanged(string.Empty);
+        RefreshCommands();
+        return true;
+    }
+
+    /// <summary>Asks about unsaved work. False means stay.</summary>
+    public async Task<bool> MayLeaveAsync()
+    {
+        if (Session is not { IsChanged: true }) return true;
+        switch (await Shell.AskAsync("Save your changes?", $"{ProjectName} has changes that are not saved.", "Save", "Don't save"))
+        {
+            case Answer.Yes: return await SaveAsync();
+            case Answer.No:
+                _recoveryTimer.Stop();
+                await _recoveryWrite;
+                Recovery.Clear(Folder!);
+                return true;
+            default: return false;
+        }
+    }
+
+    // ---- Building and playing
+
+    /// <summary>Builds without blocking the window. A newer build replaces one that is still running.</summary>
+    public async Task<BuildResult?> BuildAsync(Project? from = null)
+    {
+        if (Session is null || Folder is not { } folder) return null;
+        _build?.Cancel();
+        var mine = _build = new CancellationTokenSource();
+        var project = from ?? Project;
+        var edited = Project;
+        (IsBuilding, BuildWorked, Status) = (true, null, "Building");
+        RefreshCommands();
+        try
+        {
+            var (tools, problem) = await Task.Run(() => Toolchain.LocateAsync(mine.Token), mine.Token);
+            NeedsCompiler = tools is null;
+            if (tools is null)
+            {
+                Fail([problem!]);
+                return null;
+            }
+            var progress = new Progress<string>(text => { if (_build == mine && IsBuilding) Status = text; });
+            var target = Target;
+            var result = await Task.Run(() => new GameBuilder(tools).BuildAsync(project, target, Path.Combine(folder, ProjectStore.WorkFolder), progress, mine.Token), mine.Token);
+            if (!result.Succeeded)
+            {
+                Fail(result.Diagnostics);
+                return result;
+            }
+            Problems = result.Diagnostics;
+            ReportText = result.Report!.ToText();
+            bool current = ReferenceEquals(edited, Session?.Project);
+            BuildWorked = current ? true : null;
+            Status = current ? $"ROM ready, {result.Rom!.Length / 1024} KB" : "Changed since the last build";
+            return result;
+        }
+        catch (OperationCanceledException) { return null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Fail([new(Severity.Error, "GGS299", $"The build stopped: {e.Message}")]);
+            return null;
+        }
+        finally
+        {
+            if (_build == mine) (IsBuilding, _build) = (false, null);
+            RefreshCommands();
+        }
+
+        void Fail(ImmutableArray<Diagnostic> problems)
+        {
+            (Problems, BuildWorked, ReportText) = (problems, false, "");
+            int errors = problems.Count(p => p.Severity == Severity.Error);
+            Status = errors == 1 ? "1 problem to fix" : $"{errors} problems to fix";
+            Section = Section.Build;
+        }
+    }
+
+    public async Task PlayAsync(string? fromRoom = null)
+    {
+        if (Session is null) return;
+        Session.EndGroup();
+        var project = fromRoom is null ? Project : ProjectEdit.StartIn(Project, fromRoom);
+        if (await BuildAsync(project) is not { Rom: { } rom, Target: var target }) return;
+        try
+        {
+            var emulator = await EmulatorSession.StartAsync(rom, target);
+            Shell.ShowPlayWindow(new PlaySession(emulator, target, ProjectName));
+        }
+        catch (EmulatorException e) { Shell.Notify(e.Message, isError: true); }
+    }
+
+    public async Task InstallCompilerAsync()
+    {
+        IsBuilding = true;
+        RefreshCommands();
+        try
+        {
+            await Toolchain.InstallAsync(new Progress<string>(text => Status = text));
+            NeedsCompiler = false;
+            (Problems, Status) = ([], "The compiler is ready");
+        }
+        catch (Exception e) when (e is ProjectException or IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or TaskCanceledException)
+        {
+            Status = "The compiler was not installed";
+            Shell.Notify(e.Message, isError: true);
+        }
+        finally
+        {
+            IsBuilding = false;
+            RefreshCommands();
+        }
+    }
+
+    /// <summary>Opens whatever a problem is about.</summary>
+    public void GoTo(Diagnostic problem)
+    {
+        if (problem.File is { } file && file.StartsWith("rooms/", StringComparison.Ordinal) && IsOpen)
+        {
+            string id = Path.GetFileNameWithoutExtension(file);
+            if (Project.Rooms.ContainsKey(id)) Rooms.Open(id);
+        }
+        else if (problem.File == ProjectStore.ProjectFile && IsOpen)
+        {
+            Rooms.Open(Project.Settings.Player.Room);
+            Rooms.Layer = Layer.Objects;
+            Rooms.Chosen = ObjectChoice.Player;
+        }
+    }
+
+    // ---- Commands
+
+    private ImmutableArray<Command> CreateCommands()
+    {
+        bool Ready() => IsOpen;
+        bool InRooms() => IsOpen && Section == Section.Rooms;
+        var ctrl = KeyModifiers.Control;
+        return
+        [
+            Play = new("Play", "Play", () => PlayAsync(), Ready, new(Key.F5)),
+            PlayHere = new("Play from this room", "Flag", () => PlayAsync(Rooms.RoomId), Ready, new(Key.F6)),
+            Build = new("Build ROM", "Build", async () => { if (await BuildAsync() is { Succeeded: true }) Section = Section.Build; }, Ready, new(Key.B, ctrl)),
+            Undo = new("Undo", "Undo", () => Session!.Undo(), () => Session?.CanUndo == true, new(Key.Z, ctrl)),
+            Redo = new("Redo", "Redo", () => Session!.Redo(), () => Session?.CanRedo == true, new(Key.Y, ctrl)),
+            Save = new("Save", "Save", async () => { await SaveAsync(); }, () => Session?.IsChanged == true, new(Key.S, ctrl)),
+            New = new("New project", "Plus", () => Shell.ShowDialogAsync(new NewProjectDialog(this)), null, new(Key.N, ctrl)),
+            Open = new("Open project", "Folder", async () =>
+            {
+                if (await Shell.PickFolderAsync("Open a GGS project folder") is { } folder && await OpenAsync(folder) is { } error) Shell.Notify(error, isError: true);
+            }, null, new(Key.O, ctrl)),
+            Search = new("Search everything", "Search", () => Shell.ShowDialogAsync(new SearchDialog(this)), null, new(Key.K, ctrl)),
+            Preferences = new("Preferences", "Settings", () => Shell.ShowDialogAsync(new PreferencesDialog(this)), null, new(Key.OemComma, ctrl)),
+            ProjectDetails = new("Project details", "Pencil", () => Shell.ShowDialogAsync(new ProjectDialog(this)), Ready),
+            FullMap = new("Full map", "Map", () => { Section = Section.Rooms; Rooms.ShowMap = !Rooms.ShowMap; }, Ready, new(Key.M, ctrl)),
+            new("Add a room", "Plus", Rooms.AddRoom, Ready),
+            new("Copy this room", "Copy", Rooms.DuplicateRoom, Ready),
+            new("Delete this room", "Delete", () => Rooms.DeleteRoomAsync(), () => IsOpen && Rooms.CanDeleteRoom),
+            new("Import a reference image", "Image", () => Rooms.ImportReferenceAsync(), InRooms),
+            new("Paste", "Copy", () => Rooms.PasteAsync(), InRooms, new(Key.V, ctrl)),
+            new("Copy selection", "Copy", Rooms.CopySelection, () => InRooms() && Rooms.Selection is not null, new(Key.C, ctrl)),
+            new("Show or hide the reference image", "Eye", () => Rooms.ReferenceVisible = !Rooms.ReferenceVisible, () => InRooms() && Rooms.HasReference, new(Key.H, ctrl)),
+            new("Go to rooms", "Rooms", () => Section = Section.Rooms, Ready, new(Key.D1, ctrl)),
+            new("Go to build", "Build", () => Section = Section.Build, Ready, new(Key.D2, ctrl)),
+        ];
+    }
+
+    public Command Play { get; private set; } = null!;
+    public Command PlayHere { get; private set; } = null!;
+    public Command Build { get; private set; } = null!;
+    public Command Undo { get; private set; } = null!;
+    public Command Redo { get; private set; } = null!;
+    public Command Save { get; private set; } = null!;
+    public Command New { get; private set; } = null!;
+    public Command Open { get; private set; } = null!;
+    public Command Search { get; private set; } = null!;
+    public Command Preferences { get; private set; } = null!;
+    public Command ProjectDetails { get; private set; } = null!;
+    public Command FullMap { get; private set; } = null!;
+
+    partial void OnSectionChanged(Section value) => RefreshCommands();
+    partial void OnTargetChanged(Target value)
+    {
+        if (BuildWorked is not null) (BuildWorked, Status) = (null, "Not built for this console yet");
+        Rooms.RefreshAll();
+    }
+
+    public void Dispose()
+    {
+        _recoveryTimer.Stop();
+        _build?.Cancel();
+    }
+}

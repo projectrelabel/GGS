@@ -10,6 +10,7 @@ env:
   AVALONIA_TELEMETRY_OPTOUT: 1
   GGS_DATA: ${{ github.workspace }}/.ci-data
   GGS_REQUIRE_TOOLS: 1
+  GGS_SHOTS: ${{ github.workspace }}/screenshots
 jobs:
   test:
     strategy:
@@ -19,8 +20,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
       - uses: actions/cache@v4
@@ -49,3 +50,8 @@ jobs:
         with:
           name: roms-${{ matrix.os }}
           path: roms
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: screenshots

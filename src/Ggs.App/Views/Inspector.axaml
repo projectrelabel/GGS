@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
+             x:Class="Ggs.App.Views.Inspector" x:DataType="m:Studio">
+  <Panel>
+    <ScrollViewer IsVisible="{Binding IsRooms}">
+      <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Rooms}">
+        <!-- Reference -->
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="Reference image" />
+          <StackPanel Spacing="8" IsVisible="{Binding HasNoReference}">
+            <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Trace over a sketch or photo. Drop one on the room, paste it, or choose a file." />
+            <Button HorizontalAlignment="Stretch" Click="ImportReference">Choose an image</Button>
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding HasReference}">
+            <DockPanel><TextBlock DockPanel.Dock="Right" Classes="number" Text="{Binding OpacityText}" /><TextBlock Classes="muted" Text="Opacity" /></DockPanel>
+            <Slider Name="OpacitySlider" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" Value="{Binding ReferenceOpacity}" AutomationProperties.Name="Opacity" />
+            <DockPanel><TextBlock DockPanel.Dock="Right" Classes="number" Text="{Binding ScaleText}" /><TextBlock Classes="muted" Text="Scale" /></DockPanel>
+            <Slider Minimum="0" Maximum="9.96" SmallChange="0.05" LargeChange="0.5" Value="{Binding ReferenceScaleStep}" AutomationProperties.Name="Scale" />
+            <Button HorizontalAlignment="Stretch" Click="AlignReference">Align to grid</Button>
+            <Expander Header="More">
+              <StackPanel Spacing="8">
+                <CheckBox IsChecked="{Binding ReferenceUnder}">Put it under the tiles</CheckBox>
+                <CheckBox IsChecked="{Binding ReferenceSnap}">Snap to the grid when moved</CheckBox>
+                <CheckBox IsChecked="{Binding ReferenceLocked}">Lock its position</CheckBox>
+                <TextBlock Classes="muted" Text="Crop, per cent" />
+                <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,8,Auto">
+                  <u:NumericDoubleUpDown Value="{Binding CropLeft}" Minimum="0" Maximum="95" Step="5" InnerLeftContent="Left" AutomationProperties.Name="Crop left" />
+                  <u:NumericDoubleUpDown Grid.Column="2" Value="{Binding CropRight}" Minimum="0" Maximum="95" Step="5" InnerLeftContent="Right" AutomationProperties.Name="Crop right" />
+                  <u:NumericDoubleUpDown Grid.Row="2" Value="{Binding CropTop}" Minimum="0" Maximum="95" Step="5" InnerLeftContent="Top" AutomationProperties.Name="Crop top" />
+                  <u:NumericDoubleUpDown Grid.Row="2" Grid.Column="2" Value="{Binding CropBottom}" Minimum="0" Maximum="95" Step="5" InnerLeftContent="Bottom" AutomationProperties.Name="Crop bottom" />
+                </Grid>
+                <Button Classes="danger" HorizontalAlignment="Stretch" Click="RemoveReference">Remove image</Button>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </StackPanel>
+        <Border Classes="divider" />
+        <!-- Exit -->
+        <StackPanel Spacing="8" IsVisible="{Binding HasExit}">
+          <TextBlock Classes="title" Text="Exit" />
+          <TextBlock Classes="muted" Text="Leads to" />
+          <ComboBox ItemsSource="{Binding OtherRoomNames}" SelectedIndex="{Binding ExitRoomIndex}" AutomationProperties.Name="Leads to" />
+          <TextBlock Classes="muted" Text="The player arrives at" />
+          <Grid ColumnDefinitions="*,8,*">
+            <u:NumericIntUpDown Value="{Binding ExitToX}" Minimum="0" Maximum="31" InnerLeftContent="Column" AutomationProperties.Name="Arrival column" />
+            <u:NumericIntUpDown Grid.Column="2" Value="{Binding ExitToY}" Minimum="0" Maximum="27" InnerLeftContent="Row" AutomationProperties.Name="Arrival row" />
+          </Grid>
+          <Button HorizontalAlignment="Stretch" Click="OpenExitRoom">Go to that room</Button>
+          <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete exit</Button>
+        </StackPanel>
+        <!-- Player -->
+        <StackPanel Spacing="8" IsVisible="{Binding IsPlayerChosen}">
+          <TextBlock Classes="title" Text="Player" />
+          <TextBlock Classes="body muted" TextWrapping="Wrap" Text="The game starts here. Drag the player, or use the arrow keys, to move the starting place." />
+        </StackPanel>
+        <!-- Room -->
+        <StackPanel Spacing="8" IsVisible="{Binding HasNoExit}">
+          <TextBlock Classes="title" Text="Room" />
+          <TextBox Text="{Binding RoomName}" MaxLength="40" AutomationProperties.Name="Room name" />
+          <TextBlock Classes="muted" Text="Size in tiles" />
+          <Grid ColumnDefinitions="*,8,*">
+            <u:NumericIntUpDown Value="{Binding RoomWidth}" Minimum="4" Maximum="32" InnerLeftContent="Wide" AutomationProperties.Name="Width in tiles" />
+            <u:NumericIntUpDown Grid.Column="2" Value="{Binding RoomHeight}" Minimum="4" Maximum="28" InnerLeftContent="High" AutomationProperties.Name="Height in tiles" />
+          </Grid>
+          <Button HorizontalAlignment="Stretch" Click="PlayHere" ToolTip.Tip="F6">Play from this room</Button>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="8" IsVisible="{Binding IsBuild}">
+      <TextBlock Classes="title" Text="Project" />
+      <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Name, author, version and consoles all go into the ROM." />
+      <Button HorizontalAlignment="Stretch" Command="{Binding ProjectDetails}">Edit details</Button>
+    </StackPanel>
+  </Panel>
+</UserControl>

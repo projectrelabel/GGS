@@ -1,0 +1,568 @@
+using System.Collections.Immutable;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Ggs.App.Models;
+using Ggs.App.Services;
+using Ggs.Core;
+using Ggs.Core.Editing;
+
+namespace Ggs.App.Controls;
+
+/// <summary>
+/// Draws the room and takes every stroke. The room is one bitmap, so its cost does not depend
+/// on zoom, and a stroke redraws nothing but this control.
+/// </summary>
+public sealed class RoomCanvas : Control
+{
+    public static readonly StyledProperty<RoomEditor?> EditorProperty = AvaloniaProperty.Register<RoomCanvas, RoomEditor?>(nameof(Editor));
+    public static readonly DirectProperty<RoomCanvas, string> CursorTextProperty = AvaloniaProperty.RegisterDirect<RoomCanvas, string>(nameof(CursorText), c => c.CursorText);
+    public static readonly DirectProperty<RoomCanvas, string> ZoomTextProperty = AvaloniaProperty.RegisterDirect<RoomCanvas, string>(nameof(ZoomText), c => c.ZoomText);
+
+    private static readonly double[] ZoomSteps = [0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16];
+    private enum Drag { None, Pan, Stroke, Box, Player, Exit, NewExit, Reference }
+
+    private WriteableBitmap? _picture;
+    private (ImmutableArray<Cell> Tiles, Tileset? Set, Palette? Palette, Target Target) _drawn;
+    private (string Name, ImmutableArray<byte> Bytes, Bitmap? Picture) _reference = ("", default, null);
+    private (Sprite? Sprite, Target Target, Bitmap? Picture) _player;
+    private (Stamp? Stamp, Cell Brush, Tileset? Set, Target Target, Bitmap? Picture) _brush;
+    private double _zoom = 3;
+    private Point _origin;
+    private bool _fitted = true; // until the user zooms or pans, the room follows the size of the window
+    private string _room = "";
+    private Drag _drag;
+    private Point _dragStart, _dragOrigin;
+    private (int X, int Y) _cursor = (1, 1), _anchor, _last;
+    private bool _pointerInside, _spaceHeld, _keyboardCursor, _boxFromKeys;
+
+    static RoomCanvas()
+    {
+        AffectsRender<RoomCanvas>(EditorProperty);
+        FocusableProperty.OverrideDefaultValue<RoomCanvas>(true);
+        ClipToBoundsProperty.OverrideDefaultValue<RoomCanvas>(true);
+    }
+
+    public RoomCanvas() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+
+    public RoomEditor? Editor { get => GetValue(EditorProperty); set => SetValue(EditorProperty, value); }
+    public string CursorText { get; private set => SetAndRaise(CursorTextProperty, ref field, value); } = "";
+    public string ZoomText { get; private set => SetAndRaise(ZoomTextProperty, ref field, value); } = "";
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == EditorProperty)
+        {
+            if (change.OldValue is RoomEditor old) old.Redraw -= OnRedraw;
+            if (change.NewValue is RoomEditor now) now.Redraw += OnRedraw;
+        }
+        else if (change.Property == BoundsProperty && _fitted) Fit();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (Editor is { } editor) editor.Redraw -= OnRedraw;
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (Editor is not { } editor) return;
+        editor.Redraw -= OnRedraw;
+        editor.Redraw += OnRedraw;
+    }
+
+    private void OnRedraw()
+    {
+        if (Editor is { HasRoom: true } editor && editor.RoomId != _room)
+        {
+            _room = editor.RoomId;
+            (_drag, _boxFromKeys) = (Drag.None, false);
+            Fit();
+        }
+        UpdateCursorText();
+        InvalidateVisual();
+    }
+
+    // ---- View
+
+    public void Fit()
+    {
+        if (Editor is not { HasRoom: true } editor || Bounds.Width < 40 || Bounds.Height < 40) return;
+        var room = editor.Room;
+        double most = Math.Min((Bounds.Width - 48) / (room.Width * 8), (Bounds.Height - 48) / (room.Height * 8));
+        _zoom = ZoomSteps.LastOrDefault(z => z <= most, ZoomSteps[0]);
+        _origin = new(Math.Round((Bounds.Width - room.Width * 8 * _zoom) / 2), Math.Round((Bounds.Height - room.Height * 8 * _zoom) / 2));
+        _fitted = true;
+        ZoomText = $"{_zoom * 100:0}%";
+        InvalidateVisual();
+    }
+
+    public void ZoomBy(int steps, Point? about = null)
+    {
+        var centre = about ?? new Point(Bounds.Width / 2, Bounds.Height / 2);
+        int index = Array.FindIndex(ZoomSteps, z => z >= _zoom - 0.01);
+        double next = ZoomSteps[Math.Clamp(index + steps, 0, ZoomSteps.Length - 1)];
+        var fixedPoint = (centre - _origin) / _zoom;
+        _origin = Rounded(centre - fixedPoint * next);
+        _zoom = next;
+        _fitted = false;
+        ZoomText = $"{_zoom * 100:0}%";
+        InvalidateVisual();
+    }
+
+    private static Point Rounded(Point p) => new(Math.Round(p.X), Math.Round(p.Y));
+    private (int X, int Y) CellAt(Point p) => ((int)Math.Floor((p.X - _origin.X) / _zoom / 8), (int)Math.Floor((p.Y - _origin.Y) / _zoom / 8));
+    private Rect CellRect(int x, int y, int w = 1, int h = 1) => new(_origin.X + x * 8 * _zoom, _origin.Y + y * 8 * _zoom, w * 8 * _zoom, h * 8 * _zoom);
+    private static Rect Inner(Rect r, double pen) => r.Deflate(pen / 2);
+
+    /// <summary>Where a cell's middle is on this control. Tests use it to click like a person would.</summary>
+    internal Point CentreOf(int x, int y) => CellRect(x, y).Center;
+
+    // ---- Drawing
+
+    public override void Render(DrawingContext context)
+    {
+        context.FillRectangle(this.Token("Canvas"), new(Bounds.Size));
+        if (Editor is not { HasRoom: true } editor) return;
+        var (project, room, set) = (editor.Studio.Project, editor.Room, editor.Tileset);
+        var palette = project.Palettes[set.Palette];
+        var target = editor.Studio.Target;
+        if (_drawn != (room.Tiles, set, palette, target))
+        {
+            if (_picture is null || _picture.PixelSize != new PixelSize(room.Width * 8, room.Height * 8)) _picture = Pictures.Create(room.Width * 8, room.Height * 8);
+            Pictures.Fill(_picture, Picture.DrawRoom(project, room, target));
+            _drawn = (room.Tiles, set, palette, target);
+        }
+
+        var whole = CellRect(0, 0, room.Width, room.Height);
+        var shadow = Application.Current!.TryGetResource("FloatShadow", ActualThemeVariant, out object? found) && found is BoxShadows s ? s : default;
+        context.DrawRectangle(this.Token("Window"), null, new RoundedRect(whole), shadow);
+        bool under = room.Reference is { Visible: true, Under: true };
+        if (under) DrawReference(context, project, room, whole);
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+        using (context.PushOpacity(under ? 0.6 : 1))
+            context.DrawImage(_picture!, new(0, 0, room.Width * 8, room.Height * 8), whole);
+
+        if (editor.ShowGrid && _zoom >= 2) DrawGrid(context, room, whole);
+        if (editor.Layer == Layer.Collision) DrawCollision(context, room, set);
+        DrawObjects(context, editor, project, room, target);
+        if (!under && room.Reference is { Visible: true }) DrawReference(context, project, room, whole);
+        DrawCursor(context, editor, project, room, set, target);
+        context.DrawRectangle(new Pen(this.Token("Accent"), 1), whole.Inflate(0.5));
+        if (IsFocused && _keyboardCursor) context.DrawRectangle(new Pen(this.Token("Accent"), 2), new Rect(Bounds.Size).Deflate(1));
+    }
+
+    private void DrawGrid(DrawingContext context, Room room, Rect whole)
+    {
+        var pen = new Pen(new SolidColorBrush(Colors.Black, 0.35));
+        for (int x = 1; x < room.Width; x++) { double at = whole.X + x * 8 * _zoom - 0.5; context.DrawLine(pen, new(at, whole.Y), new(at, whole.Bottom)); }
+        for (int y = 1; y < room.Height; y++) { double at = whole.Y + y * 8 * _zoom - 0.5; context.DrawLine(pen, new(whole.X, at), new(whole.Right, at)); }
+    }
+
+    private void DrawCollision(DrawingContext context, Room room, Tileset set)
+    {
+        // A cross as well as a colour, so that it reads without telling colours apart.
+        var fill = new SolidColorBrush(((ISolidColorBrush)this.Token("Error")).Color, 0.35);
+        var pen = new Pen(new SolidColorBrush(Colors.White, 0.85), 1.5);
+        foreach (var (x, y) in RoomEdit.Cells(new(0, 0, room.Width, room.Height)))
+        {
+            if (!room.IsSolid(x, y, set)) continue;
+            var r = CellRect(x, y);
+            context.FillRectangle(fill, r);
+            var inner = r.Deflate(r.Width * 0.3);
+            context.DrawLine(pen, inner.TopLeft, inner.BottomRight);
+            context.DrawLine(pen, inner.TopRight, inner.BottomLeft);
+        }
+    }
+
+    private void DrawObjects(DrawingContext context, RoomEditor editor, Project project, Room room, Target target)
+    {
+        bool active = editor.Layer == Layer.Objects;
+        for (int i = 0; i < room.Exits.Length; i++)
+        {
+            var exit = room.Exits[i];
+            var r = CellRect(exit.X, exit.Y, exit.Width, exit.Height);
+            bool chosen = active && editor.Chosen.Index == i;
+            context.DrawRectangle(active ? new SolidColorBrush(((ISolidColorBrush)this.Token("Accent")).Color, 0.3) : null,
+                new Pen(this.Token("Accent"), chosen ? 3 : 1.5, chosen ? null : new DashStyle([3, 2], 0)), Inner(r, 2));
+            if (!active || !project.Rooms.TryGetValue(exit.To, out var to)) continue;
+            var words = this.Words(to.Name, "Text");
+            double left = Math.Clamp(r.Center.X - words.Width / 2, 6, Math.Max(6, Bounds.Width - words.Width - 6)), top = r.Y - words.Height - 8;
+            if (top < 4) top = r.Bottom + 6;
+            context.DrawRectangle(this.Token("Raised"), null, new Rect(left - 6, top - 2, words.Width + 12, words.Height + 4), 4, 4);
+            context.DrawText(words, new(left, top));
+        }
+
+        var start = project.Settings.Player;
+        if (start.Room != editor.RoomId || !project.Sprites.TryGetValue(start.Sprite, out var sprite)) return;
+        if (_player.Sprite != sprite || _player.Target != target)
+        {
+            var cell = sprite.Animations.TryGetValue("down", out var walk) ? walk[0] : default;
+            _player = (sprite, target, Pictures.From(Picture.DrawFrame(project, sprite, cell, target), sprite.FrameWidth, sprite.FrameHeight));
+        }
+        var feet = CellRect(start.X, start.Y, 2, 2);
+        var body = new Rect(feet.X, feet.Bottom - sprite.FrameHeight * _zoom, sprite.FrameWidth * _zoom, sprite.FrameHeight * _zoom);
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+            context.DrawImage(_player.Picture!, body);
+        if (active) context.DrawRectangle(new Pen(this.Token("Accent"), editor.Chosen == ObjectChoice.Player ? 3 : 1.5), feet.Deflate(1));
+    }
+
+    private Bitmap? ReferencePicture(Project project, Reference reference)
+    {
+        if (!project.References.TryGetValue(reference.Image, out var bytes)) return null;
+        if (_reference.Name != reference.Image || _reference.Bytes != bytes)
+            try { _reference = (reference.Image, bytes, new Bitmap(new MemoryStream([.. bytes]))); }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException) { _reference = (reference.Image, bytes, null); }
+        return _reference.Picture;
+    }
+
+    private Rect ReferenceRect(Reference r, Bitmap picture)
+    {
+        double scale = r.Scale / 100 * _zoom, w = picture.PixelSize.Width, h = picture.PixelSize.Height;
+        return new(_origin.X + r.X * _zoom + w * r.CropLeft * scale, _origin.Y + r.Y * _zoom + h * r.CropTop * scale,
+            w * (1 - r.CropLeft - r.CropRight) * scale, h * (1 - r.CropTop - r.CropBottom) * scale);
+    }
+
+    private void DrawReference(DrawingContext context, Project project, Room room, Rect whole)
+    {
+        var r = room.Reference!;
+        if (ReferencePicture(project, r) is not { } picture) return;
+        double w = picture.PixelSize.Width, h = picture.PixelSize.Height;
+        var place = ReferenceRect(r, picture);
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = r.Scale >= 100 ? BitmapInterpolationMode.None : BitmapInterpolationMode.MediumQuality }))
+        using (context.PushOpacity(r.Opacity / 100))
+            context.DrawImage(picture, new(w * r.CropLeft, h * r.CropTop, w * (1 - r.CropLeft - r.CropRight), h * (1 - r.CropTop - r.CropBottom)), place);
+        if (Editor!.Layer == Layer.Reference) context.DrawRectangle(new Pen(this.Token("Accent"), 1.5, new DashStyle([4, 3], 0)), place);
+    }
+
+    private void DrawCursor(DrawingContext context, RoomEditor editor, Project project, Room room, Tileset set, Target target)
+    {
+        var light = new Pen(Brushes.White, 2);
+        var dark = new Pen(Brushes.Black, 4);
+        void Outline(Rect r) { context.DrawRectangle(dark, r); context.DrawRectangle(light, r); } // shows on any tile
+
+        if (editor.Selection is { } area) Outline(CellRect(area.X, area.Y, area.Width, area.Height));
+        if (_drag is Drag.Box or Drag.NewExit || _boxFromKeys)
+        {
+            var box = Area.Between(_anchor.X, _anchor.Y, _cursor.X, _cursor.Y).Within(room.Width, room.Height);
+            Outline(CellRect(box.X, box.Y, box.Width, box.Height));
+            return;
+        }
+        if (!_pointerInside && !(IsFocused && _keyboardCursor) || _drag == Drag.Pan || editor.Layer == Layer.Reference) return;
+        bool shows = editor.Layer == Layer.Tiles && editor.Tool is Tool.Paint or Tool.Fill or Tool.Rectangle;
+        int w = 1, h = 1;
+        if (shows && editor.Layer == Layer.Tiles)
+        {
+            var stamp = editor.Stamp ?? new Stamp(1, 1, [editor.Brush], [null]);
+            (w, h) = (stamp.Width, stamp.Height);
+            if (_brush.Stamp != editor.Stamp || _brush.Brush != editor.Brush || _brush.Set != set || _brush.Target != target)
+            {
+                var pixels = new uint[w * h * 64];
+                var colours = Picture.Colours(project.Palettes[set.Palette], target);
+                foreach (var (x, y) in RoomEdit.Cells(new(0, 0, w, h)))
+                    if (stamp.Tiles[y * w + x] is var cell && cell.Index < set.Tiles.Length) Picture.DrawTile(set.Tiles[cell.Index].Pixels.AsSpan(), cell, colours, pixels, w * 8, x * 8, y * 8);
+                _brush = (editor.Stamp, editor.Brush, set, target, Pictures.From(pixels, w * 8, h * 8));
+            }
+            using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+                context.DrawImage(_brush.Picture!, CellRect(_cursor.X, _cursor.Y, w, h));
+        }
+        if (_cursor.X >= -w && _cursor.Y >= -h && _cursor.X < room.Width && _cursor.Y < room.Height) Outline(CellRect(_cursor.X, _cursor.Y, w, h));
+    }
+
+    // ---- Pointer
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (Editor is not { HasRoom: true } editor || _drag != Drag.None) return;
+        Focus(NavigationMethod.Pointer);
+        var point = e.GetCurrentPoint(this);
+        (_dragStart, _keyboardCursor, _boxFromKeys) = (point.Position, false, false);
+        MoveCursor(CellAt(point.Position));
+        e.Pointer.Capture(this);
+        e.Handled = true;
+
+        if (point.Properties.IsMiddleButtonPressed || _spaceHeld) { (_drag, _dragOrigin) = (Drag.Pan, _origin); Cursor = new(StandardCursorType.SizeAll); return; }
+        if (point.Properties.IsRightButtonPressed) { PickTile(); return; }
+        if (!point.Properties.IsLeftButtonPressed) return;
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt)) PickTile();
+        else if (editor.Layer == Layer.Reference) BeginReferenceDrag(editor);
+        else if (editor.Layer == Layer.Objects) BeginObjectDrag(editor);
+        else if (editor.Tool is Tool.Rectangle or Tool.Select) { (_drag, _anchor) = (Drag.Box, _cursor); if (editor.Tool == Tool.Select) editor.Selection = null; }
+        else BeginStroke(editor);
+        InvalidateVisual();
+    }
+
+    private void PickTile()
+    {
+        if (Editor is not { } editor || !Inside(_cursor)) return;
+        if (editor.Layer == Layer.Tiles) { editor.Brush = editor.Room[_cursor.X, _cursor.Y]; if (editor.Tool is Tool.Erase or Tool.Select) editor.Tool = Tool.Paint; }
+    }
+
+    private bool Inside((int X, int Y) c) => c.X >= 0 && c.Y >= 0 && c.X < Editor!.Room.Width && c.Y < Editor.Room.Height;
+
+    private void BeginStroke(RoomEditor editor)
+    {
+        if (editor.Tool == Tool.Fill)
+        {
+            editor.Apply(Tool.Fill, RoomEdit.Connected(editor.Room, _cursor.X, _cursor.Y), _cursor.X, _cursor.Y);
+            return;
+        }
+        editor.Studio.Session!.BeginGroup(editor.Layer == Layer.Collision ? "Change collision" : editor.Tool == Tool.Erase ? "Erase" : "Paint");
+        (_drag, _anchor, _last) = (Drag.Stroke, _cursor, _cursor);
+        Dab(editor, _cursor);
+    }
+
+    private void Dab(RoomEditor editor, (int X, int Y) to)
+    {
+        if (editor.Stamp is { } stamp && editor.Tool == Tool.Paint && editor.Layer == Layer.Tiles)
+        {
+            // Copies line up with the first one, however far the pointer strays.
+            int x = _anchor.X + (int)Math.Floor((to.X - _anchor.X) / (double)stamp.Width) * stamp.Width;
+            int y = _anchor.Y + (int)Math.Floor((to.Y - _anchor.Y) / (double)stamp.Height) * stamp.Height;
+            editor.PlaceStamp(x, y);
+        }
+        else editor.Apply(editor.Tool, RoomEdit.Line(_last.X, _last.Y, to.X, to.Y), _anchor.X, _anchor.Y);
+        _last = to;
+    }
+
+    private void BeginObjectDrag(RoomEditor editor)
+    {
+        var start = editor.Studio.Project.Settings.Player;
+        if (start.Room == editor.RoomId && new Area(start.X, start.Y, 2, 2).Contains(_cursor.X, _cursor.Y))
+        {
+            editor.Chosen = ObjectChoice.Player;
+            (_drag, _anchor) = (Drag.Player, (_cursor.X - start.X, _cursor.Y - start.Y));
+            editor.Studio.Session!.BeginGroup("Move the player's start");
+            return;
+        }
+        int index = editor.Room.Exits.ToList().FindIndex(x => new Area(x.X, x.Y, x.Width, x.Height).Contains(_cursor.X, _cursor.Y));
+        editor.Chosen = new(index);
+        if (index >= 0)
+        {
+            var exit = editor.Room.Exits[index];
+            (_drag, _anchor) = (Drag.Exit, (_cursor.X - exit.X, _cursor.Y - exit.Y));
+            editor.Studio.Session!.BeginGroup("Move the exit");
+        }
+        else if (Inside(_cursor)) (_drag, _anchor) = (Drag.NewExit, _cursor);
+    }
+
+    private void BeginReferenceDrag(RoomEditor editor)
+    {
+        if (editor.Reference is not { Visible: true, Locked: false } r) return;
+        (_drag, _dragOrigin) = (Drag.Reference, new(r.X, r.Y));
+        editor.Studio.Session!.BeginGroup("Move the reference");
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (Editor is not { HasRoom: true } editor) return;
+        _pointerInside = true;
+        if (_drag == Drag.None) _keyboardCursor = false;
+        var position = e.GetPosition(this);
+        switch (_drag)
+        {
+            case Drag.Pan: _fitted = false; _origin = Rounded(_dragOrigin + (position - _dragStart)); InvalidateVisual(); return;
+            case Drag.Reference:
+                var by = (position - _dragStart) / _zoom;
+                editor.EditReference("Move the reference", r => Placed(r, _dragOrigin.X + by.X, _dragOrigin.Y + by.Y));
+                return;
+        }
+        var cell = CellAt(position);
+        if (cell == _cursor) return;
+        MoveCursor(cell);
+        if (_drag == Drag.Stroke) Dab(editor, cell);
+        else if (_drag == Drag.Player) editor.Studio.Edit("Move the player's start", p => ProjectEdit.SetPlayerStart(p, editor.RoomId, cell.X - _anchor.X, cell.Y - _anchor.Y));
+        else if (_drag == Drag.Exit) MoveExitTo(editor, cell.X - _anchor.X, cell.Y - _anchor.Y);
+    }
+
+    private static Reference Placed(Reference r, double x, double y) =>
+        r.Snap ? r with { X = Math.Round(x / 8) * 8, Y = Math.Round(y / 8) * 8 } : r with { X = Math.Round(x), Y = Math.Round(y) };
+
+    private static void MoveExitTo(RoomEditor editor, int x, int y) => editor.EditExit("Move the exit", e =>
+        e with { X = Math.Clamp(x, 0, editor.Room.Width - e.Width), Y = Math.Clamp(y, 0, editor.Room.Height - e.Height) });
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        EndDrag(finish: true);
+        e.Pointer.Capture(null);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        EndDrag(finish: false);
+    }
+
+    private void EndDrag(bool finish)
+    {
+        if (Editor is not { HasRoom: true } editor || _drag == Drag.None) return;
+        var was = _drag;
+        _drag = Drag.None;
+        Cursor = null;
+        if (finish && was is Drag.Box or Drag.NewExit) FinishBox(editor, was == Drag.NewExit);
+        editor.Studio.Session!.EndGroup();
+        editor.Studio.RefreshCommands();
+        InvalidateVisual();
+    }
+
+    private void FinishBox(RoomEditor editor, bool newExit)
+    {
+        var area = Area.Between(_anchor.X, _anchor.Y, _cursor.X, _cursor.Y).Within(editor.Room.Width, editor.Room.Height);
+        if (area.Width == 0 || area.Height == 0) return;
+        if (newExit) editor.AddExit(area);
+        else if (editor.Tool == Tool.Select) editor.Selection = area;
+        else editor.Apply(Tool.Rectangle, RoomEdit.Cells(area), area.X, area.Y);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        _pointerInside = false;
+        UpdateCursorText();
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta))
+        {
+            if (e.Delta.Y != 0) ZoomBy(Math.Sign(e.Delta.Y), e.GetPosition(this));
+        }
+        else
+        {
+            var by = e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Delta.X == 0 ? new Vector(e.Delta.Y, 0) : e.Delta;
+            _fitted = false;
+            _origin = Rounded(_origin + by * 48);
+            InvalidateVisual();
+        }
+        e.Handled = true;
+    }
+
+    // ---- Keyboard
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || Editor is not { HasRoom: true } editor || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Alt)) != 0) return;
+        var step = e.Key switch { Key.Left => (-1, 0), Key.Right => (1, 0), Key.Up => (0, -1), Key.Down => (0, 1), _ => (0, 0) };
+        e.Handled = true;
+        if (step != (0, 0)) { Step(editor, step, e.KeyModifiers.HasFlag(KeyModifiers.Shift)); return; }
+        switch (e.Key)
+        {
+            case Key.Enter: UseToolAtCursor(editor); break;
+            case Key.Space: if (_pointerInside && !_keyboardCursor) _spaceHeld = true; else UseToolAtCursor(editor); break;
+            case Key.Escape: Escape(editor); break;
+            case Key.Delete or Key.Back: editor.DeleteChosen(); break;
+            case Key.B: editor.Tool = Tool.Paint; break;
+            case Key.G: editor.Tool = Tool.Fill; break;
+            case Key.R: editor.Tool = Tool.Rectangle; break;
+            case Key.E: editor.Tool = Tool.Erase; break;
+            case Key.S: editor.Tool = Tool.Select; break;
+            case Key.X: editor.FlipBrush(across: true); break;
+            case Key.Y: editor.FlipBrush(across: false); break;
+            case Key.OemOpenBrackets: editor.Brush = new((editor.Brush.Index + editor.Tileset.Tiles.Length - 1) % editor.Tileset.Tiles.Length); break;
+            case Key.OemCloseBrackets: editor.Brush = new((editor.Brush.Index + 1) % editor.Tileset.Tiles.Length); break;
+            case Key.OemPlus or Key.Add: ZoomBy(1); break;
+            case Key.OemMinus or Key.Subtract: ZoomBy(-1); break;
+            case Key.D0 or Key.NumPad0: Fit(); break;
+            default: e.Handled = false; break;
+        }
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        if (e.Key == Key.Space) _spaceHeld = false;
+    }
+
+    private void Step(RoomEditor editor, (int X, int Y) by, bool extend)
+    {
+        if (editor.Layer == Layer.Reference)
+        {
+            int size = editor.ReferenceSnap ? 8 : 1;
+            if (!editor.ReferenceLocked) editor.EditReference("Move the reference", r => Placed(r, r.X + by.X * size, r.Y + by.Y * size), "move");
+            return;
+        }
+        if (editor.Layer == Layer.Objects && editor.IsPlayerChosen)
+        {
+            editor.Studio.Edit("Move the player's start", p => ProjectEdit.SetPlayerStart(p, editor.RoomId, p.Settings.Player.X + by.X, p.Settings.Player.Y + by.Y), "player");
+            return;
+        }
+        if (editor.Layer == Layer.Objects && editor.Exit is { } exit)
+        {
+            MoveExitTo(editor, exit.X + by.X, exit.Y + by.Y);
+            return;
+        }
+        if (extend && editor.Tool == Tool.Select && !_boxFromKeys) (_boxFromKeys, _anchor) = (true, _cursor);
+        _keyboardCursor = true;
+        MoveCursor((Math.Clamp(_cursor.X + by.X, 0, editor.Room.Width - 1), Math.Clamp(_cursor.Y + by.Y, 0, editor.Room.Height - 1)));
+        // Keep the cursor in sight.
+        var r = CellRect(_cursor.X, _cursor.Y).Inflate(8);
+        _origin += new Vector(r.X < 0 ? -r.X : r.Right > Bounds.Width ? Bounds.Width - r.Right : 0, r.Y < 0 ? -r.Y : r.Bottom > Bounds.Height ? Bounds.Height - r.Bottom : 0);
+        if (_boxFromKeys && extend && editor.Tool == Tool.Select) editor.Selection = Area.Between(_anchor.X, _anchor.Y, _cursor.X, _cursor.Y);
+    }
+
+    private void UseToolAtCursor(RoomEditor editor)
+    {
+        _keyboardCursor = true;
+        if (editor.Layer == Layer.Reference) return;
+        bool box = editor.Layer == Layer.Objects || editor.Tool is Tool.Rectangle or Tool.Select;
+        if (box && _boxFromKeys)
+        {
+            _boxFromKeys = false;
+            FinishBox(editor, editor.Layer == Layer.Objects);
+        }
+        else if (box)
+        {
+            if (editor.Layer == Layer.Objects)
+            {
+                BeginObjectDrag(editor);
+                bool found = _drag != Drag.NewExit;
+                _drag = Drag.None;
+                editor.Studio.Session!.EndGroup();
+                if (found) return;
+            }
+            (_boxFromKeys, _anchor) = (true, _cursor);
+        }
+        else
+        {
+            BeginStroke(editor);
+            _drag = Drag.None;
+            editor.Studio.Session!.EndGroup();
+        }
+        InvalidateVisual();
+    }
+
+    private void Escape(RoomEditor editor)
+    {
+        if (_boxFromKeys) _boxFromKeys = false;
+        else if (_drag is Drag.Box or Drag.NewExit) _drag = Drag.None;
+        else if (editor.Stamp is not null) editor.Stamp = null;
+        else (editor.Selection, editor.Chosen) = (null, ObjectChoice.None);
+        InvalidateVisual();
+    }
+
+    private void MoveCursor((int X, int Y) cell)
+    {
+        _cursor = cell;
+        UpdateCursorText();
+        InvalidateVisual();
+    }
+
+    private void UpdateCursorText()
+    {
+        if (Editor is not { HasRoom: true } editor || !_pointerInside && !_keyboardCursor || !Inside(_cursor)) { CursorText = ""; return; }
+        var tile = editor.Tileset.Tiles[editor.Room[_cursor.X, _cursor.Y].Index];
+        string name = tile.Name ?? $"tile {editor.Room[_cursor.X, _cursor.Y].Index}";
+        CursorText = $"Column {_cursor.X + 1}, row {_cursor.Y + 1}: {name}, {(editor.Room.IsSolid(_cursor.X, _cursor.Y, editor.Tileset) ? "solid" : "open")}";
+    }
+}

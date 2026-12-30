@@ -1,0 +1,17 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Ggs.App.Models;
+
+namespace Ggs.App.Views;
+
+public sealed partial class Inspector : UserControl
+{
+    public Inspector() => InitializeComponent();
+    private RoomEditor Rooms => ((Studio)DataContext!).Rooms;
+    private async void ImportReference(object? sender, RoutedEventArgs e) => await Rooms.ImportReferenceAsync();
+    private void AlignReference(object? sender, RoutedEventArgs e) => Rooms.AlignReference();
+    private void RemoveReference(object? sender, RoutedEventArgs e) => Rooms.RemoveReference();
+    private void OpenExitRoom(object? sender, RoutedEventArgs e) => Rooms.OpenExitRoom();
+    private void DeleteExit(object? sender, RoutedEventArgs e) => Rooms.DeleteChosen();
+    private void PlayHere(object? sender, RoutedEventArgs e) => Rooms.Studio.PlayHere.Execute();
+}

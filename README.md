@@ -21,6 +21,8 @@ dotnet test Ggs.slnx
 
 `toolchain install` downloads the C compiler SDCC 4.6.0 from SourceForge and checks it. To use your own copy, set `GGS_SDCC` to its folder.
 
+Start the studio with `dotnet run --project src/Ggs.App`. Add a project folder to open it, or `-- --gallery` to see every control.
+
 Avalonia, the UI library, sends anonymous statistics when code that uses it is compiled. To [opt out](https://github.com/AvaloniaUI/Avalonia/wiki/Telemetry), set the environment variable `AVALONIA_TELEMETRY_OPTOUT` to `1`. GGS itself collects nothing.
 
 ## Make a ROM from the command line
@@ -38,6 +40,7 @@ The `.gg` and `.sms` files go to `samples/first-steps/.ggs/out`.
 | `src/Ggs.Core` | Hardware rules, project format, art conversion |
 | `src/Ggs.Compiler` | Project to C to ROM |
 | `src/Ggs.Emulation` | Talks to the emulator helper |
+| `src/Ggs.App` | The studio |
 | `src/Ggs.Cli` | The `ggs` command |
 | `engine` | C code that runs inside every game |
 | `native/emuhost` | The emulator helper (Gearsystem) |

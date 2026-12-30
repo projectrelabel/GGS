@@ -1,5 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:c="using:Ggs.App.Controls" xmlns:u="https://irihi.tech/ursa" xmlns:ae="https://github.com/avaloniaui/avaloniaedit">
+        xmlns:c="using:Ggs.App.Controls" xmlns:u="https://irihi.tech/ursa" xmlns:dmc="using:Dock.Model.Controls" xmlns:ae="https://github.com/avaloniaui/avaloniaedit">
   <!-- Our versions of the standard controls. Values come from Tokens.axaml only. -->
 
   <Style Selector="Window">
@@ -126,6 +126,51 @@
   </Style>
   <Style Selector="RadioButton.nav:checked"><Setter Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
   <Style Selector="RadioButton.nav:disabled, RadioButton.tool:disabled"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource DisabledBrush}" /></Style>
+
+  <Style Selector="Button.project"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /><Setter Property="Padding" Value="8 0" /></Style>
+  <Style Selector="Button.search"><Setter Property="Background" Value="{DynamicResource InputBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style>
+  <Style Selector="Button.card">
+    <Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="Padding" Value="8" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Button.card.current"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="BorderThickness" Value="{DynamicResource FocusThickness}" /></Style>
+  <Style Selector="Button.problem"><Setter Property="Padding" Value="{DynamicResource PanelPadding}" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style>
+
+  <!-- Dock's own buttons keep its sizes: ours would squeeze their icons away. -->
+  <Style Selector="ToolChromeControl /template/ Button">
+    <Setter Property="Padding" Value="5" /><Setter Property="MinHeight" Value="0" /><Setter Property="MinWidth" Value="0" /><Setter Property="Background" Value="Transparent" /><Setter Property="Margin" Value="2 0 0 0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="ToolChromeControl /template/ Button:pointerover"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
+  <!-- Dock's templates with one border added, so that panels have rounded corners -->
+  <Style Selector="ToolDockControl">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <DockableControl Name="PART_DockableControl" TrackingMode="Visible" DockProperties.IsDropArea="True" DockProperties.IsDockTarget="True">
+          <Border CornerRadius="{DynamicResource PanelRadius}" ClipToBounds="True">
+            <ToolChromeControl x:DataType="dmc:IToolDock" IsActive="{Binding IsActive}" IsVisible="{Binding !!VisibleDockables.Count}"><ToolControl /></ToolChromeControl>
+          </Border>
+        </DockableControl>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="DocumentDockControl">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <DockableControl TrackingMode="Visible">
+          <Border CornerRadius="{DynamicResource PanelRadius}" ClipToBounds="True"><DocumentControl x:DataType="dmc:IDocumentDock" IsActive="{Binding IsActive}" /></Border>
+        </DockableControl>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ProportionalStackPanelSplitter"><Setter Property="Thickness" Value="{DynamicResource Space8}" /></Style>
+
+  <!-- Workbench -->
+  <Style Selector="Border.bar"><Setter Property="Padding" Value="8 6" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="0 0 0 1" /></Style>
+  <Style Selector="Border.canvas"><Setter Property="Background" Value="{DynamicResource CanvasBrush}" /><Setter Property="ClipToBounds" Value="True" /></Style>
+  <Style Selector="Border.handle"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /><Setter Property="CornerRadius" Value="8" /></Style>
+  <Style Selector="Rectangle.join"><Setter Property="Width" Value="32" /><Setter Property="Height" Value="2" /><Setter Property="Fill" Value="{DynamicResource ConnectorBrush}" /></Style>
+  <Style Selector="Rectangle.gap"><Setter Property="Width" Value="16" /></Style>
 
   <!-- Last, so that it wins over every variant above -->
   <Style Selector="Button:disabled, ToggleButton:disabled, RadioButton.tool:disabled, RadioButton.nav:disabled">

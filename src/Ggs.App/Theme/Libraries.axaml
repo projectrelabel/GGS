@@ -59,6 +59,9 @@
   <CornerRadius x:Key="DockDragPreviewCornerRadius">6</CornerRadius>
   <CornerRadius x:Key="DockDialogCornerRadius">10</CornerRadius>
   <CornerRadius x:Key="DockOverlayCardCornerRadius">10</CornerRadius>
+  <Thickness x:Key="ExpanderHeaderMargin">0</Thickness>
+  <Thickness x:Key="ExpanderHeaderPadding">12 5</Thickness>
+  <Thickness x:Key="ExpanderContentPadding">0 8 0 0</Thickness>
   <!-- Semi: focus outline, slider and switch -->
   <SolidColorBrush x:Key="AdornerLayerBorderBrush" Color="{DynamicResource AccentColor}" />
   <Thickness x:Key="AdornerLayerBorderThickness">2</Thickness>

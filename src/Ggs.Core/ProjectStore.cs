@@ -35,6 +35,10 @@ public static partial class ProjectStore
     private static partial Regex IdPattern();
     public static bool IsValidId(string id) => IdPattern().IsMatch(id);
 
+    [GeneratedRegex(@"^[a-z0-9-]{1,60}\.(png|jpg)$")]
+    private static partial Regex ReferenceName();
+    public static bool IsReferenceName(string name) => ReferenceName().IsMatch(name);
+
     // ---- File shapes. Property order here is the order in the file.
 
     private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null);
@@ -43,7 +47,8 @@ public static partial class ProjectStore
     private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles);
     private sealed record TileDto(string? Name = null, bool? Solid = null);
     private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations);
-    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null);
+    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, MapPosition? Map = null, ReferenceDto? Reference = null);
+    private sealed record ReferenceDto(string Image, double Opacity, double Scale, double X, double Y, double[]? Crop = null, bool Visible = true, bool Locked = false, bool Snap = false, bool Under = false);
     private sealed record ExitDto(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
 
     // ---- Loading
@@ -76,7 +81,26 @@ public static partial class ProjectStore
             var sprites = LoadAll<SpriteDto, Sprite>("sprites", "sprite", (d, f) => ToSprite(d, f, palettes));
             var rooms = LoadAll<RoomDto, Room>("rooms", "room", (d, f) => ToRoom(d, f, tilesets));
             var settings = dto is null ? null : ToSettings(dto);
-            return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms);
+            var references = LoadReferences();
+            foreach (var (id, room) in rooms)
+                if (room.Reference is { } r && !references.ContainsKey(r.Image))
+                {
+                    // Only a drawing aid is missing, so the project can still open and build.
+                    Problems.Add(new(Severity.Warning, "GGS060", $"The reference image \"{r.Image}\" is missing.", $"rooms/{id}.json"));
+                    rooms = rooms.SetItem(id, room with { Reference = null });
+                }
+            return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms) { References = references };
+        }
+
+        private ImmutableSortedDictionary<string, ImmutableArray<byte>> LoadReferences()
+        {
+            var found = ImmutableSortedDictionary.CreateBuilder<string, ImmutableArray<byte>>(StringComparer.Ordinal);
+            string path = Path.Combine(folder, "reference");
+            if (Directory.Exists(path))
+                foreach (string file in Directory.GetFiles(path).Where(f => IsReferenceName(Path.GetFileName(f))))
+                    try { found.Add(Path.GetFileName(file), [.. File.ReadAllBytes(file)]); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error("GGS003", $"reference/{Path.GetFileName(file)}", e.Message); }
+            return found.ToImmutable();
         }
 
         private T? Read<T>(string kind, string file) where T : class
@@ -310,8 +334,16 @@ public static partial class ProjectStore
             {
                 Name = d.Name, Tileset = d.Tileset, Width = width, Height = height, Tiles = tiles.MoveToImmutable(), Solid = solid,
                 Exits = [.. (d.Exits ?? []).Select(e => new RoomExit(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],
-                Legend = legend.ToImmutable(),
+                Legend = legend.ToImmutable(), Position = d.Map,
+                Reference = d.Reference is not { } r ? null : new(r.Image)
+                {
+                    Opacity = Math.Clamp(r.Opacity, 0, 100), Scale = Math.Clamp(r.Scale, 1, 1000), X = r.X, Y = r.Y,
+                    CropLeft = Crop(r.Crop, 0), CropTop = Crop(r.Crop, 1), CropRight = Crop(r.Crop, 2), CropBottom = Crop(r.Crop, 3),
+                    Visible = r.Visible, Locked = r.Locked, Snap = r.Snap, Under = r.Under,
+                },
             };
+
+            static double Crop(double[]? crop, int side) => crop is { Length: 4 } ? Math.Clamp(crop[side], 0, 0.95) : 0;
         }
     }
 
@@ -360,6 +392,9 @@ public static partial class ProjectStore
             files[$"sprites/{sprite.Image}"] = DrawSheet(sprite.Frames, sprite.FrameWidth, sprite.FrameHeight, sprite.Frames.Length, project.Palettes[sprite.Palette]);
         }
         foreach (var (id, room) in project.Rooms) Add($"rooms/{id}.json", ToDto(room, project.Tilesets[room.Tileset]));
+        // A picture that no room shows any more is not worth keeping in the project.
+        foreach (string name in project.Rooms.Values.Select(r => r.Reference?.Image).OfType<string>().Distinct())
+            if (project.References.TryGetValue(name, out var picture)) files[$"reference/{name}"] = [.. picture];
         return files.ToImmutable();
     }
 
@@ -396,7 +431,11 @@ public static partial class ProjectStore
             symbols.OrderBy(p => p.Value).ToDictionary(p => p.Value.ToString(), p => NameOf(p.Key)),
             Rows(i => symbols[room.Tiles[i]]),
             room.Solid.IsDefaultOrEmpty || room.Solid.All(v => v is null) ? null : Rows(i => room.Solid[i] switch { true => '#', false => 'o', null => '.' }),
-            room.Exits.IsEmpty ? null : [.. room.Exits.Select(e => new ExitDto(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))]);
+            room.Exits.IsEmpty ? null : [.. room.Exits.Select(e => new ExitDto(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],
+            room.Position,
+            room.Reference is not { } r ? null : new(r.Image, r.Opacity, r.Scale, r.X, r.Y,
+                r is { CropLeft: 0, CropTop: 0, CropRight: 0, CropBottom: 0 } ? null : [r.CropLeft, r.CropTop, r.CropRight, r.CropBottom],
+                r.Visible, r.Locked, r.Snap, r.Under));
     }
 
     /// <summary>Writes only the files that changed, each one complete before it replaces the old copy.</summary>

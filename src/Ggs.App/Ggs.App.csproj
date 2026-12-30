@@ -2,6 +2,7 @@
   <PropertyGroup><InvariantGlobalization>false</InvariantGlobalization>
     <OutputType>WinExe</OutputType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
@@ -20,5 +21,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <ProjectReference Include="../Ggs.Compiler/Ggs.Compiler.csproj" />
     <ProjectReference Include="../Ggs.Emulation/Ggs.Emulation.csproj" />
+    <!-- The game that every new project starts from -->
+    <Content Include="../../samples/first-steps/**" Exclude="**/.ggs/**" LinkBase="starter" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

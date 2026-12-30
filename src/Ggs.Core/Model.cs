@@ -10,7 +10,11 @@ public sealed record Project(
     ImmutableSortedDictionary<string, Palette> Palettes,
     ImmutableSortedDictionary<string, Tileset> Tilesets,
     ImmutableSortedDictionary<string, Sprite> Sprites,
-    ImmutableSortedDictionary<string, Room> Rooms);
+    ImmutableSortedDictionary<string, Room> Rooms)
+{
+    /// <summary>Pictures to trace over, as PNG or JPEG files. The compiler never looks at these.</summary>
+    public ImmutableSortedDictionary<string, ImmutableArray<byte>> References { get; init; } = ImmutableSortedDictionary<string, ImmutableArray<byte>>.Empty;
+}
 
 public sealed record ProjectSettings
 {
@@ -60,6 +64,10 @@ public sealed record Room
     /// <summary>Remembered from the file so that saving does not reshuffle its symbols.</summary>
     public ImmutableDictionary<char, Cell> Legend { get; init; } = ImmutableDictionary<char, Cell>.Empty;
 
+    /// <summary>Where the room's card sits on the map in the editor. The game does not use it.</summary>
+    public MapPosition? Position { get; init; }
+    public Reference? Reference { get; init; }
+
     public Cell this[int x, int y] => Tiles[y * Width + x];
 
     public bool IsSolid(int x, int y, Tileset tileset)
@@ -70,3 +78,25 @@ public sealed record Room
 }
 
 public sealed record RoomExit(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
+
+public sealed record MapPosition(int X, int Y);
+
+/// <summary>A tracing guide shown in the editor only. Sizes are in room pixels; crops are fractions of the picture.</summary>
+public sealed record Reference(string Image)
+{
+    /// <summary>Per cent.</summary>
+    public double Opacity { get; init; } = 55;
+    /// <summary>Per cent. 100 shows one picture pixel on one room pixel.</summary>
+    public double Scale { get; init; } = 100;
+    public double X { get; init; }
+    public double Y { get; init; }
+    public double CropLeft { get; init; }
+    public double CropTop { get; init; }
+    public double CropRight { get; init; }
+    public double CropBottom { get; init; }
+    public bool Visible { get; init; } = true;
+    public bool Locked { get; init; }
+    public bool Snap { get; init; }
+    /// <summary>Under the tiles instead of over them.</summary>
+    public bool Under { get; init; }
+}

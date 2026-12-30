@@ -1,0 +1,401 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Ggs.App.Controls;
+using Ggs.App.Models;
+using Ggs.App.Services;
+using Ggs.App.Views;
+using Ggs.Core;
+using Ggs.Core.Editing;
+
+namespace Ggs.App.Tests;
+
+/// <summary>Drives the real window with mouse and keys, the way a person would.</summary>
+internal sealed class Desk : IAsyncDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "ggs-ui-" + Guid.NewGuid().ToString("n"));
+    public MainWindow Window { get; private init; } = null!;
+    public Studio Studio => Window.Studio;
+    public RoomEditor Rooms => Studio.Rooms;
+    public string Folder => Studio.Folder!;
+    public RoomCanvas Canvas => Get<RoomCanvas>();
+
+    public static async Task<Desk> OpenAsync(Action<AppSettings>? settings = null, bool project = true)
+    {
+        var s = new AppSettings();
+        settings?.Invoke(s);
+        var desk = new Desk { Window = new MainWindow(new Studio(s)) };
+        desk.Window.Show();
+        if (project) Assert.Null(await desk.Studio.CreateAsync("Tide house", desk._folder, [Target.GameGear, Target.MasterSystem]));
+        desk.Settle();
+        return desk;
+    }
+
+    public void Settle()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public async Task WaitAsync(Func<bool> done, string what, int seconds = 15)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (!done())
+        {
+            Assert.True(DateTime.UtcNow < until, $"Waited too long for {what}. Status: {Studio.Status}. {string.Join("; ", Studio.Problems)}");
+            await Task.Delay(20);
+            Settle();
+        }
+    }
+
+    public T Get<T>(string? name = null) where T : Control => Window.GetVisualDescendants().OfType<T>().First(c => (name is null || c.Name == name) && c.IsEffectivelyVisible);
+    public Button Button(string text) => Window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && (b.Content as string == text || (b.Content as TextBlock)?.Text == text));
+
+    public Point At(Control control, Point? inside = null) => control.TranslatePoint(inside ?? new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)!.Value;
+    public void Click(Control control, Point? inside = null)
+    {
+        var p = At(control, inside);
+        Window.MouseMove(p);
+        Window.MouseDown(p, MouseButton.Left);
+        Window.MouseUp(p, MouseButton.Left);
+        Settle();
+    }
+    public void Drag(params (int X, int Y)[] cells)
+    {
+        var points = cells.Select(c => At(Canvas, Canvas.CentreOf(c.X, c.Y))).ToList();
+        Window.MouseMove(points[0]);
+        Window.MouseDown(points[0], MouseButton.Left);
+        foreach (var p in points.Skip(1)) Window.MouseMove(p);
+        Window.MouseUp(points[^1], MouseButton.Left);
+        Settle();
+    }
+    public void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+        Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+        Settle();
+    }
+    public void Type(string text) { Window.KeyTextInput(text); Settle(); }
+    public void Shot(string name) { Settle(); Shots.Save(Window, name); }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Studio.Session is { } s) s.MarkSaved(s.Project);
+        Window.Close();
+        Settle();
+        await Task.Delay(50);
+        try { Directory.Delete(_folder, true); } catch (IOException) { }
+    }
+}
+
+public class StudioTests
+{
+    [AvaloniaFact]
+    public async Task A_new_project_opens_ready_to_edit()
+    {
+        await using var desk = await Desk.OpenAsync();
+        Assert.Equal("Tide house", desk.Studio.ProjectName);
+        Assert.True(File.Exists(Path.Combine(desk.Folder, "project.json")));
+        Assert.Equal(2, desk.Window.GetVisualDescendants().OfType<RoomCard>().Count(c => c.IsEffectivelyVisible));
+        desk.Shot("editor-dark");
+    }
+
+    [AvaloniaFact]
+    public async Task The_welcome_screen_offers_a_new_project()
+    {
+        await using var desk = await Desk.OpenAsync(project: false);
+        desk.Shot("welcome");
+        desk.Click(desk.Button("New project"));
+        await desk.WaitAsync(() => desk.Window.GetVisualDescendants().OfType<NewProjectView>().Any(), "the dialog");
+        desk.Shot("new-project");
+    }
+
+    [AvaloniaFact]
+    public async Task A_stroke_paints_without_gaps_and_is_one_undo()
+    {
+        await using var desk = await Desk.OpenAsync();
+        var before = desk.Studio.Project;
+        desk.Click(desk.Get<TilePicker>(), desk.Get<TilePicker>().CentreOf(3));
+        desk.Drag((3, 3), (12, 8));
+        Assert.All(RoomEdit.Line(3, 3, 12, 8), c => Assert.Equal(3, desk.Rooms.Room[c.X, c.Y].Index));
+        desk.Press(Key.Z, RawInputModifiers.Control);
+        Assert.Same(before, desk.Studio.Project);
+        desk.Press(Key.Y, RawInputModifiers.Control);
+        Assert.Equal(3, desk.Rooms.Room[3, 3].Index);
+    }
+
+    [AvaloniaFact]
+    public async Task Every_tool_works_from_the_keyboard()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Canvas.Focus();
+        desk.Press(Key.OemCloseBrackets);
+        int brush = desk.Rooms.Brush.Index;
+        desk.Press(Key.R);
+        desk.Press(Key.Down); desk.Press(Key.Right);        // column 3, row 3
+        desk.Press(Key.Enter);
+        for (int i = 0; i < 3; i++) desk.Press(Key.Right);
+        desk.Press(Key.Enter);
+        for (int x = 2; x <= 5; x++) Assert.Equal(brush, desk.Rooms.Room[x, 2].Index);
+        desk.Press(Key.E);
+        desk.Press(Key.Enter);
+        Assert.Equal(0, desk.Rooms.Room[5, 2].Index);
+        desk.Shot("keyboard");
+    }
+
+    [AvaloniaFact]
+    public async Task Select_copy_paste_makes_a_stamp()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Click(desk.Window.GetVisualDescendants().OfType<RadioButton>().First(r => r.Content as string == "Select"));
+        desk.Drag((0, 0), (2, 1));
+        Assert.Equal(new Area(0, 0, 3, 2), desk.Rooms.Selection);
+        var corner = desk.Rooms.Room[0, 0];
+        desk.Press(Key.C, RawInputModifiers.Control);
+        desk.Press(Key.V, RawInputModifiers.Control);
+        await desk.WaitAsync(() => desk.Rooms.Stamp is not null, "the stamp");
+        desk.Drag((6, 6));
+        Assert.Equal(corner, desk.Rooms.Room[6, 6]);
+    }
+
+    [AvaloniaFact]
+    public async Task Painting_does_not_get_much_slower()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Studio.Edit("largest room", p => p.EditRoom("porch", r => RoomEdit.Resize(r, 32, 28)));
+        desk.Settle();
+        double Median(Action<int> step)
+        {
+            var times = new List<double>();
+            for (int i = 0; i < 80; i++)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                step(i);
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                times.Add(clock.Elapsed.TotalMilliseconds);
+            }
+            times.Sort();
+            return times[40];
+        }
+        // For every frame the test display copies the whole window without a graphics card. A profile showed
+        // that to be most of the time, so redrawing one small room card is measured first and taken off.
+        var card = desk.Get<RoomPicture>();
+        Median(_ => desk.Canvas.InvalidateVisual());
+        double display = Median(_ => card.InvalidateVisual());
+        var before = desk.Rooms.Room;
+        double step = Median(i => { desk.Rooms.Brush = new(3 + i % 2); desk.Rooms.Apply(Tool.Paint, [(1 + i % 30, 1 + i / 30)], 0, 0); });
+        Assert.NotEqual(before.Tiles, desk.Rooms.Room.Tiles);
+        TestContext.Current.SendDiagnosticMessage($"paint: a brush step takes {step:0.0} ms, of which about {display:0.0} is the test display");
+        // Measured at 14 ms when written. This catches a big slowdown; it does not show 60 frames a second on a real screen.
+        Assert.True(step - display < 45, $"A brush step takes {step - display:0.0} ms on top of the test display.");
+    }
+
+    [AvaloniaFact]
+    public async Task Collision_and_objects_edit_the_room()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Rooms.Layer = Layer.Collision;
+        desk.Drag((6, 6), (8, 6));
+        Assert.True(desk.Rooms.Room.IsSolid(7, 6, desk.Rooms.Tileset));
+        desk.Shot("collision");
+        desk.Rooms.Layer = Layer.Objects;
+        var start = desk.Studio.Project.Settings.Player;
+        desk.Drag((start.X, start.Y), (start.X + 3, start.Y + 2));
+        Assert.Equal((start.X + 3, start.Y + 2), (desk.Studio.Project.Settings.Player.X, desk.Studio.Project.Settings.Player.Y));
+        int exits = desk.Rooms.Room.Exits.Length;
+        desk.Drag((4, 0), (6, 0));
+        Assert.Equal(exits + 1, desk.Rooms.Room.Exits.Length);
+        Assert.Equal("pump-hall", desk.Rooms.Exit!.To);
+        Assert.False(desk.Rooms.Room.IsSolid(5, 0, desk.Rooms.Tileset)); // the wall opened for it
+        desk.Shot("objects");
+        desk.Press(Key.Delete);
+        Assert.Equal(exits, desk.Rooms.Room.Exits.Length);
+    }
+
+    [AvaloniaFact]
+    public async Task A_reference_shows_its_note_once_and_can_be_hidden()
+    {
+        await using var desk = await Desk.OpenAsync();
+        var adding = desk.Rooms.SetReferenceAsync("Floor plan.png", Sketch());
+        await desk.WaitAsync(() => desk.Window.GetVisualDescendants().OfType<QuestionView>().Any(), "the note");
+        desk.Shot("reference-note");
+        desk.Click(desk.Button("Use this image"));
+        await desk.WaitAsync(() => adding.IsCompleted, "the import");
+        Assert.True(desk.Studio.Settings.ReferenceNoteSeen);
+        Assert.Equal("floor-plan.png", desk.Rooms.Reference!.Image);
+        desk.Shot("reference");
+        var before = desk.Rooms.Reference;
+        desk.Drag((4, 4), (6, 5));
+        Assert.Equal((before.X + 16, before.Y + 8), (desk.Rooms.Reference!.X, desk.Rooms.Reference.Y));
+        desk.Click(desk.Window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().First(t => t.Content as string == "Hide reference"));
+        Assert.False(desk.Rooms.ReferenceVisible);
+        await desk.Rooms.SetReferenceAsync("again.png", Sketch()); // no second note
+        Assert.Single(desk.Studio.Project.References);
+    }
+
+    private static byte[] Sketch()
+    {
+        const int size = 640;
+        var pixels = new byte[size * size * 4];
+        for (int i = 0; i < size; i++)
+            for (int w = 0; w < 6; w++)
+                foreach (int at in new[] { (40 + w) * size + i, i * size + 40 + w, (590 + w) * size + i, i * size + 590 + w, i * size + 300 + w })
+                    pixels.AsSpan(at * 4, 4).Fill(0xE8);
+        return PngImage.EncodeRgba(size, size, pixels);
+    }
+
+}
+
+/// <summary>Kept apart from StudioTests so that two processes can share the work.</summary>
+public class ProjectTests
+{
+    [AvaloniaFact]
+    public async Task Search_finds_rooms_and_actions()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Press(Key.K, RawInputModifiers.Control);
+        await desk.WaitAsync(() => desk.Window.GetVisualDescendants().OfType<SearchView>().Any(), "search");
+        desk.Settle();
+        desk.Type("pump");
+        desk.Shot("search");
+        desk.Press(Key.Enter);
+        await desk.WaitAsync(() => desk.Rooms.RoomId == "pump-hall", "the room to open", 5);
+    }
+
+    [AvaloniaFact]
+    public async Task Rooms_can_be_added_and_connected_on_the_map()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Click(desk.Button("Add a room"));
+        string added = desk.Rooms.RoomId;
+        Assert.Equal(3, desk.Studio.Project.Rooms.Count);
+        desk.Press(Key.M, RawInputModifiers.Control);
+        var map = desk.Get<RoomMap>();
+        var cards = map.GetVisualDescendants().OfType<RoomCard>().ToDictionary(c => c.RoomId);
+        var (from, to) = (cards["pump-hall"], cards[added]);
+        var handle = desk.At(from, new(RoomCard.CardWidth, RoomCard.CardHeight / 2));
+        desk.Window.MouseMove(handle);
+        desk.Window.MouseDown(handle, MouseButton.Left);
+        desk.Window.MouseMove(desk.At(to));
+        desk.Window.MouseUp(desk.At(to), MouseButton.Left);
+        desk.Settle();
+        Assert.Contains(desk.Studio.Project.Rooms["pump-hall"].Exits, e => e.To == added);
+        Assert.Empty(Validator.Check(desk.Studio.Project));
+        desk.Shot("map");
+        var start = desk.At(to);
+        desk.Window.MouseDown(start, MouseButton.Left);
+        desk.Window.MouseMove(start + new Vector(60, 80));
+        desk.Window.MouseMove(start + new Vector(230, 158));
+        desk.Window.MouseUp(start + new Vector(230, 158), MouseButton.Left);
+        desk.Settle();
+        Assert.NotNull(desk.Studio.Project.Rooms[added].Position);
+        Assert.True(desk.Rooms.ShowMap); // a drag is not a click
+        desk.Shot("map-moved");
+    }
+
+    [AvaloniaFact]
+    public async Task Unsaved_work_comes_back_after_a_crash()
+    {
+        await using var desk = await Desk.OpenAsync();
+        string folder = desk.Folder;
+        desk.Drag((4, 4), (9, 4));
+        var painted = desk.Rooms.Room.Tiles;
+        await desk.WaitAsync(() => File.Exists(Path.Combine(folder, ".ggs", "recovery", "complete")), "the recovery copy", 15);
+
+        var second = new MainWindow(new Studio(new AppSettings())); // as if GGS had been closed by force and started again
+        second.Show();
+        var opening = second.Studio.OpenAsync(folder);
+        for (int i = 0; i < 200 && !second.GetVisualDescendants().OfType<QuestionView>().Any(); i++) { await Task.Delay(20); desk.Settle(); }
+        Shots.Save(second, "recovery");
+        ((QuestionDialog)second.GetVisualDescendants().OfType<QuestionView>().First().DataContext!).AcceptCommand.Execute(null);
+        await opening;
+        Assert.Equal(painted, second.Studio.Project.Rooms["porch"].Tiles);
+        Assert.True(second.Studio.Session!.IsChanged);
+        Assert.True(await second.Studio.SaveAsync());
+        Assert.False(Directory.Exists(Path.Combine(folder, ".ggs", "recovery")));
+        second.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Preferences_change_the_whole_window()
+    {
+        await using var desk = await Desk.OpenAsync(s => (s.Theme, s.Scale) = (LookChoice.Light, 100));
+        desk.Shot("editor-light");
+        desk.Studio.Preferences.Execute();
+        await desk.WaitAsync(() => desk.Window.GetVisualDescendants().OfType<PreferencesView>().Any(), "preferences");
+        desk.Shot("preferences");
+        var model = (PreferencesDialog)desk.Window.GetVisualDescendants().OfType<PreferencesView>().First().DataContext!;
+        (model.ScaleIndex, model.Comfortable, model.ThemeIndex) = (2, true, 0);
+        model.Close();
+        desk.Shot("editor-150-comfortable");
+        (model.ScaleIndex, model.Comfortable) = (0, false);
+    }
+
+    [AvaloniaFact]
+    public async Task Panel_arrangement_is_kept()
+    {
+        await using var desk = await Desk.OpenAsync();
+        var bench = new Workbench(desk.Studio, new Dock.Avalonia.Controls.DockControl());
+        string? saved = bench.Save();
+        Assert.NotNull(saved);
+        desk.Studio.Settings.Layout = saved;
+        Assert.Equal(saved, new Workbench(desk.Studio, new Dock.Avalonia.Controls.DockControl()).Save());
+        desk.Studio.Settings.Layout = "{ broken";
+        Assert.Contains("\"inspector\"", new Workbench(desk.Studio, new Dock.Avalonia.Controls.DockControl()).Save()!, StringComparison.OrdinalIgnoreCase);
+        desk.Studio.Settings.Layout = null;
+    }
+
+    [AvaloniaFact]
+    public async Task Play_runs_the_painted_room_and_takes_keys()
+    {
+        await using var desk = await Desk.OpenAsync();
+        if (await Ggs.Compiler.Toolchain.LocateAsync() is { Found: null })
+        {
+            Assert.SkipWhen(Environment.GetEnvironmentVariable("GGS_REQUIRE_TOOLS") != "1", "SDCC is not installed.");
+            Assert.Fail("SDCC is required here.");
+        }
+        desk.Press(Key.F5);
+        await desk.WaitAsync(() => desk.Window.PlayWindow is { Frames: > 40 }, "the game to run", 120);
+        Assert.True(desk.Studio.BuildWorked);
+        var play = desk.Window.PlayWindow!;
+        Shots.Save(play, "play");
+        var before = play.CaptureRenderedFrame();
+        play.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
+        int then = play.Frames;
+        await desk.WaitAsync(() => play.Frames > then + 30, "more frames");
+        play.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
+        Shots.Save(play, "play-moved");
+        Assert.NotEqual(Bytes(before!), Bytes(play.CaptureRenderedFrame()!));
+        play.Close();
+        desk.Shot("built");
+    }
+
+    [AvaloniaFact]
+    public async Task A_problem_is_explained_and_leads_to_its_room()
+    {
+        await using var desk = await Desk.OpenAsync();
+        if (await Ggs.Compiler.Toolchain.LocateAsync() is { Found: null }) Assert.Skip("SDCC is not installed.");
+        desk.Studio.Edit("break it", p => p.EditRoom("pump-hall", r => r with { Exits = [r.Exits[0] with { ToX = 0, ToY = 0 }] }));
+        desk.Press(Key.F5);
+        await desk.WaitAsync(() => desk.Studio.BuildWorked == false, "the build to fail", 60);
+        Assert.Equal(Section.Build, desk.Studio.Section);
+        desk.Shot("problems");
+        desk.Click(desk.Window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("problem")));
+        Assert.Equal("pump-hall", desk.Rooms.RoomId);
+        Assert.Equal(Section.Rooms, desk.Studio.Section);
+    }
+
+    private static byte[] Bytes(WriteableBitmap picture)
+    {
+        var bytes = new MemoryStream();
+        picture.Save(bytes, new PngBitmapEncoderOptions());
+        return bytes.ToArray();
+    }
+}

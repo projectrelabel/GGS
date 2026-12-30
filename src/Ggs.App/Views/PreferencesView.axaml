@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
+             x:Class="Ggs.App.Views.PreferencesView" x:DataType="m:PreferencesDialog">
+  <StackPanel Margin="{DynamicResource DialogPadding}" Spacing="16" Width="420">
+    <TextBlock Classes="heading" Text="{Binding Title}" />
+    <StackPanel Spacing="4">
+      <TextBlock Classes="muted" Text="Theme" />
+      <ComboBox Name="First" SelectedIndex="{Binding ThemeIndex}" AutomationProperties.Name="Theme"><ComboBoxItem>Dark</ComboBoxItem><ComboBoxItem>Light</ComboBoxItem><ComboBoxItem>Same as the system</ComboBoxItem></ComboBox>
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <TextBlock Classes="muted" Text="Size of everything" />
+      <ComboBox ItemsSource="{x:Static m:PreferencesDialog.ScaleNames}" SelectedIndex="{Binding ScaleIndex}" AutomationProperties.Name="Size of everything" />
+    </StackPanel>
+    <CheckBox IsChecked="{Binding Comfortable}">Comfortable spacing, with taller controls</CheckBox>
+    <CheckBox IsChecked="{Binding ReduceMotion}">Reduce motion</CheckBox>
+    <DockPanel LastChildFill="False">
+      <Button Classes="quiet" Command="{Binding ResetLayoutCommand}">Put panels back</Button>
+      <Button DockPanel.Dock="Right" Classes="primary" Command="{Binding CloseCommand}" IsDefault="True">Done</Button>
+    </DockPanel>
+  </StackPanel>
+</UserControl>

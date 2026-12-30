@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
+             x:Class="Ggs.App.Views.LeftPanel" x:DataType="m:Studio">
+  <Panel>
+    <DockPanel Margin="{DynamicResource PanelPadding}" IsVisible="{Binding IsRooms}">
+      <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
+      <ScrollViewer>
+        <StackPanel Spacing="16" DataContext="{Binding Rooms}">
+          <StackPanel Spacing="8">
+            <c:TilePicker Name="Tiles" Editor="{Binding}" AutomationProperties.Name="Tiles" />
+            <TextBlock Classes="muted" Text="{Binding BrushText}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="icon" Click="FlipAcross" ToolTip.Tip="Flip across (X)" AutomationProperties.Name="Flip across"><c:Icon Kind="FlipX" /></Button>
+              <Button Classes="icon" Click="FlipDown" ToolTip.Tip="Flip down (Y)" AutomationProperties.Name="Flip down"><c:Icon Kind="FlipY" /></Button>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Spacing="8">
+            <TextBlock Classes="title" Text="Layers" />
+            <ListBox Name="Layers" SelectedIndex="{Binding LayerIndex}" AutomationProperties.Name="Layers">
+              <ListBoxItem>Objects</ListBoxItem>
+              <ListBoxItem>Tiles</ListBoxItem>
+              <ListBoxItem>Collision</ListBoxItem>
+              <ListBoxItem>Reference image</ListBoxItem>
+            </ListBox>
+            <TextBlock Classes="body muted" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+    <DockPanel Margin="{DynamicResource PanelPadding}" IsVisible="{Binding IsBuild}">
+      <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
+      <StackPanel Spacing="8">
+        <Button HorizontalAlignment="Stretch" Command="{Binding Build}" ToolTip.Tip="{Binding Build.Tip}">Build ROM</Button>
+        <TextBlock Classes="body muted" TextWrapping="Wrap">Builds a ROM file for the console chosen at the top of the window.</TextBlock>
+      </StackPanel>
+    </DockPanel>
+  </Panel>
+</UserControl>

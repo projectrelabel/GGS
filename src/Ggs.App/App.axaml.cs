@@ -19,7 +19,17 @@ public sealed class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new GalleryWindow();
+        {
+            var args = desktop.Args ?? [];
+            if (args.Contains("--gallery")) desktop.MainWindow = new GalleryWindow();
+            else
+            {
+                var window = new MainWindow();
+                desktop.MainWindow = window;
+                if (args.FirstOrDefault(a => !a.StartsWith('-')) is { } folder)
+                    window.Opened += async (_, _) => { if (await window.Studio.OpenAsync(folder) is { } error) window.Notify(error, isError: true); };
+            }
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }

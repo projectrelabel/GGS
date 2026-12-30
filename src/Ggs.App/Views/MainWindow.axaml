@@ -1,0 +1,65 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa"
+        x:Class="Ggs.App.Views.MainWindow" x:DataType="m:Studio"
+        Title="{Binding WindowTitle}" Width="1440" Height="900" MinWidth="900" MinHeight="600">
+  <Panel>
+    <LayoutTransformControl Name="Scaler">
+      <Panel>
+        <Grid RowDefinitions="Auto,*">
+          <!-- Header -->
+          <Grid Height="{DynamicResource HeaderHeight}" ColumnDefinitions="Auto,Auto,*,Auto" Margin="8 0">
+            <Button Classes="quiet project" ToolTip.Tip="Project menu" AutomationProperties.Name="Project menu">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="title" Text="{Binding ProjectName}" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+                <c:Icon Kind="ChevronDown" />
+              </StackPanel>
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                  <MenuItem Header="New project" Command="{Binding New}" HotKey="{x:Null}" InputGesture="{Binding New.Key}"><MenuItem.Icon><c:Icon Kind="Plus" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Header="Open project" Command="{Binding Open}" InputGesture="{Binding Open.Key}"><MenuItem.Icon><c:Icon Kind="Folder" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Header="Save" Command="{Binding Save}" InputGesture="{Binding Save.Key}"><MenuItem.Icon><c:Icon Kind="Save" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Header="Project details" Command="{Binding ProjectDetails}"><MenuItem.Icon><c:Icon Kind="Pencil" /></MenuItem.Icon></MenuItem>
+                  <Separator />
+                  <MenuItem Header="Preferences" Command="{Binding Preferences}" InputGesture="{Binding Preferences.Key}"><MenuItem.Icon><c:Icon Kind="Settings" /></MenuItem.Icon></MenuItem>
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsOpen}">
+              <Button Classes="icon quiet" Command="{Binding Undo}" ToolTip.Tip="{Binding Undo.Tip}" AutomationProperties.Name="Undo"><c:Icon Kind="Undo" /></Button>
+              <Button Classes="icon quiet" Command="{Binding Redo}" ToolTip.Tip="{Binding Redo.Tip}" AutomationProperties.Name="Redo"><c:Icon Kind="Redo" /></Button>
+              <TextBlock Classes="muted" Text="{Binding Context}" VerticalAlignment="Center" Margin="8 0 0 0" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="muted" Text="{Binding SavedText}" VerticalAlignment="Center" Margin="8 0 0 0" />
+            </StackPanel>
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <Button Name="SearchBox" Classes="search" Width="300" Command="{Binding Search}" AutomationProperties.Name="Search actions and rooms">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Search.KeyText}" />
+                  <TextBlock Text="Search actions and rooms" />
+                </DockPanel>
+              </Button>
+              <ComboBox Name="TargetBox" Width="150" ItemsSource="{Binding TargetNames}" SelectedIndex="{Binding TargetIndex}" IsVisible="{Binding IsOpen}"
+                        ToolTip.Tip="The console to build and play for" AutomationProperties.Name="Console" />
+              <Button Name="PlayButton" Classes="primary" Command="{Binding Play}" ToolTip.Tip="{Binding Play.Tip}" IsVisible="{Binding IsOpen}" MinWidth="64">Play</Button>
+            </StackPanel>
+          </Grid>
+
+          <!-- Workbench -->
+          <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="8 0 8 8" IsVisible="{Binding IsOpen}">
+            <DockPanel Width="{DynamicResource NavWidth}" Margin="0 0 8 0" LastChildFill="False">
+              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsRooms}">Rooms</RadioButton>
+              <Panel DockPanel.Dock="Top" ToolTip.Tip="The sprite editor is not ready yet" ToolTip.ShowOnDisabled="True"><RadioButton Classes="nav" GroupName="Section" IsEnabled="False">Sprites</RadioButton></Panel>
+              <Panel DockPanel.Dock="Top" ToolTip.Tip="The event editor is not ready yet"><RadioButton Classes="nav" GroupName="Section" IsEnabled="False">Events</RadioButton></Panel>
+              <Panel DockPanel.Dock="Top" ToolTip.Tip="The music editor is not ready yet"><RadioButton Classes="nav" GroupName="Section" IsEnabled="False">Music</RadioButton></Panel>
+              <Panel DockPanel.Dock="Top" ToolTip.Tip="The code editor is not ready yet"><RadioButton Classes="nav" GroupName="Section" IsEnabled="False">Code</RadioButton></Panel>
+              <RadioButton Classes="nav" DockPanel.Dock="Bottom" GroupName="Section" IsChecked="{Binding IsBuild}">Build</RadioButton>
+            </DockPanel>
+            <DockControl Grid.Column="1" Name="Docks" />
+          </Grid>
+
+          <v:WelcomeView Grid.Row="1" IsVisible="{Binding !IsOpen}" />
+        </Grid>
+        <u:OverlayDialogHost Name="Dialogs" />
+      </Panel>
+    </LayoutTransformControl>
+  </Panel>
+</Window>

@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
+             x:Class="Ggs.App.Views.CentreView" x:DataType="m:Studio">
+  <Panel>
+    <!-- Room editor -->
+    <DockPanel IsVisible="{Binding IsRooms}">
+      <Panel DockPanel.Dock="Bottom" />
+      <Panel DataContext="{Binding Rooms}">
+        <DockPanel IsVisible="{Binding !ShowMap}">
+          <Border DockPanel.Dock="Top" Classes="bar">
+            <DockPanel LastChildFill="False">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsSelect}" ToolTip.Tip="Select an area to copy (S)">Select</RadioButton>
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsPaint}" ToolTip.Tip="Paint tiles (B). Right-click picks up a tile.">Paint</RadioButton>
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsFill}" ToolTip.Tip="Fill joined tiles (G)">Fill</RadioButton>
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsRectangle}" ToolTip.Tip="Draw a rectangle (R)">Rectangle</RadioButton>
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsErase}" ToolTip.Tip="Put back the first tile (E)">Erase</RadioButton>
+                <ToggleButton Classes="quiet" IsChecked="{Binding IsCollision}" ToolTip.Tip="Show and paint where the player cannot walk">Collision</ToggleButton>
+              </StackPanel>
+              <StackPanel Name="ViewTools" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                <ToggleButton Classes="outline" IsChecked="{Binding ReferenceVisible}" IsVisible="{Binding HasReference}" Content="{Binding ReferenceButton}" Margin="0 0 8 0" />
+                <ToggleButton Classes="icon quiet" IsChecked="{Binding ShowGrid}" ToolTip.Tip="Grid" AutomationProperties.Name="Grid"><c:Icon Kind="Grid" /></ToggleButton>
+                <Button Classes="icon quiet" Click="ZoomOut" ToolTip.Tip="Zoom out (-)" AutomationProperties.Name="Zoom out"><c:Icon Kind="ZoomOut" /></Button>
+                <Button Classes="quiet" Click="ZoomFit" ToolTip.Tip="Fit the room (0)" MinWidth="58"><TextBlock Classes="number" Text="{Binding #Canvas.ZoomText}" /></Button>
+                <Button Classes="icon quiet" Click="ZoomIn" ToolTip.Tip="Zoom in (+)" AutomationProperties.Name="Zoom in"><c:Icon Kind="ZoomIn" /></Button>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <Border Classes="canvas">
+            <Panel>
+              <c:RoomCanvas Name="Canvas" Editor="{Binding}" DragDrop.AllowDrop="True" AutomationProperties.Name="Room" />
+              <TextBlock Classes="muted number" Text="{Binding #Canvas.CursorText}" Margin="12 8" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False" />
+            </Panel>
+          </Border>
+        </DockPanel>
+      </Panel>
+    </DockPanel>
+    <!-- Full map -->
+    <DockPanel IsVisible="{Binding IsRooms}">
+      <DockPanel IsVisible="{Binding Rooms.ShowMap}">
+        <Border DockPanel.Dock="Top" Classes="bar">
+          <DockPanel LastChildFill="False">
+            <TextBlock Classes="muted" VerticalAlignment="Center" Margin="8 0" Text="Drag rooms to arrange them. Drag from a room's dot to another room to connect them." />
+            <Button DockPanel.Dock="Right" Command="{Binding FullMap}">Close map</Button>
+          </DockPanel>
+        </Border>
+        <Border Classes="canvas"><c:RoomMap Name="Map" /></Border>
+      </DockPanel>
+    </DockPanel>
+    <!-- Build -->
+    <ScrollViewer IsVisible="{Binding IsBuild}">
+      <StackPanel Margin="16" Spacing="16" MaxWidth="760" HorizontalAlignment="Left">
+        <StackPanel Spacing="8" IsVisible="{Binding NeedsCompiler}">
+          <TextBlock Classes="heading" Text="GGS needs a compiler" />
+          <TextBlock Classes="body" TextWrapping="Wrap" Text="SDCC is a free program that turns your game into a ROM. GGS can download the right version from sourceforge.net, about 60 MB, and keep it apart from anything else on this computer." />
+          <Button Classes="primary" HorizontalAlignment="Left" Click="InstallCompiler" IsEnabled="{Binding !IsBuilding}">Download SDCC</Button>
+        </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding HasProblems}">
+          <TextBlock Classes="heading" Text="Problems" />
+          <ItemsControl ItemsSource="{Binding Problems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:Diagnostic">
+                <v:ProblemRow Margin="0 0 0 8" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding ReportText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Classes="heading" Text="Last ROM" />
+          <SelectableTextBlock Classes="code" Text="{Binding ReportText}" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Classes="body muted" Text="Build the game to see its size and any problems here." IsVisible="{Binding IsUntried}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>
