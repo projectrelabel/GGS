@@ -48,6 +48,52 @@ public sealed class Palette(ImmutableDictionary<string, Color> colours)
 
     public double Worst(string words, string surface) => Seen(surface).Min(s => Contrast(this[words], s));
 
+    /// <summary>
+    /// A colour thin enough to see through, for a button of tinted glass: as strong as <paramref name="most"/>, or as strong
+    /// as the theme's words stay readable on, wherever in the window it is.
+    /// </summary>
+    public Color Tint(Color colour, double most)
+    {
+        ImmutableArray<Color> under = [.. Seen("Window"), .. Seen("Panel"), this["Float"]];
+        double part = most;
+        while (part > 0 && under.Any(u => Contrast(this["Text"], Over(Thin(colour, part), u)) < 4.5)) part -= 0.02;
+        return Thin(colour, Math.Max(part, 0));
+    }
+    public static Color Thin(Color colour, double part) => new((byte)Math.Round(part * 255), colour.R, colour.G, colour.B);
+
+    /// <summary>
+    /// How buttons are filled and edged. In a see-through theme they are glass: a sheen from the top, and an edge that
+    /// catches the light at one corner. In others they are plain. Each is a list of colours from the first corner to the last.
+    /// </summary>
+    public ImmutableDictionary<string, ImmutableArray<Color>> Buttons => _buttons ??= MakeButtons();
+    private ImmutableDictionary<string, ImmutableArray<Color>>? _buttons;
+    private ImmutableDictionary<string, ImmutableArray<Color>> MakeButtons()
+    {
+        var made = ImmutableDictionary.CreateBuilder<string, ImmutableArray<Color>>();
+        if (!IsSeeThrough)
+        {
+            void Plain(string part, Color c) => made[part] = [c];
+            Plain("ButtonFill", this["Raised"]); Plain("ButtonHover", this["Hover"]); Plain("ButtonDown", this["Track"]); Plain("ButtonEdge", Colors.Transparent);
+            Plain("PrimaryFill", this["Accent"]); Plain("PrimaryHover", this["AccentText"]); Plain("PrimaryEdge", Colors.Transparent); Plain("OnPrimary", this["OnAccent"]);
+            Plain("ChosenFill", this["Selection"]); Plain("ChosenEdge", Colors.Transparent); Plain("OnChosen", this["OnSelection"]);
+            return made.ToImmutable();
+        }
+        bool dark = Luminance(this["Float"]) < 0.18;
+        Color shine = Colors.White, accent = this["Accent"], selection = this["Selection"], edge = dark ? shine : accent;
+        Color deep = dark ? Mix(accent, Colors.Black, 0.35) : accent; // a pale accent would wash the words out
+        made["ButtonFill"] = [Tint(shine, 0.17), Tint(shine, 0.03)];
+        made["ButtonHover"] = [Tint(shine, 0.24), Tint(shine, 0.09)];
+        made["ButtonDown"] = [Tint(shine, 0.05), Tint(shine, 0.14)];
+        made["ButtonEdge"] = [Thin(edge, 0.75), Thin(edge, 0.16), Thin(accent, 0.7)];
+        made["PrimaryFill"] = [Tint(deep, 0.6), Tint(deep, 0.28)];
+        made["PrimaryHover"] = [Tint(deep, 0.72), Tint(deep, 0.45)];
+        made["PrimaryEdge"] = [Thin(dark ? shine : accent, 0.95), Thin(accent, 0.5), Thin(accent, 1)];
+        made["ChosenFill"] = [Tint(selection, 0.72), Tint(selection, 0.4)];
+        made["ChosenEdge"] = [Thin(accent, 0.95), Thin(accent, 0.25), Thin(edge, 0.7)];
+        made["OnPrimary"] = made["OnChosen"] = [this["Text"]];
+        return made.ToImmutable();
+    }
+
     public static Color Mix(Color a, Color b, double part)
     {
         byte Part(byte x, byte y) => (byte)Math.Round(x + (y - x) * part);

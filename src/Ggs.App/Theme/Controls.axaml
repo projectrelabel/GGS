@@ -61,7 +61,7 @@
     <Setter Property="BoxShadow" Value="{DynamicResource FloatShadow}" />
   </Style>
 
-  <!-- Buttons: raised by default. One "primary" per screen. -->
+  <!-- Buttons: raised by default, or glass in a see-through theme (Palette.Buttons). One "primary" per screen. -->
   <Style Selector="Button, ToggleButton, RadioButton.tool, RadioButton.nav">
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" />
     <Setter Property="Padding" Value="{DynamicResource ControlPadding}" />
@@ -70,8 +70,8 @@
     <Setter Property="FontSize" Value="{DynamicResource LabelSize}" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
-    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="{DynamicResource ButtonFillBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonEdgeBrush}" />
     <Setter Property="Cursor" Value="Arrow" />
     <Setter Property="Template">
       <ControlTemplate>
@@ -88,29 +88,29 @@
     </Setter>
   </Style>
   <Style Selector="Button:pointerover, ToggleButton:pointerover, RadioButton.tool:pointerover, RadioButton.nav:pointerover">
-    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
   </Style>
   <Style Selector="Button:pressed, ToggleButton:pressed, RadioButton.tool:pressed, RadioButton.nav:pressed">
-    <Setter Property="Background" Value="{DynamicResource TrackBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ButtonDownBrush}" />
   </Style>
 
-  <Style Selector="ToggleButton:checked"><Setter Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
+  <Style Selector="ToggleButton:checked"><Setter Property="Background" Value="{DynamicResource ChosenFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource ChosenEdgeBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnChosenBrush}" /></Style>
   <Style Selector="Button.primary">
-    <Setter Property="Background" Value="{DynamicResource AccentBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+    <Setter Property="Background" Value="{DynamicResource PrimaryFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource PrimaryEdgeBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="17 0" />
   </Style>
-  <Style Selector="Button.primary:pointerover, Button.primary:pressed"><Setter Property="Background" Value="{DynamicResource AccentTextBrush}" /></Style>
+  <Style Selector="Button.primary:pointerover, Button.primary:pressed"><Setter Property="Background" Value="{DynamicResource PrimaryHoverBrush}" /></Style>
   <Style Selector="Button.outline"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /></Style>
   <Style Selector="Button.outline:pointerover, ToggleButton.outline:pointerover"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
   <Style Selector="ToggleButton.outline"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /></Style>
   <Style Selector="ToggleButton.outline:checked"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
-  <Style Selector="Button.quiet, ToggleButton.quiet"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+  <Style Selector="Button.quiet, ToggleButton.quiet"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
   <Style Selector="Button.quiet:pointerover, ToggleButton.quiet:pointerover"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
   <Style Selector="Button.icon, ToggleButton.icon"><Setter Property="Padding" Value="0" /><Setter Property="MinWidth" Value="{DynamicResource ControlHeight}" /></Style>
   <Style Selector="Button.danger"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
   <Style Selector="Button.row"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Left" /></Style>
   <Style Selector="Button.link">
-    <Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    <Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
     <Setter Property="Padding" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="TextBlock.TextDecorations" Value="Underline" /><Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.link:pointerover, Button.link:pressed"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
@@ -118,14 +118,14 @@
   <Style Selector="ToggleButton.quiet:checked"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
 
   <!-- One of several: editor tools and the left-hand navigation -->
-  <Style Selector="RadioButton.tool, RadioButton.nav"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+  <Style Selector="RadioButton.tool, RadioButton.nav"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
   <Style Selector="RadioButton.tool:pointerover, RadioButton.nav:pointerover"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
-  <Style Selector="RadioButton.tool:checked"><Setter Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
+  <Style Selector="RadioButton.tool:checked"><Setter Property="Background" Value="{DynamicResource ChosenFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource ChosenEdgeBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnChosenBrush}" /></Style>
   <Style Selector="RadioButton.nav">
     <Setter Property="Height" Value="{DynamicResource NavItemHeight}" /><Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
-  <Style Selector="RadioButton.nav:checked"><Setter Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
+  <Style Selector="RadioButton.nav:checked"><Setter Property="Background" Value="{DynamicResource ChosenFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource ChosenEdgeBrush}" /><Setter Property="Foreground" Value="{DynamicResource OnChosenBrush}" /></Style>
   <Style Selector="RadioButton.nav:disabled, RadioButton.tool:disabled"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource DisabledBrush}" /></Style>
 
   <Style Selector="Button.project"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /><Setter Property="Padding" Value="8 0" /></Style>
@@ -139,7 +139,7 @@
 
   <!-- Dock's own buttons keep its sizes: ours would squeeze their icons away. -->
   <Style Selector="ToolChromeControl /template/ Button">
-    <Setter Property="Padding" Value="5" /><Setter Property="MinHeight" Value="0" /><Setter Property="MinWidth" Value="0" /><Setter Property="Background" Value="Transparent" /><Setter Property="Margin" Value="2 0 0 0" />
+    <Setter Property="Padding" Value="5" /><Setter Property="MinHeight" Value="0" /><Setter Property="MinWidth" Value="0" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /><Setter Property="Margin" Value="2 0 0 0" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Stretch" />
   </Style>
   <Style Selector="ToolChromeControl /template/ Button:pointerover"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
@@ -207,7 +207,8 @@
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" /><Setter Property="Padding" Value="{DynamicResource ItemPadding}" />
     <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" /><Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
-  <Style Selector="ListBoxItem:selected"><Setter Property="Foreground" Value="{DynamicResource OnSelectionBrush}" /></Style>
+  <Style Selector="ListBoxItem:selected"><Setter Property="Foreground" Value="{DynamicResource OnChosenBrush}" /></Style>
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource ChosenFillBrush}" /></Style>
 
   <Style Selector="ListBox.cards ListBoxItem"><Setter Property="Padding" Value="6" /><Setter Property="Margin" Value="0 0 4 4" /></Style>
 

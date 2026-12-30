@@ -38,9 +38,13 @@ public class ThemeTests
         pairs.Add(("Text", "Hover", 4.5));
         pairs.Add(("Text", "Track", 4.5)); // a pressed button
         foreach (string surface in new[] { "Window", "Panel", "Raised" }) pairs.Add(("Accent", surface, 3)); // focus outline
-        return from x in pairs
+        // Buttons: their words on every colour of their fill, over every place they can be.
+        var fills = from b in new[] { ("ButtonFill", p["Text"]), ("ButtonHover", p["Text"]), ("ButtonDown", p["Text"]), ("ChosenFill", p.Buttons["OnChosen"][0]), ("PrimaryFill", p.Buttons["OnPrimary"][0]), ("PrimaryHover", p.Buttons["OnPrimary"][0]) }
+                    let ratio = p.Buttons[b.Item1].SelectMany(f => p.Seen("Panel").Concat(p.Seen("Window")).Append(p["Float"]).Select(u => Palette.Contrast(b.Item2, Palette.Over(f, u)))).Min()
+                    where ratio < 4.5 select $"The words on {b.Item1} in {name} are {ratio:0.00}:1";
+        return fills.Concat(from x in pairs
                let ratio = x.Front.StartsWith("On", StringComparison.Ordinal) ? Palette.Contrast(p[x.Front], p[x.Back]) : p.Worst(x.Front, x.Back)
-               where ratio < x.Least select $"{x.Front} on {x.Back} in {name} is {ratio:0.00}:1, below {x.Least}:1";
+               where ratio < x.Least select $"{x.Front} on {x.Back} in {name} is {ratio:0.00}:1, below {x.Least}:1");
     }
 
     [AvaloniaFact]
@@ -49,6 +53,20 @@ public class ThemeTests
     [AvaloniaFact]
     public void Things_that_open_over_others_are_solid() =>
         Assert.All(Looks.BuiltIn, v => { foreach (string t in new[] { "Window", "Float", "Text", "Muted", "Accent", "Selection" }) Assert.Equal(255, Look.Palette(v)[t].A); });
+
+    [AvaloniaFact]
+    public void Buttons_are_glass_only_where_the_theme_is()
+    {
+        foreach (var v in Looks.BuiltIn)
+        {
+            Assert.True(Application.Current!.TryGetResource("PrimaryFillBrush", v, out object? fill));
+            Assert.True(Application.Current!.TryGetResource("ButtonEdgeBrush", v, out object? edge));
+            Assert.Equal(v == Looks.Glass, fill is IGradientBrush && edge is IGradientBrush);
+        }
+        // The tint still shows: a chosen button is not just another button.
+        var glass = Look.Palette(Looks.Glass).Buttons;
+        Assert.All(new[] { "PrimaryFill", "ChosenFill" }, part => Assert.InRange(glass[part][0].A, 80, 200));
+    }
 
     [AvaloniaFact]
     public void Any_colours_a_user_picks_stay_readable()

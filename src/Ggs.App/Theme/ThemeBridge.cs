@@ -116,6 +116,12 @@ public sealed class ThemeBridge
     private static void AddBrushes(ResourceDictionary dictionary, Palette palette)
     {
         foreach (var (token, colour) in palette.All) dictionary[token + "Brush"] = new SolidColorBrush(colour);
+        foreach (var (part, colours) in palette.Buttons)
+            dictionary[part + "Brush"] = colours.Length == 1 ? new SolidColorBrush(colours[0]) : new LinearGradientBrush
+            {
+                StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(part.EndsWith("Edge", StringComparison.Ordinal) ? 1 : 0, 1, RelativeUnit.Relative),
+                GradientStops = [.. colours.Select((c, i) => new GradientStop(c, i / (colours.Length - 1.0)))],
+            };
         dictionary["BackdropBrush"] = palette.IsSeeThrough ? new ImageBrush(Backdrop(palette)) { Stretch = Stretch.Fill } : new SolidColorBrush(palette["Window"]);
         dictionary["PanelEdge"] = new Thickness(palette["PanelLine"].A > 0 ? 1 : 0);
     }
