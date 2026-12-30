@@ -128,6 +128,7 @@ internal sealed class Picker(IShell real) : IShell
     public Task<Answer> AskAsync(string title, string message, string yes, string? no = null, bool danger = false) => Answer is { } a ? Task.FromResult(a) : real.AskAsync(title, message, yes, no, danger);
     public Task ShowDialogAsync(object model) => real.ShowDialogAsync(model);
     public void Notify(string message, bool isError = false) { Told.Add(message); real.Notify(message, isError); }
+    public void ShowGuide() => real.ShowGuide();
     public void ShowPlayWindow(IReadOnlyList<PlaySession> sessions) => real.ShowPlayWindow(sessions);
 }
 
@@ -148,6 +149,11 @@ public class StudioTests
     {
         await using var desk = await Desk.OpenAsync(project: false);
         desk.Shot("welcome");
+        desk.Press(Key.F1);
+        var guide = desk.Window.OwnedWindows.OfType<GuideWindow>().Single();
+        Shots.Save(guide, "guide");
+        Assert.True(guide.GetVisualDescendants().OfType<SelectableTextBlock>().Count() > 40);
+        guide.Close();
         desk.Click(desk.Button("New project"));
         await desk.WaitAsync(() => desk.Window.GetVisualDescendants().OfType<NewProjectView>().Any(), "the dialog");
         desk.Shot("new-project");
@@ -570,7 +576,7 @@ public class EventsTests
     public void Code_help_only_names_what_the_engine_has()
     {
         string header = File.ReadAllText(Path.Combine(Ggs.Compiler.SupportLibrary.SourceFolder, "engine", "ggs_engine.h"));
-        foreach (var (call, _) in CodeEditor.Calls) Assert.Contains(call.Split('(', '[')[0], header);
+        foreach (var (call, _) in CodeEditor.Calls.Where(c => !c.Item1.StartsWith("TILE_") && !c.Item1.StartsWith("AREA_"))) Assert.Contains(call.Split('(', '[')[0], header);
     }
 }
 

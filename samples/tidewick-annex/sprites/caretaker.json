@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "image": "caretaker.png",
+  "palette": "people",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "down": [
+      "#0",
+      "#1"
+    ],
+    "left": [
+      "#4:x",
+      "#5:x"
+    ],
+    "right": [
+      "#4",
+      "#5"
+    ],
+    "up": [
+      "#2",
+      "#3"
+    ]
+  }
+}

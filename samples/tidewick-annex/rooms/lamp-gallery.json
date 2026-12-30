@@ -1,0 +1,125 @@
+{
+  "format": 1,
+  "name": "Lamp gallery",
+  "tileset": "annex",
+  "legend": {
+    "#": "cap",
+    ",": "floor-joint",
+    ".": "floor",
+    "=": "brick",
+    "A": "brick-damp",
+    "B": "coping",
+    "C": "floor-worn",
+    "D": "door",
+    "E": "lamp",
+    "F": "lamp:y",
+    "G": "lens:x",
+    "H": "lens:xy",
+    "I": "moth-a1",
+    "J": "moth-a1:x",
+    "K": "moth-a2",
+    "L": "moth-a2:x",
+    "M": "moth-b1",
+    "N": "moth-b1:x",
+    "O": "moth-b2",
+    "P": "moth-b2:x",
+    "Q": "puddle",
+    "R": "stone",
+    "S": "shutter",
+    "T": "stone-edge",
+    "U": "window",
+    "V": "window:x",
+    "W": "window:xy",
+    "X": "window:y"
+  },
+  "tiles": [
+    "########################",
+    "#===IKLJ====UV=A=IKLJ==#",
+    "#===MOPNA===XW===MOPN==#",
+    "#,.,.,.,.,.,.,.,C,.,.,.#",
+    "#.,.,.,.,.,C,.,.,.,Q,.,#",
+    "E,Q,.,C,.,.,.TT,.,.,.,.#",
+    "FC,.,.,.,.,.,A=.,.,.,.Q#",
+    "#,.,.Q.,.,.,.,.,.,.,.,.#",
+    "#.,.,.,.,.,.,.,.,.,.C.,#",
+    "#,.,.TT,Q,.,.,.C.,.,.,.G",
+    "#.,.,==.,.C.,.,.,.,.,.,H",
+    "#,.TTC.,.,.Q.,.,.,.,.,.#",
+    "#.,=A.,.,.,.,.,.,.,.,.,#",
+    "#,.,.,.,.,.,.,Q,.,.,.TT#",
+    "=.,.,.,.,.,.,.,.,.,C,==#",
+    "D,.,.,.,.,.,.,C,.Q.,.,.#",
+    "D.,.,.,.,C,.,.,.,.,.,.,=",
+    "B,.,CTT,.,.,.,.,.,.,Q,.S",
+    "#.,Q,=A.,.,.,.,.,.,.,.,S",
+    "#,.,.,.,.,.,.TT,.,.,.,.B",
+    "#.,.,.Q.,.,.,RR.,.C.,.,#",
+    "#BBBBBBBBBBBBBBBBBBBBBB#"
+  ],
+  "exits": [
+    {
+      "x": 0,
+      "y": 15,
+      "width": 1,
+      "height": 2,
+      "to": "pump-room",
+      "toX": 23,
+      "toY": 9
+    },
+    {
+      "x": 23,
+      "y": 17,
+      "width": 1,
+      "height": 2,
+      "to": "moth-loft",
+      "toX": 2,
+      "toY": 11
+    }
+  ],
+  "objects": [
+    {
+      "name": "Mirror 1",
+      "kind": "mirror",
+      "x": 9,
+      "y": 5
+    },
+    {
+      "name": "Mirror 2",
+      "kind": "mirror",
+      "x": 9,
+      "y": 15
+    },
+    {
+      "name": "Mirror 3",
+      "kind": "mirror-back",
+      "x": 17,
+      "y": 15
+    },
+    {
+      "name": "Mirror 4",
+      "kind": "mirror-back",
+      "x": 17,
+      "y": 9
+    },
+    {
+      "name": "Crate",
+      "kind": "crate",
+      "x": 13,
+      "y": 15
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Lens",
+      "x": 23,
+      "y": 9,
+      "width": 1,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 660,
+    "y": 0
+  },
+  "music": "gallery"
+}

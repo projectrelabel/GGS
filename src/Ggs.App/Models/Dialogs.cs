@@ -30,8 +30,7 @@ public sealed partial class QuestionDialog(string title, string message, string 
 public sealed partial class NewProjectDialog(Studio studio) : DialogModel("New project")
 {
     [ObservableProperty] public partial string Name { get; set; } = "My game";
-    [ObservableProperty] public partial string Parent { get; set; } = Path.Combine(HomeFolder, "GGS projects");
-    private static string HomeFolder => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) is { Length: > 0 } documents ? documents : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    [ObservableProperty] public partial string Parent { get; set; } = Studio.ProjectsFolder;
     [ObservableProperty] public partial bool ForGameGear { get; set; } = true;
     [ObservableProperty] public partial bool ForMasterSystem { get; set; } = true;
     [ObservableProperty] public partial string? Error { get; set; }

@@ -45,7 +45,7 @@ static unsigned int room_w, room_h;          /* pixels */
 static unsigned int origin_x, origin_y;      /* centring inside the view */
 static unsigned char camera_x, camera_y;
 static unsigned char moving;
-static unsigned char solid[32 * 28];         /* a copy, so that events can change it */
+unsigned char ggs_walls[32 * 28];            /* a copy, so that events can change it */
 static unsigned char dark = 1;               /* the picture is off while a room loads */
 
 unsigned char ggs_leaving;
@@ -295,6 +295,7 @@ static void enter_room(unsigned char index, unsigned char tile_x, unsigned char 
     ggs_objects[y].steps = 0;
     ggs_objects[y].hidden = 0;
   }
+  for (; y != GGS_MAX_OBJECTS; y++) ggs_objects[y].hidden = 1;   /* so that scripts can look at all of them */
 
   SMS_displayOff();
   dark = 1;
@@ -306,7 +307,7 @@ static void enter_room(unsigned char index, unsigned char tile_x, unsigned char 
 #endif
   SMS_VRAMmemsetW(SMS_PNTAddress, 0, 32 * 28 * 2);
   SMS_mapROMBank(room->bank);
-  memcpy(solid, room->solid, (unsigned int)room->width * room->height);
+  memcpy(ggs_walls, room->solid, (unsigned int)room->width * room->height);
   row = room->map;
   for (y = 0; y != room->height; y++) {
     SMS_loadTileMap(0, y, row, room->width << 1);
@@ -319,7 +320,7 @@ static void enter_room(unsigned char index, unsigned char tile_x, unsigned char 
 }
 
 static unsigned char solid_at(unsigned char px, unsigned char py) {
-  return solid[(unsigned int)(py >> 3) * room->width + (px >> 3)];
+  return ggs_walls[(unsigned int)(py >> 3) * room->width + (px >> 3)];
 }
 
 static unsigned char wall(unsigned char x, unsigned char y) {
@@ -461,7 +462,11 @@ void ggs_restart_room(void) { ggs_leaving = 1; }
 void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned char is_solid) {
   if (x >= room->width || y >= room->height) return;
   SMS_setTileatXY(x, y, tile);
-  solid[(unsigned int)y * room->width + x] = is_solid;
+  ggs_walls[(unsigned int)y * room->width + x] = is_solid;
+}
+
+unsigned char ggs_is_solid(unsigned char x, unsigned char y) {
+  return x >= room->width || y >= room->height || ggs_walls[(unsigned int)y * room->width + x];
 }
 
 void ggs_move_object(unsigned char object, unsigned char x, unsigned char y) {

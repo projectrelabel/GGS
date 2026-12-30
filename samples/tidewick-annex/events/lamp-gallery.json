@@ -1,0 +1,157 @@
+{
+  "format": 1,
+  "name": "Lamp gallery",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "script",
+          "function": "start_light"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "23",
+          "y": "17",
+          "tile": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "23",
+          "y": "18",
+          "tile": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "at least",
+          "value": "4"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "save"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "seen",
+          "value": "4"
+        },
+        {
+          "is": "say",
+          "text": "The lamp gallery. One lamp still burns."
+        },
+        {
+          "is": "say",
+          "text": "Turn the mirrors with button 1. Bring its light to the lens in the east wall."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "seen",
+          "compare": "less than",
+          "value": "4"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "button",
+        "button": "1"
+      },
+      "then": [
+        {
+          "is": "script",
+          "function": "turn_mirror"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-stops",
+        "object": "Crate"
+      },
+      "then": [
+        {
+          "is": "script",
+          "function": "light"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "timer",
+        "seconds": "1"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "23",
+          "y": "17",
+          "tile": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "23",
+          "y": "18",
+          "tile": "door"
+        },
+        {
+          "is": "set",
+          "variable": "progress",
+          "value": "4"
+        },
+        {
+          "is": "save"
+        },
+        {
+          "is": "say",
+          "text": "The lens drinks the light, and the last shutter opens."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "lit",
+          "compare": "equal to",
+          "value": "1"
+        },
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "less than",
+          "value": "4"
+        }
+      ]
+    }
+  ],
+  "room": "lamp-gallery"
+}

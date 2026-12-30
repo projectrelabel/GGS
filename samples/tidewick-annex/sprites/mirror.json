@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "image": "mirror.png",
+  "palette": "people",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "idle": [
+      "#0"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Bell",
+  "settings": {
+    "kind": "tone",
+    "length": 44,
+    "volume": 12,
+    "from": 93,
+    "to": 93,
+    "fade": 42,
+    "vibrato": 1
+  }
+}

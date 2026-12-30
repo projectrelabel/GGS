@@ -51,6 +51,7 @@ public static partial class EventCatalogue
         new("player-leaves", PartRole.When, "The player leaves an area", "the player leaves {trigger}", new EventField("trigger", FieldType.Trigger)),
         new("object-enters", PartRole.When, "An object moves onto an area", "{object} moves onto {trigger}", new EventField("object", FieldType.Object), new EventField("trigger", FieldType.Trigger)),
         new("object-leaves", PartRole.When, "An object leaves an area", "{object} leaves {trigger}", new EventField("object", FieldType.Object), new EventField("trigger", FieldType.Trigger)),
+        new("object-stops", PartRole.When, "An object stops moving", "{object} stops moving", new EventField("object", FieldType.Object)),
         new("player-uses", PartRole.When, "The player uses an object", "the player presses button 1 facing {object}", new EventField("object", FieldType.Object)),
         new("player-searches", PartRole.When, "The player uses an area", "the player presses button 1 in {trigger}", new EventField("trigger", FieldType.Trigger)),
         new("button", PartRole.When, "A button is pressed", "button {button} is pressed", new EventField("button", FieldType.Button, "2")),

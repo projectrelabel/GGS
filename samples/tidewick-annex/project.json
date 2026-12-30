@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "Tidewick Annex",
+  "date": "2026-12-30",
+  "targets": [
+    "gameGear",
+    "masterSystem"
+  ],
+  "player": {
+    "sprite": "caretaker",
+    "room": "coat-room",
+    "x": 5,
+    "y": 7
+  },
+  "author": "GGS",
+  "version": "1.0",
+  "variables": {
+    "progress": 0,
+    "seen": 0,
+    "started": 0,
+    "clock": 0,
+    "plates": 0,
+    "tide": 0,
+    "weight": 0,
+    "lit": 0
+  }
+}

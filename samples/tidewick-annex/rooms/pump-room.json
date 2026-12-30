@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "name": "Pump room",
+  "tileset": "annex",
+  "legend": {
+    "#": "cap",
+    ",": "floor-joint",
+    ".": "floor",
+    "=": "brick",
+    "A": "brick-damp",
+    "B": "coping",
+    "C": "float",
+    "D": "door",
+    "E": "floor-worn",
+    "F": "moth-a1",
+    "G": "moth-a1:x",
+    "H": "moth-a2",
+    "I": "moth-a2:x",
+    "J": "moth-b1",
+    "K": "moth-b1:x",
+    "L": "moth-b2",
+    "M": "moth-b2:x",
+    "N": "pipe",
+    "O": "plate",
+    "P": "plate:x",
+    "Q": "plate:xy",
+    "R": "plate:y",
+    "S": "shutter",
+    "T": "puddle",
+    "U": "stone",
+    "V": "stone-edge",
+    "W": "window",
+    "X": "window:x",
+    "Y": "window:xy",
+    "Z": "window:y",
+    "~": "water"
+  },
+  "tiles": [
+    "##########################",
+    "#===AWX==NNNN=FHIG=NN====#",
+    "#====ZY=A=====JLMK=A=====#",
+    "#,.,.,.T.~~~~,.,.,.~~,.UU#",
+    "#.,.,.,.,~~~~.,.,.,~~.,==#",
+    "#,.,.,.,.~~~~,.E.,.~~,.,.#",
+    "#.,.,.,.,~~~~.,.,.,~~.,.,#",
+    "#,.,.E.,.~~~~T.,.,.~~,.,.#",
+    "=.,.,.,.,~~~~.,.,.,~~.,.,=",
+    "D,.,.,.,.~~~~,.,T,.CC,.,ES",
+    "D.,.,.,.,~~~~.,.,.,CC.,.,S",
+    "B,.,.,.,.~~~~,EVV,.~~,.,.B",
+    "#.T.,.,.,~~~~.,A=.,~~.,.,#",
+    "#,.OP,.,.~~~~,.,.,.~~,T,.#",
+    "#.,RQT,.,~~~~.,.,.,~~.,.,#",
+    "#,.,.,.,.~~~~,.,.,.~~,.E.#",
+    "#.,.,.,.T~~~~.,.,.E~~.,.,#",
+    "#,.,.VV,.~~~~E.,.,.~~,.VV#",
+    "#.,.,UU.E~~~~.,.,.,~~.,UU#",
+    "#BBBBBBBBBBBBBBBBBBBBBBBB#"
+  ],
+  "exits": [
+    {
+      "x": 0,
+      "y": 9,
+      "width": 1,
+      "height": 2,
+      "to": "ballast-store",
+      "toX": 16,
+      "toY": 13
+    },
+    {
+      "x": 25,
+      "y": 9,
+      "width": 1,
+      "height": 2,
+      "to": "lamp-gallery",
+      "toX": 2,
+      "toY": 15
+    }
+  ],
+  "objects": [
+    {
+      "name": "Wheel 1",
+      "kind": "wheel",
+      "x": 3,
+      "y": 3
+    },
+    {
+      "name": "Wheel 2",
+      "kind": "wheel",
+      "x": 15,
+      "y": 15
+    },
+    {
+      "name": "Crate",
+      "kind": "crate",
+      "x": 15,
+      "y": 7
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Ditch",
+      "x": 9,
+      "y": 3,
+      "width": 4,
+      "height": 16
+    },
+    {
+      "name": "Float",
+      "x": 19,
+      "y": 9,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "name": "Plate",
+      "x": 3,
+      "y": 13,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 440,
+    "y": 0
+  },
+  "music": "night"
+}

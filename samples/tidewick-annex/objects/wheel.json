@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "name": "Water wheel",
+  "sprite": "wheel",
+  "solid": true,
+  "pushable": false
+}

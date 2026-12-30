@@ -172,6 +172,35 @@ public sealed partial class Studio : ObservableObject, IDisposable
         return await OpenAsync(folder);
     }
 
+    public static string DemoFolder => Path.Combine(AppContext.BaseDirectory, "demo");
+    /// <summary>Where new projects go unless the user chooses another place.</summary>
+    public static string ProjectsFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) is { Length: > 0 } documents ? documents
+        : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "GGS projects");
+
+    /// <summary>Opens the player's own copy of the finished example game, making it the first time.</summary>
+    public async Task<string?> OpenDemoAsync(string parent)
+    {
+        string folder = Path.Combine(parent, "tidewick-annex");
+        if (!Directory.Exists(folder))
+            try
+            {
+                // File by file, because saving a project leaves scripts to the user.
+                await Task.Run(() =>
+                {
+                    if (!Directory.Exists(DemoFolder)) throw new IOException("the example is missing. Reinstall GGS.");
+                    foreach (string file in Directory.EnumerateFiles(DemoFolder, "*", SearchOption.AllDirectories))
+                    {
+                        string to = Path.Combine(folder, Path.GetRelativePath(DemoFolder, file));
+                        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                        File.Copy(file, to);
+                    }
+                    File.WriteAllText(Path.Combine(folder, ".gitignore"), ProjectStore.WorkFolder + "/\n");
+                });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"The example could not be copied: {e.Message}"; }
+        return await OpenAsync(folder);
+    }
+
     private void Attach(string folder, EditSession session)
     {
         Close();
@@ -439,7 +468,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             NeedsCompiler = false;
             (Problems, Status) = ([], "The compiler is ready");
         }
-        catch (Exception e) when (e is ProjectException or IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or TaskCanceledException)
+        catch (Exception e) when (e is ProjectException or IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or TaskCanceledException
+            or InvalidOperationException or PlatformNotSupportedException or System.ComponentModel.Win32Exception) // the last one is "No" to Windows asking for permission
         {
             Status = "The compiler was not installed";
             Shell.Notify(e.Message, isError: true);
@@ -495,6 +525,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             {
                 if (await Shell.PickFolderAsync("Open a GGS project folder") is { } folder && await OpenAsync(folder) is { } error) Shell.Notify(error, isError: true);
             }, null, new(Key.O, ctrl)),
+            Example = new("Open the example game", "Play", async () => { if (await OpenDemoAsync(ProjectsFolder) is { } error) Shell.Notify(error, isError: true); }),
+            Guide = new("User guide", "Info", () => Shell.ShowGuide(), null, new(Key.F1)),
             Search = new("Search everything", "Search", () => Shell.ShowDialogAsync(new SearchDialog(this)), null, new(Key.K, ctrl)),
             Preferences = new("Preferences", "Settings", () => Shell.ShowDialogAsync(new PreferencesDialog(this)), null, new(Key.OemComma, ctrl)),
             ProjectDetails = new("Project details", "Pencil", () => Shell.ShowDialogAsync(new ProjectDialog(this)), Ready),
@@ -531,6 +563,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command Save { get; private set; } = null!;
     public Command New { get; private set; } = null!;
     public Command Open { get; private set; } = null!;
+    public Command Example { get; private set; } = null!;
+    public Command Guide { get; private set; } = null!;
     public Command Search { get; private set; } = null!;
     public Command Preferences { get; private set; } = null!;
     public Command ProjectDetails { get; private set; } = null!;

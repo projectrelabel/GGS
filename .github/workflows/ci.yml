@@ -45,6 +45,8 @@ jobs:
         run: dotnet test Ggs.slnx -c Release --no-build
       - name: Build the sample game
         run: dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll build samples/first-steps --out roms
+      - name: Export the demo
+        run: dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll export samples/tidewick-annex --out roms
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -55,3 +57,64 @@ jobs:
         with:
           name: screenshots-${{ matrix.os }}
           path: screenshots
+
+  # Packs GGS for Windows, installs it the way a user would, and checks that the installed copy works.
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Pack
+        run: ./pack.ps1
+      - name: Install
+        run: |
+          $setup = Get-ChildItem dist/*Setup.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '--silent' -Wait
+          $app = "$env:LOCALAPPDATA/GgsStudio/current"
+          foreach ($file in 'Ggs.App.exe', 'ggs.exe', 'ggs-emuhost.exe', 'LICENSE', 'THIRD_PARTY.md', 'starter/project.json', 'demo/project.json') {
+            if (-not (Test-Path "$app/$file")) { throw "$file was not installed" }
+          }
+      - name: Build the demo with the installed copy
+        run: |
+          $app = "$env:LOCALAPPDATA/GgsStudio/current"
+          & "$app/ggs.exe" toolchain install
+          if ($LASTEXITCODE) { throw 'The compiler was not installed' }
+          & "$app/ggs.exe" export "$app/demo" --out exported
+          if ($LASTEXITCODE) { throw 'The demo was not built' }
+          Get-ChildItem exported
+      - name: Start the installed studio
+        run: |
+          New-Item -ItemType Directory -Force windows | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) {
+            $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+            [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+            $picture.Save("$PWD/windows/$name.png")
+          }
+          Copy-Item -Recurse "$env:LOCALAPPDATA/GgsStudio/current/demo" project
+          foreach ($start in @{ name = 'welcome'; with = $null }, @{ name = 'demo'; with = "`"$PWD/project`"" }) {
+            $studio = if ($start.with) { Start-Process "$env:LOCALAPPDATA/GgsStudio/current/Ggs.App.exe" -ArgumentList $start.with -PassThru } else { Start-Process "$env:LOCALAPPDATA/GgsStudio/current/Ggs.App.exe" -PassThru }
+            Start-Sleep 15
+            $studio.Refresh()
+            if ($studio.HasExited) { throw "The studio stopped with code $($studio.ExitCode)" }
+            if (-not $studio.MainWindowTitle) { throw 'The studio has no window' }
+            $studio.MainWindowTitle
+            Shot $start.name
+            Stop-Process -Id $studio.Id
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshots
+          path: windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GGS-for-Windows
+          path: dist/*Setup.exe

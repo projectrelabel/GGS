@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "name": "Moth loft",
+  "tileset": "annex",
+  "legend": {
+    "#": "cap",
+    ",": "floor-joint",
+    ".": "floor",
+    "=": "brick",
+    "A": "brick-damp",
+    "B": "coping",
+    "C": "floor-worn",
+    "D": "door",
+    "E": "lamp",
+    "F": "lamp:y",
+    "G": "moth-a1",
+    "H": "moth-a1:x",
+    "I": "moth-a2",
+    "J": "moth-a2:x",
+    "K": "moth-b1",
+    "L": "moth-b1:x",
+    "M": "moth-b2",
+    "N": "moth-b2:x",
+    "O": "plate",
+    "P": "plate:x",
+    "Q": "plate:xy",
+    "R": "plate:y",
+    "T": "puddle",
+    "U": "stone",
+    "V": "stone-edge",
+    "W": "window",
+    "X": "window:x",
+    "Y": "window:xy",
+    "Z": "window:y",
+    "~": "water"
+  },
+  "tiles": [
+    "############################",
+    "#=GIJH==GIJH==GIJH===WX===A#",
+    "#=KMNL==KMNL==KMNL=A=ZY====#",
+    "#,.,.,.C.,.~~~~,.UU,.,.,.,.#",
+    "#.C.,.,.,.,~~~~.,==.,.,.,.,#",
+    "#,.,.VV,.,.~~~~,.,.,.,.,.,C#",
+    "#.,.,==.,.,~~~~.,.,.,C,.,.,#",
+    "#,.,.,.,.,.~~~~,C,.VV,.,.,.#",
+    "#.,.,.,.,.,~~~~.,T,==.,.,.,#",
+    "E,.,.,C,.,.~~~~,.,.,.,.,.,.#",
+    "FC,.,.,.,.,~~~~.,.,.T.,.,.,#",
+    "D,.T.,.,.,.~~~~,.,.,.,.,.C.#",
+    "D.,.,.,.,.,~~~~.,.,.C.,T,.,#",
+    "B,.,.,T,.,.~~~~C.OP,.,.,.,.#",
+    "#.,.,.,.,.C~~~~.,RQ.,.,.,.T#",
+    "#,.,.C.,.T.~~~~,.,.,.,.,.,.#",
+    "#.,.,.,.,.,~~~~.,.,.,.,.,.,#",
+    "#,.,.,.,.,.~~~~,.,.,.,.,C,.#",
+    "#.,.,.,.,.,~~~~.,.,C,.,.,.,#",
+    "#,.,.VV,.,.~~~~T.,.,.,.,.VV#",
+    "#.,.,==.,C,~~~~.,.,.,.,.,UU#",
+    "#VV,C,.,.,.~~~~,.VV,.,.,.UU#",
+    "#UU.,.,.,.,~~~~.,UU.,.,.,UU#",
+    "#BBBBBBBBBBBBBBBBBBBBBBBBBB#"
+  ],
+  "exits": [
+    {
+      "x": 0,
+      "y": 11,
+      "width": 1,
+      "height": 2,
+      "to": "lamp-gallery",
+      "toX": 20,
+      "toY": 17
+    }
+  ],
+  "objects": [
+    {
+      "name": "Mirror 1",
+      "kind": "mirror",
+      "x": 13,
+      "y": 19
+    },
+    {
+      "name": "Mirror 2",
+      "kind": "mirror-back",
+      "x": 21,
+      "y": 19
+    },
+    {
+      "name": "Float",
+      "kind": "float-mirror",
+      "x": 13,
+      "y": 9
+    },
+    {
+      "name": "Crate",
+      "kind": "crate",
+      "x": 7,
+      "y": 15
+    },
+    {
+      "name": "Wheel 1",
+      "kind": "wheel",
+      "x": 3,
+      "y": 5
+    },
+    {
+      "name": "Wheel 2",
+      "kind": "wheel",
+      "x": 25,
+      "y": 15
+    },
+    {
+      "name": "Moth left",
+      "kind": "moth-left",
+      "x": 1,
+      "y": 3
+    },
+    {
+      "name": "Moth right",
+      "kind": "moth-right",
+      "x": 3,
+      "y": 3
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Ditch",
+      "x": 11,
+      "y": 3,
+      "width": 4,
+      "height": 20
+    },
+    {
+      "name": "Plate",
+      "x": 17,
+      "y": 13,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "name": "Window",
+      "x": 21,
+      "y": 1,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 880,
+    "y": 0
+  },
+  "music": "gallery"
+}

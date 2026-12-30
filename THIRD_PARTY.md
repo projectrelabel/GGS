@@ -31,6 +31,7 @@ so it has its own permission notice at the top of each file: use it in any game,
 | Dock.Avalonia and its Fluent theme | 12.2.0 | MIT | |
 | Avalonia.AvaloniaEdit | 12.0.0 | MIT | |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | |
+| Velopack | 1.2.161 | MIT | Makes the installer. The installed app also holds its `Update.exe`, which GGS does not use yet |
 | Silk.NET.OpenAL | 2.23.0 | MIT | Connects GGS to OpenAL Soft |
 | OpenAL Soft (in Silk.NET.OpenAL.Soft.Native) | 1.23.1 | LGPL-2.0-or-later | Plays sound. A separate library file beside GGS, which you may replace with your own build |
 | xunit.v3, Microsoft.NET.Test.Sdk | see `Directory.Packages.props` | Apache-2.0, MIT | Tests only |

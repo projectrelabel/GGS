@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "name": "Coat room",
+  "tileset": "annex",
+  "legend": {
+    "#": "cap",
+    ",": "floor-joint",
+    ".": "floor",
+    "=": "brick",
+    "A": "book",
+    "B": "brick-damp",
+    "C": "clock",
+    "E": "clock-low",
+    "F": "clock-low:x",
+    "G": "clock:x",
+    "H": "coat-low",
+    "I": "coat-top",
+    "J": "coping",
+    "K": "desk",
+    "L": "floor-worn",
+    "M": "puddle",
+    "N": "stone",
+    "O": "stone-edge",
+    "P": "window",
+    "Q": "window:x",
+    "R": "window:xy",
+    "S": "shutter",
+    "T": "window:y"
+  },
+  "tiles": [
+    "####################",
+    "#==PQ=II=====CGB===#",
+    "#==TR=HHB====EF====#",
+    "#KA,.,.,.NN,.,L,.,.#",
+    "#.,.,.M.,NN.,.,.,.,#",
+    "#,.,L,.,.NN,.,.,.,.#",
+    "#.,.,.,.,NN.,.,.,.,#",
+    "#,.,.,.,.NN,.,.,.,.#",
+    "#.,.,.,.,=B.M.,.,.L=",
+    "#,.,.,.,.,.,.L.,.,.S",
+    "#.,.,.,.L.,.,.,M,.,S",
+    "#,.L.,.,.OO,.,.,.,.J",
+    "#.,.,.,.,NN.,.,.,.M#",
+    "#M.,.,.,.NN,.,.,.,.#",
+    "#.,.,.,.,NN.,.,.,L,#",
+    "#,.,M,.,.NN,L,.,.,.#",
+    "#.,.,.,L,NN.,.,.,.,#",
+    "#JJJJJJJJJJJJJJJJJJ#"
+  ],
+  "exits": [
+    {
+      "x": 19,
+      "y": 9,
+      "width": 1,
+      "height": 2,
+      "to": "ballast-store",
+      "toX": 2,
+      "toY": 13
+    }
+  ],
+  "objects": [
+    {
+      "name": "Crate",
+      "kind": "crate",
+      "x": 9,
+      "y": 9
+    },
+    {
+      "name": "Lever",
+      "kind": "lever",
+      "x": 15,
+      "y": 13
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Log",
+      "x": 1,
+      "y": 4,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "name": "Clock",
+      "x": 12,
+      "y": 3,
+      "width": 4,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 0,
+    "y": 0
+  },
+  "music": "night"
+}

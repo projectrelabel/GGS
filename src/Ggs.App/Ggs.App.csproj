@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><InvariantGlobalization>false</InvariantGlobalization>
     <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Assets/ggs.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -19,11 +20,16 @@
     <PackageReference Include="Dock.Serializer.SystemTextJson" />
     <PackageReference Include="Avalonia.AvaloniaEdit" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Velopack" />
     <PackageReference Include="Silk.NET.OpenAL" />
     <PackageReference Include="Silk.NET.OpenAL.Soft.Native" />
     <ProjectReference Include="../Ggs.Compiler/Ggs.Compiler.csproj" />
     <ProjectReference Include="../Ggs.Emulation/Ggs.Emulation.csproj" />
     <!-- The game that every new project starts from -->
     <Content Include="../../samples/first-steps/**" Exclude="**/.ggs/**" LinkBase="starter" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The finished example -->
+    <Content Include="../../samples/tidewick-annex/**" Exclude="**/.ggs/**" LinkBase="demo" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../LICENSE;../../THIRD_PARTY.md" CopyToOutputDirectory="PreserveNewest" />
+    <AvaloniaResource Include="../../docs/GUIDE.md" Link="Assets/GUIDE.md" />
   </ItemGroup>
 </Project>

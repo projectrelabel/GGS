@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Shutter",
+  "settings": {
+    "kind": "buzz",
+    "length": 40,
+    "volume": 11,
+    "from": 50,
+    "to": 58,
+    "rise": 4,
+    "fade": 14
+  }
+}

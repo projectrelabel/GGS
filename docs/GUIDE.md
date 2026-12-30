@@ -1,0 +1,124 @@
+# User guide
+
+GGS makes games for the Sega Game Gear and Master System. You draw rooms, add things to them, and say what happens in plain sentences. Nothing here needs code, but you can write C where you want to.
+
+## Your first puzzle, in ten minutes
+
+1. On the welcome screen, choose **New project**, give it a name, and choose **Create project**. The game is already playable.
+2. Press **Play**, or F5. The first time, GGS asks to download the free C compiler it needs. Choose **Download SDCC**, then press **Play** again.
+3. Walk with the arrow keys. The room has a door on the right. Close the play window.
+4. Choose **Add a room** in the room map at the bottom. The new room opens for editing, with walls round it.
+5. Under **Layers** on the left, choose **Objects**. Under **Add**, choose **Crate**, then click the floor. That crate can be pushed.
+6. Under **Add**, choose **Area**, and drag a box of 2 by 2 tiles on the floor. With the area still chosen, type a name such as Plate on the right.
+7. Click the crate, then choose **Make an event for it** on the right. It reads: when the crate moves onto the plate, say something. Type the words you want.
+8. Go back to **Rooms** and choose **Play from this room**, or press F6. Push the crate onto the plate.
+
+To let the player get to the new room, open the full map with Ctrl+M and drag from a room's dot to another room. This makes a door in both.
+
+## Finding your way
+
+- Ctrl+K searches everything: rooms, objects, events, music, and every action by name.
+- Ctrl+1 to Ctrl+6 go to Rooms, Sprites, Events, Music, Code and Build.
+- Ctrl+Z undoes and Ctrl+Y does it again. Code has its own undo.
+- Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time.
+- Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
+- Preferences also has light and dark themes, larger text, taller controls and less motion.
+
+## Rooms
+
+Choose **Tiles** under Layers to paint. The tools are Select, Paint, Fill, Rectangle and Erase, with the keys S, B, G, R and E. Right-click picks up the tile under the pointer. X and Y flip the tile you paint with.
+
+**Collision** shows where the player cannot walk. Most tiles know this already. Painting here makes an exception for one place.
+
+Under **Objects** you can add:
+
+- **Exits**, which lead to another room. Choose where to on the right.
+- **Areas**, which players cannot see. Events use them to know where something happens.
+- **Objects**, such as crates. **New kind of object** makes your own. Each kind can block the player, and can be pushed.
+
+The player's starting place is in one room. Drag the player to move it.
+
+**Reference image** lets you trace a sketch or a photo. Drop one on the room. It never goes into the game.
+
+Rooms can be up to 32 by 28 tiles. A Game Gear shows 20 by 18 tiles at a time and a Master System shows 32 by 24, so larger rooms scroll.
+
+## Sprites and tiles
+
+Draw with the pencil, line, rectangle and fill tools. Colour 0 is see-through in sprites.
+
+The two consoles have different colours: 4096 on the Game Gear and 64 on the Master System. Each colour in a palette has one value for each console, shown side by side. **Match the Game Gear colour** finds the closest one for the Master System.
+
+**Import a picture** turns a PNG into tiles or a sprite. You see the result before anything changes.
+
+## Events
+
+An event is a list of rules. Each rule says when something happens, what must be true, and what to do then. The panel on the right reads each rule back in plain words.
+
+- **When** is what starts it, such as the player walking into an area, an object moving onto one, or button 1 pressed in front of something.
+- **If** is optional. Every condition must be true.
+- **Then** is done in order: show words, change a tile, hide an object, play a sound, go to a room, save the game.
+
+A variable is a number from 0 to 255 that the game remembers. Use one for things like "how many plates are pressed".
+
+Three recipes:
+
+- **A door that opens.** Then: change the tile at the door's place to one that is not solid.
+- **Two plates at once.** Make a variable called plates. When a crate moves onto a plate, add 1. When it leaves, subtract 1. When a crate stops moving, if plates is equal to 2, open the door.
+- **A way to start a room again.** When button 2 is pressed, restart the room. A player who pushes a crate into a corner needs this.
+
+## Music and sounds
+
+Music has four channels: three for tones and one for noise. Click the piano or type letters to put notes in. Each instrument has a volume shape that you draw.
+
+A sound starts from one of eight examples, and nine settings change it. You hear every change.
+
+A sound borrows the third tone or the noise channel while it plays. Put the tune in the first two channels so that nothing important goes missing.
+
+Each room can have its own music, chosen on the right when nothing in the room is selected. VGM, VGZ and PSG files can be imported.
+
+## Code
+
+A script is a C file that belongs to you. An event can run any function in it that takes nothing and gives nothing back:
+
+```
+#include "ggs.h"
+
+void open_door(void) {
+  ggs_set_tile(19, 10, TILE_ANNEX_DOOR, 0);
+  ggs_play_sound(SOUND_DOOR);
+}
+```
+
+The panel on the right lists what the engine can do. **Names, as C** lists the names of your rooms, objects, areas, tiles, sounds and variables. **Events, as C** shows the code that GGS makes from your events. You can read it but not change it.
+
+## Playing and testing
+
+- F5 plays from the start. F6 plays from the room you are editing.
+- Shift+F5 plays on both consoles at once.
+- The keys are the arrows, Z for button 1, X for button 2 and Enter for Start or Pause.
+- In the play window, F8 freezes the game and F9 runs one frame.
+- You can watch variables change, set them, and stop the game when a chosen rule runs.
+
+The **Hardware budget** shows how much of the console the game uses. It warns you before something no longer fits, and says which room or sprite to change.
+
+The limit people meet first is sprites on a line: eight, each 8 pixels wide. The player and every object use two. So the player and three crates can stand in one row, and a fourth crate makes something flicker.
+
+## Finishing a game
+
+**Export the game**, or Ctrl+E, writes the `.gg` and `.sms` files, a report for making a cartridge, and a checklist for real consoles.
+
+An emulator is not a console. Try the files on real hardware before you make cartridges.
+
+## The example game
+
+**Open the example game**, on the welcome screen, gives you your own copy of Tidewick Annex. Its five rooms use everything in this guide:
+
+- **Coat room**: words, a lever and a door.
+- **Ballast store**: two plates, with a variable that counts them.
+- **Pump room**: a script that moves the water.
+- **Lamp gallery**: a script that follows a beam of light through mirrors.
+- **Moth loft**: all of these together.
+
+## Where things are kept
+
+A project is a folder of readable files: JSON for rooms and events, PNG for pictures, C for scripts. It works well with version control. The `.ggs` folder inside it holds temporary files, the last build and your test saves, and can be deleted while GGS is closed.

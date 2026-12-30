@@ -167,6 +167,18 @@ public sealed partial class MainWindow : Window, IShell
     public void Notify(string message, bool isError = false) =>
         _toasts?.Show(message, isError ? NotificationType.Error : NotificationType.Information, TimeSpan.FromSeconds(isError ? 8 : 4), showIcon: true, showClose: true);
 
+    private GuideWindow? _guide;
+    public void ShowGuide()
+    {
+        if (_guide is null)
+        {
+            _guide = new(Studio.Settings.Scale / 100.0);
+            _guide.Closed += (_, _) => _guide = null;
+            _guide.Show(this);
+        }
+        _guide.Activate();
+    }
+
     public void ShowPlayWindow(IReadOnlyList<PlaySession> sessions)
     {
         PlayWindow?.Close();

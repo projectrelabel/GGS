@@ -1,10 +1,18 @@
 # GGS
 
-A desktop studio for making Sega Game Gear and Master System games. In development.
+A desktop studio for making Sega Game Gear and Master System games. In development. **Nothing has been tested on a real console yet:** see [docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md).
 
 What works today is listed in [docs/STATUS.md](docs/STATUS.md). The plan is in [docs/PLAN.md](docs/PLAN.md).
 
 GGS is not connected with or endorsed by Sega.
+
+## Install it on Windows
+
+There is no public release yet. Each automated build of `main` makes an installer: open the newest run under Actions and download **GGS-for-Windows**. Or make one with `./pack.ps1`.
+
+The installer is not signed, so Windows may warn that it does not know the publisher. It installs for you only and asks for no permission. The first build then downloads the C compiler, SDCC, and Windows may ask for permission for that.
+
+Press F1 in the studio for the [user guide](docs/GUIDE.md). The finished example game, Tidewick Annex, opens from the welcome screen.
 
 ## Build it
 

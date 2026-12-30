@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "name": "The bell",
+  "rules": [
+    {
+      "when": {
+        "is": "button",
+        "button": "2"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "bell"
+        },
+        {
+          "is": "restart-room"
+        }
+      ]
+    }
+  ]
+}

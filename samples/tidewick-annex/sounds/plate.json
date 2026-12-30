@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "name": "Plate",
+  "settings": {
+    "kind": "tone",
+    "length": 10,
+    "volume": 12,
+    "from": 60,
+    "to": 53,
+    "fade": 6
+  }
+}

@@ -46,6 +46,7 @@ public static class EventCode
                     case "player-leaves": Edge($"ggs_player_in({Area(when)})", false); break;
                     case "object-enters": Edge($"ggs_object_in({Object(when)}, {Area(when)})", true); break;
                     case "object-leaves": Edge($"ggs_object_in({Object(when)}, {Area(when)})", false); break;
+                    case "object-stops": Edge($"ggs_objects[{Object(when)}].steps", false); break;
                     case "player-uses": If($"(ggs_pressed & GGS_BUTTON_1) && ggs_player_faces({Object(when)})"); break;
                     case "player-searches": If($"(ggs_pressed & GGS_BUTTON_1) && ggs_player_in({Area(when)})"); break;
                     case "button": If($"ggs_pressed & GGS_BUTTON_{when["button"]}"); break;
@@ -99,8 +100,7 @@ public static class EventCode
             {
                 var set = project.Tilesets[room!.Tileset];
                 var asked = ProjectStore.FindTile(set, p["tile"])!.Value;
-                var tile = d.Mapped[room.Tileset][asked.Index];
-                ushort entry = TileConverter.MapEntry(new(tile.Index, tile.FlipX ^ asked.FlipX, tile.FlipY ^ asked.FlipY));
+                ushort entry = d.MapEntry(room.Tileset, asked);
                 return $"  ggs_set_tile({p.Number("x")}, {p.Number("y")}, 0x{entry:X4}, {(set.Tiles[asked.Index].Solid ? 1 : 0)});  /* {Comment(p["tile"])} */\n";
             }
         }

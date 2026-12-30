@@ -1,0 +1,174 @@
+{
+  "format": 1,
+  "name": "Pump room",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "tide",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "25",
+          "y": "9",
+          "tile": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "25",
+          "y": "10",
+          "tile": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "at least",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "save"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "seen",
+          "value": "3"
+        },
+        {
+          "is": "say",
+          "text": "The pump room. The red wheels still move the tide: out, and in again."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "seen",
+          "compare": "less than",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Wheel 1"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "splash"
+        },
+        {
+          "is": "script",
+          "function": "turn_tide"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Wheel 2"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "splash"
+        },
+        {
+          "is": "script",
+          "function": "turn_tide"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Crate",
+        "trigger": "Plate"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-stops",
+        "object": "Crate"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "25",
+          "y": "9",
+          "tile": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "25",
+          "y": "10",
+          "tile": "door"
+        },
+        {
+          "is": "set",
+          "variable": "progress",
+          "value": "3"
+        },
+        {
+          "is": "save"
+        },
+        {
+          "is": "say",
+          "text": "The plate takes the weight. Beyond the water, a shutter lifts."
+        }
+      ],
+      "if": [
+        {
+          "is": "object-in",
+          "object": "Crate",
+          "trigger": "Plate"
+        },
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "less than",
+          "value": "3"
+        }
+      ]
+    }
+  ],
+  "room": "pump-room"
+}

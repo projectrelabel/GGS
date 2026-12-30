@@ -32,7 +32,7 @@ public static class Budget
         Add("Background tiles", data.BackgroundTiles, HardwareProfile.BackgroundTiles, $"{data.BackgroundTiles} of {HardwareProfile.BackgroundTiles}", () => TileAdvice(project, data));
         Add("Sprite tiles", data.SpriteTiles, HardwareProfile.SpriteTiles, $"{data.SpriteTiles} of {HardwareProfile.SpriteTiles}", () =>
         {
-            var used = project.Rooms.Values.SelectMany(r => r.Objects).Select(o => project.Objects[o.Kind].Sprite).Append(project.Settings.Player.Sprite).Distinct();
+            var used = GameData.KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k].Sprite).Append(project.Settings.Player.Sprite).Distinct();
             var (id, frames) = used.Select(s => (s, project.Sprites[s].Animations.Values.SelectMany(a => a).Distinct().Count())).MaxBy(x => x.Item2);
             return $"\"{id}\" has the most frames, {frames}, and each takes 4 tiles. Take out some steps, or let two objects share one sprite.";
         });
@@ -94,7 +94,7 @@ public static class Budget
             int n = Count(used.Select(i => project.Tilesets[id].Tiles[i].Pixels));
             lines.Add(new($"Colours, {id}", n, 16, $"{n} of 16"));
         }
-        int s = Count(project.Rooms.Values.SelectMany(r => r.Objects).Select(o => project.Objects[o.Kind].Sprite).Append(project.Settings.Player.Sprite).Distinct().SelectMany(i => project.Sprites[i].Frames).Select(f => f.RemoveAll(v => v == 0)));
+        int s = Count(GameData.KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k].Sprite).Append(project.Settings.Player.Sprite).Distinct().SelectMany(i => project.Sprites[i].Frames).Select(f => f.RemoveAll(v => v == 0)));
         lines.Add(new("Colours, sprites", s, 15, $"{s} of 15"));
         return lines.ToImmutable();
     }

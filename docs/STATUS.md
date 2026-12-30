@@ -58,6 +58,24 @@ Limits by design, for now:
 Known limits:
 - Sound was checked by measuring it, never by ear. The library that plays it was tried on Linux, writing to a file. It has not been heard on a Windows PC.
 
-## Not tested
+## M5 Demo and polish: done, apart from checks that need a person
 
-Real hardware. No claim is made about it.
+Works, checked by automated tests:
+- Tidewick Annex, five rooms with music, sounds, saving and three C scripts. A test plays it from start to end in an emulator on both consoles. Button 2 puts any room back, so no puzzle can be spoiled for good.
+- The welcome screen opens your own copy of it.
+- A user guide inside the studio, on F1.
+- A Windows installer. The automated build installs it on Windows, builds the demo with the installed copy, and starts the studio.
+- New for events and scripts: "an object stops moving", and names for tiles, areas and kinds of object in C.
+
+How the demo was made: its files are in the studio's own project format and open, edit and build there. They were written directly, with small programs for the pictures, not drawn by hand in the studio's editors.
+
+Limits:
+- The installer is not signed, so Windows may warn about it. GGS does not look for updates.
+- There is no installer for macOS or Linux.
+
+## Needs a person
+
+- Real consoles. Nothing is claimed about them. The checks are in [HARDWARE_TEST.md](HARDWARE_TEST.md).
+- Listening to the music and sounds.
+- Whether painting feels smooth on a Windows PC.
+- Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.

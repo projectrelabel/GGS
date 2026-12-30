@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "name": "Ballast store",
+  "tileset": "annex",
+  "legend": {
+    "#": "cap",
+    ",": "floor-joint",
+    ".": "floor",
+    "=": "brick",
+    "A": "brick-damp",
+    "B": "coping",
+    "C": "floor-worn",
+    "D": "door",
+    "E": "moth-a1",
+    "F": "moth-a1:x",
+    "G": "moth-a2",
+    "H": "moth-a2:x",
+    "I": "moth-b1",
+    "J": "moth-b1:x",
+    "K": "moth-b2",
+    "L": "moth-b2:x",
+    "M": "plate",
+    "N": "plate:x",
+    "O": "plate:xy",
+    "P": "plate:y",
+    "Q": "puddle",
+    "R": "stone",
+    "S": "shutter",
+    "T": "stone-edge",
+    "U": "window",
+    "V": "window:x",
+    "W": "window:xy",
+    "X": "window:y"
+  },
+  "tiles": [
+    "####################",
+    "#==EGHF======UVA===#",
+    "#==IKLJ=A====XW====#",
+    "#,.,.C.RR,.,.,.Q.,.#",
+    "#.,.,.,RR.,.,.,.,.,#",
+    "#,.,.,.RRMN,.,.,.,Q#",
+    "#Q,.,.,RRPO.,.,.,.,#",
+    "#,.,.,.RRTT,.TT,.,.#",
+    "#.,.Q.,===A.,==.,.,#",
+    "#,.,C,.,.,.,.,.TT,.#",
+    "#.,.,.,Q,.,.,.,==.,#",
+    "#,.,.,.TTTT,.,.,.,.#",
+    "=.,.,.,RR==.,.,.,.C=",
+    "D,.,.,.RRMN,.C.,.,.S",
+    "D.,.,.,==PO.,Q,.,.,S",
+    "B,.C.,.,.,.,.,.,.,.B",
+    "#.,.,.,.,.,.,.,.Q.,#",
+    "#BBBBBBBBBBBBBBBBBB#"
+  ],
+  "exits": [
+    {
+      "x": 0,
+      "y": 13,
+      "width": 1,
+      "height": 2,
+      "to": "coat-room",
+      "toX": 16,
+      "toY": 9
+    },
+    {
+      "x": 19,
+      "y": 13,
+      "width": 1,
+      "height": 2,
+      "to": "pump-room",
+      "toX": 2,
+      "toY": 9
+    }
+  ],
+  "objects": [
+    {
+      "name": "Crate 1",
+      "kind": "crate",
+      "x": 3,
+      "y": 7
+    },
+    {
+      "name": "Crate 2",
+      "kind": "crate",
+      "x": 3,
+      "y": 11
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Plate 1",
+      "x": 9,
+      "y": 5,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "name": "Plate 2",
+      "x": 9,
+      "y": 13,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 220,
+    "y": 0
+  },
+  "music": "night"
+}

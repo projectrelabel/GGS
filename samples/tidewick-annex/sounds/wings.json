@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "name": "Wings",
+  "settings": {
+    "kind": "hiss",
+    "length": 9,
+    "volume": 7,
+    "from": 70,
+    "to": 60,
+    "rise": 3,
+    "fade": 5,
+    "times": 3
+  }
+}

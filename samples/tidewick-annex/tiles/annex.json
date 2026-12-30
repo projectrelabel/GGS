@@ -1,0 +1,142 @@
+{
+  "format": 1,
+  "image": "annex.png",
+  "palette": "annex",
+  "tiles": [
+    {
+      "name": "floor"
+    },
+    {
+      "name": "floor-joint"
+    },
+    {
+      "name": "floor-worn"
+    },
+    {
+      "name": "puddle"
+    },
+    {
+      "name": "brick",
+      "solid": true
+    },
+    {
+      "name": "brick-damp",
+      "solid": true
+    },
+    {
+      "name": "cap",
+      "solid": true
+    },
+    {
+      "name": "coping",
+      "solid": true
+    },
+    {
+      "name": "stone",
+      "solid": true
+    },
+    {
+      "name": "stone-edge",
+      "solid": true
+    },
+    {
+      "name": "door"
+    },
+    {
+      "name": "shutter",
+      "solid": true
+    },
+    {
+      "name": "plate"
+    },
+    {
+      "name": "ditch"
+    },
+    {
+      "name": "water",
+      "solid": true
+    },
+    {
+      "name": "float"
+    },
+    {
+      "name": "float-sunk",
+      "solid": true
+    },
+    {
+      "name": "window",
+      "solid": true
+    },
+    {
+      "name": "window-lit",
+      "solid": true
+    },
+    {
+      "name": "lamp",
+      "solid": true
+    },
+    {
+      "name": "lens",
+      "solid": true
+    },
+    {
+      "name": "lens-lit",
+      "solid": true
+    },
+    {
+      "name": "beam-top"
+    },
+    {
+      "name": "beam-side"
+    },
+    {
+      "name": "desk",
+      "solid": true
+    },
+    {
+      "name": "book",
+      "solid": true
+    },
+    {
+      "name": "coat-top",
+      "solid": true
+    },
+    {
+      "name": "coat-low",
+      "solid": true
+    },
+    {
+      "name": "clock",
+      "solid": true
+    },
+    {
+      "name": "clock-low",
+      "solid": true
+    },
+    {
+      "name": "pipe",
+      "solid": true
+    },
+    {
+      "name": "moth-a1",
+      "solid": true
+    },
+    {
+      "name": "moth-a2",
+      "solid": true
+    },
+    {
+      "name": "moth-b1",
+      "solid": true
+    },
+    {
+      "name": "moth-b2",
+      "solid": true
+    },
+    {},
+    {},
+    {},
+    {},
+    {}
+  ]
+}

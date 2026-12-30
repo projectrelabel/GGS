@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Tide",
+  "settings": {
+    "kind": "hiss",
+    "length": 70,
+    "volume": 10,
+    "from": 72,
+    "to": 58,
+    "rise": 14,
+    "fade": 40
+  }
+}

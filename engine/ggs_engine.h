@@ -27,7 +27,7 @@ typedef struct {
 
 typedef struct {
   unsigned char x, y;           /* place in pixels, top left */
-  unsigned char kind;
+  unsigned char kind;           /* scripts may change it, using the KIND_ names */
   unsigned char way;            /* direction it is sliding, as for facing */
   unsigned char steps;          /* pixels left to slide */
   unsigned char hidden;
@@ -97,6 +97,7 @@ unsigned char ggs_random(void);         /* 0 to 255 */
 void ggs_say(const char *words);        /* wraps, and waits for button 1 after every two lines */
 void ggs_wait(unsigned int frames);     /* 60 frames are a second */
 void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned char solid);
+unsigned char ggs_is_solid(unsigned char x, unsigned char y);   /* a tile that stops the player */
 void ggs_move_object(unsigned char object, unsigned char x, unsigned char y);
 void ggs_show_object(unsigned char object, unsigned char shown);
 void ggs_go_to(unsigned char room, unsigned char x, unsigned char y);

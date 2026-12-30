@@ -1,0 +1,226 @@
+{
+  "format": 1,
+  "name": "Moth loft",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "tide",
+          "value": "1"
+        },
+        {
+          "is": "set",
+          "variable": "weight",
+          "value": "0"
+        },
+        {
+          "is": "hide-object",
+          "object": "Moth left"
+        },
+        {
+          "is": "hide-object",
+          "object": "Moth right"
+        },
+        {
+          "is": "script",
+          "function": "start_light"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "save"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "seen",
+          "value": "5"
+        },
+        {
+          "is": "say",
+          "text": "The moth loft. They sleep along the wall, each as wide as a door."
+        },
+        {
+          "is": "say",
+          "text": "The lamp wants a weight on its plate. The red float in the channel wants high water."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "seen",
+          "compare": "less than",
+          "value": "5"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Wheel 1"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "splash"
+        },
+        {
+          "is": "script",
+          "function": "turn_tide"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Wheel 2"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "splash"
+        },
+        {
+          "is": "script",
+          "function": "turn_tide"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "button",
+        "button": "1"
+      },
+      "then": [
+        {
+          "is": "script",
+          "function": "turn_mirror"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Crate",
+        "trigger": "Plate"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "weight",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-leaves",
+        "object": "Crate",
+        "trigger": "Plate"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "weight",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-stops",
+        "object": "Crate"
+      },
+      "then": [
+        {
+          "is": "script",
+          "function": "light"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "timer",
+        "seconds": "1"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "Light fills the big window. You step under it, and undo the latch."
+        },
+        {
+          "is": "play-music",
+          "song": "dawn"
+        },
+        {
+          "is": "script",
+          "function": "free_moths"
+        },
+        {
+          "is": "say",
+          "text": "One. Two. Three. They go out over the water, slow as breath."
+        },
+        {
+          "is": "say",
+          "text": "Behind them the sky is turning grey. You write in the log: all quiet."
+        },
+        {
+          "is": "say",
+          "text": "The end. Thank you for keeping watch."
+        },
+        {
+          "is": "erase-save"
+        },
+        {
+          "is": "set",
+          "variable": "progress",
+          "value": "0"
+        },
+        {
+          "is": "set",
+          "variable": "seen",
+          "value": "0"
+        },
+        {
+          "is": "set",
+          "variable": "started",
+          "value": "0"
+        },
+        {
+          "is": "go-to",
+          "room": "coat-room",
+          "x": "5",
+          "y": "7"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "lit",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    }
+  ],
+  "room": "moth-loft"
+}

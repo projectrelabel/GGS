@@ -1,0 +1,308 @@
+{
+  "format": 1,
+  "name": "Ballast store",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "plates",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "13",
+          "tile": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "14",
+          "tile": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "at least",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "save"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "seen",
+          "value": "2"
+        },
+        {
+          "is": "say",
+          "text": "The ballast store. Two plates in the floor want weight, both at once."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "seen",
+          "compare": "less than",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Crate 1",
+        "trigger": "Plate 1"
+      },
+      "then": [
+        {
+          "is": "add",
+          "variable": "plates",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-leaves",
+        "object": "Crate 1",
+        "trigger": "Plate 1"
+      },
+      "then": [
+        {
+          "is": "subtract",
+          "variable": "plates",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Crate 1",
+        "trigger": "Plate 2"
+      },
+      "then": [
+        {
+          "is": "add",
+          "variable": "plates",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-leaves",
+        "object": "Crate 1",
+        "trigger": "Plate 2"
+      },
+      "then": [
+        {
+          "is": "subtract",
+          "variable": "plates",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Crate 2",
+        "trigger": "Plate 1"
+      },
+      "then": [
+        {
+          "is": "add",
+          "variable": "plates",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-leaves",
+        "object": "Crate 2",
+        "trigger": "Plate 1"
+      },
+      "then": [
+        {
+          "is": "subtract",
+          "variable": "plates",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Crate 2",
+        "trigger": "Plate 2"
+      },
+      "then": [
+        {
+          "is": "add",
+          "variable": "plates",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-leaves",
+        "object": "Crate 2",
+        "trigger": "Plate 2"
+      },
+      "then": [
+        {
+          "is": "subtract",
+          "variable": "plates",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-stops",
+        "object": "Crate 1"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "13",
+          "tile": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "14",
+          "tile": "door"
+        },
+        {
+          "is": "set",
+          "variable": "progress",
+          "value": "2"
+        },
+        {
+          "is": "save"
+        },
+        {
+          "is": "say",
+          "text": "Both plates sink. Something hums behind the wall, and the shutter lifts."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "plates",
+          "compare": "equal to",
+          "value": "2"
+        },
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "less than",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-stops",
+        "object": "Crate 2"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "13",
+          "tile": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "14",
+          "tile": "door"
+        },
+        {
+          "is": "set",
+          "variable": "progress",
+          "value": "2"
+        },
+        {
+          "is": "save"
+        },
+        {
+          "is": "say",
+          "text": "Both plates sink. Something hums behind the wall, and the shutter lifts."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "plates",
+          "compare": "equal to",
+          "value": "2"
+        },
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "less than",
+          "value": "2"
+        }
+      ]
+    }
+  ],
+  "room": "ballast-store"
+}

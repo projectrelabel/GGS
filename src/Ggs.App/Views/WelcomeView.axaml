@@ -10,6 +10,14 @@
       <Button Classes="primary" Command="{Binding New}">New project</Button>
       <Button Command="{Binding Open}">Open project</Button>
     </StackPanel>
+    <StackPanel Spacing="8">
+      <TextBlock Classes="title" Text="See how it is done" />
+      <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Tidewick Annex is a finished game in five rooms. You get your own copy to play and take apart." />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Name="Example" Command="{Binding Example}">Open the example game</Button>
+        <Button Classes="quiet" Command="{Binding Guide}">User guide</Button>
+      </StackPanel>
+    </StackPanel>
     <StackPanel Spacing="8" Name="RecentPanel">
       <TextBlock Classes="title" Text="Recent" />
       <StackPanel Name="RecentList" Spacing="4" />

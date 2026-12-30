@@ -22,6 +22,18 @@ public sealed record GameData(
     public string Letters { get; init; } = "";
     public int BackgroundTiles => TilesetBytes.Count == 0 ? 0 : TilesetBytes.Values.Max() / HardwareProfile.BytesPerTile + Letters.Length;
 
+    /// <summary>A tile as the console's screen map holds it.</summary>
+    public ushort MapEntry(string tileset, Cell cell)
+    {
+        var tile = Mapped[tileset][cell.Index];
+        return TileConverter.MapEntry(new(tile.Index, tile.FlipX ^ cell.FlipX, tile.FlipY ^ cell.FlipY));
+    }
+
+    /// <summary>What scripts call a tile.</summary>
+    public static string TileName(string tileset, string tile) => Shout($"TILE_{tileset}_{tile}");
+    /// <summary>A name in capitals, with anything C cannot take turned into underscores.</summary>
+    public static string Shout(string name) => string.Concat(name.Select(c => char.IsAsciiLetterOrDigit(c) ? char.ToUpperInvariant(c) : '_'));
+
     public static GameData Convert(Project project, Target target, bool measureOnly = false)
     {
         var blocks = new List<DataBlock>();
@@ -41,6 +53,9 @@ public sealed record GameData(
             foreach (var sheet in project.Events.Values)
                 if (sheet.Room is not null && project.Rooms[sheet.Room].Tileset == id)
                     used.UnionWith(sheet.Rules.SelectMany(r => r.Then).Where(p => p.Is == "set-tile").Select(p => ProjectStore.FindTile(project.Tilesets[id], p["tile"])!.Value.Index));
+            // Tiles that scripts name, such as TILE_ANNEX_WATER.
+            for (int i = 0; i < tiles.Length; i++)
+                if (tiles[i].Name is { } name && TileName(id, name) is var macro && project.Scripts.Values.Any(text => System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{macro}\b"))) used.Add(i);
             mapped[id] = [.. tiles.Select((t, i) => used.Contains(i) ? pool.Add(t.Pixels) : default)];
             if (!measureOnly && pool.Tiles.Count + letters.Length > HardwareProfile.BackgroundTiles)
                 throw new ProjectException(new(Severity.Error, "GGS220",
@@ -72,7 +87,7 @@ public sealed record GameData(
         }
 
         // Only kinds that a room uses are worth their space.
-        var (spriteBytes, frames, objects) = ConvertSprites(measureOnly, project, project.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind).Distinct().Order(StringComparer.Ordinal));
+        var (spriteBytes, frames, objects) = ConvertSprites(measureOnly, project, KindsIn(project));
         blocks.Add(new("sprites", "Sprites", spriteBytes, [("ggs_sprite_tiles", "unsigned char", 0)]));
         var songs = Used(project, "SONG_", project.Songs.Keys, "play-music", "song", project.Rooms.Values.Select(r => r.Music));
         var sounds = Used(project, "SOUND_", project.Sounds.Keys, "play-sound", "sound", []);
@@ -80,6 +95,11 @@ public sealed record GameData(
         foreach (string id in sounds) blocks.Add(new($"sound_{C(id)}", $"Sound \"{id}\"", Tune.Of(project.Sounds[id]).Bytes, [($"sound_{C(id)}", "unsigned char", 0)]));
         return new(target, project, BankAllocator.Plan(blocks), roomIds, tilesetIds, sizes, spriteBytes.Length / HardwareProfile.BytesPerTile, frames, objects) { Mapped = mapped, Letters = letters, SongIds = songs, Sounds = [.. sounds.Select(s => new SoundData(s, Tune.Of(project.Sounds[s]).Channels))] };
     }
+
+    /// <summary>The kinds of object that a room holds, or that a script names, such as KIND_CRATE.</summary>
+    public static IEnumerable<string> KindsIn(Project project) => project.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind)
+        .Concat(project.Objects.Keys.Where(id => project.Scripts.Values.Any(text => System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{KindName(id)}\b")))).Distinct().Order(StringComparer.Ordinal);
+    public static string KindName(string kind) => Shout($"KIND_{kind}");
 
     /// <summary>The music and sounds that a room, an event or a script plays. Others take no space.</summary>
     private static ImmutableArray<string> Used(Project project, string prefix, IEnumerable<string> ids, string action, string field, IEnumerable<string?> more)
@@ -175,6 +195,10 @@ public static class CodeGenerator
         for (int i = 0; i < d.Project.Variables.Length; i++) s.Append($"#define VAR_{GameData.C(d.Project.Variables[i].Name).ToUpperInvariant()} ggs_vars[{i}]\n");
         s.Append($"#define ggs_var_count {Math.Max(1, d.Project.Variables.Length)}\nextern const unsigned char ggs_var_starts[];\n\n");
         foreach (var (name, index) in ObjectNames(d)) s.Append($"#define {name} {index}\n");
+        for (int i = 0; i < d.Objects.Length; i++) s.Append($"#define {GameData.KindName(d.Objects[i].Kind)} {i}\n");
+        foreach (var (name, value) in Unique(d.RoomIds.SelectMany(id => d.Project.Rooms[id].Triggers.Select(t => ($"AREA_{id}_{t.Name}", $"{t.X}, {t.Y}, {t.Width}, {t.Height}"))))) s.Append($"#define {name} {value}\n");
+        foreach (var (name, value) in Unique(d.TilesetIds.SelectMany(id => d.Project.Tilesets[id].Tiles.Select((t, i) => (t.Name, Index: i)).Where(t => t.Name is not null)
+            .Select(t => (GameData.TileName(id, t.Name!), $"0x{d.MapEntry(id, new(t.Index)):X4}"))))) s.Append($"#define {name} {value}\n");
         for (int i = 0; i < d.SongIds.Length; i++) s.Append($"#define SONG_{GameData.C(d.SongIds[i]).ToUpperInvariant()} {i}\n");
         for (int i = 0; i < d.Sounds.Length; i++) s.Append($"#define SOUND_{GameData.C(d.Sounds[i].Id).ToUpperInvariant()} {i}\n");
         s.Append($"#define ggs_has_sound {(d.SongIds.IsEmpty && d.Sounds.IsEmpty ? 0 : 1)}\nextern const ggs_song ggs_songs[];\nextern const ggs_sound ggs_sounds[];\n");
@@ -189,8 +213,11 @@ public static class CodeGenerator
     }
 
     /// <summary>Names for scripts, such as OBJECT_PORCH_CRATE_1. Names that would clash after tidying are left out.</summary>
-    private static IEnumerable<(string Name, int Index)> ObjectNames(GameData d) =>
-        d.RoomIds.SelectMany(id => d.Project.Rooms[id].Objects.Select((o, i) => (Name: "OBJECT_" + string.Concat($"{id}_{o.Name}".Select(c => char.IsAsciiLetterOrDigit(c) ? char.ToUpperInvariant(c) : '_')), Index: i)))
+    private static IEnumerable<(string Name, int Value)> ObjectNames(GameData d) =>
+        Unique(d.RoomIds.SelectMany(id => d.Project.Rooms[id].Objects.Select((o, i) => ($"OBJECT_{id}_{o.Name}", i))));
+
+    private static IEnumerable<(string Name, T Value)> Unique<T>(IEnumerable<(string Name, T Value)> names) =>
+        names.Select(n => (Name: GameData.Shout(n.Name), n.Value))
             .GroupBy(n => n.Name).Where(g => g.Count() == 1).Select(g => g.First());
 
     /// <summary>The darkest and lightest colours for words. Entry 0 is left out because sprites show through it.</summary>

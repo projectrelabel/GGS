@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "name": "Mirror /",
+  "sprite": "mirror",
+  "solid": true,
+  "pushable": false
+}

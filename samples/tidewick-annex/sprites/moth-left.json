@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "image": "moth-left.png",
+  "palette": "people",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "idle": [
+      "#0",
+      "#1"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "name": "Mirror",
+  "settings": {
+    "kind": "tone",
+    "length": 12,
+    "volume": 10,
+    "from": 79,
+    "to": 86,
+    "fade": 8
+  }
+}

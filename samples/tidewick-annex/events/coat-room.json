@@ -1,0 +1,281 @@
+{
+  "format": 1,
+  "name": "Coat room",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "load"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "started",
+          "compare": "equal to",
+          "value": "0"
+        },
+        {
+          "is": "has-save"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "started",
+          "value": "1"
+        },
+        {
+          "is": "set",
+          "variable": "clock",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "9",
+          "tile": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "10",
+          "tile": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "at least",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "save"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "seen",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "Tidewick Annex, ten past two in the morning."
+        },
+        {
+          "is": "say",
+          "text": "The sea got in, and the power went out. Something large is asleep upstairs."
+        },
+        {
+          "is": "say",
+          "text": "Walk into a crate to push it. Button 1 uses what you face."
+        },
+        {
+          "is": "say",
+          "text": "Button 2 rings the bell, and puts the room back as it was."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "seen",
+          "compare": "less than",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Lever"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "blip"
+        },
+        {
+          "is": "say",
+          "text": "The lever is up already."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "at least",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Lever"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "9",
+          "tile": "door"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "10",
+          "tile": "door"
+        },
+        {
+          "is": "set",
+          "variable": "progress",
+          "value": "1"
+        },
+        {
+          "is": "save"
+        },
+        {
+          "is": "say",
+          "text": "The shutter grinds up. Cold air, and the smell of the sea."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "progress",
+          "compare": "less than",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Log"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "The log, in your own hand:"
+        },
+        {
+          "is": "say",
+          "text": "\"The moths came in with the fog. They go to any light. Show them the big window before dawn, and they will leave by themselves.\""
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Clock"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "bell"
+        },
+        {
+          "is": "erase-save"
+        },
+        {
+          "is": "set",
+          "variable": "progress",
+          "value": "0"
+        },
+        {
+          "is": "set",
+          "variable": "seen",
+          "value": "0"
+        },
+        {
+          "is": "set",
+          "variable": "started",
+          "value": "0"
+        },
+        {
+          "is": "restart-room"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "clock",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Clock"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "clock",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "Ten past two. Wind it again, and the whole night starts over."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "clock",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-leaves",
+        "trigger": "Clock"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "clock",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "coat-room"
+}

@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "name": "Floating mirror",
+  "sprite": "float-mirror",
+  "solid": true,
+  "pushable": false
+}
