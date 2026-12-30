@@ -35,12 +35,16 @@
     </DockPanel>
     <v:ArtSide IsVisible="{Binding IsSprites}" />
     <v:EventsSide IsVisible="{Binding IsEvents}" />
+    <v:MusicSide IsVisible="{Binding IsMusic}" />
     <v:CodeSide IsVisible="{Binding IsCode}" />
     <DockPanel Margin="{DynamicResource PanelPadding}" IsVisible="{Binding IsBuild}">
       <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
       <StackPanel Spacing="8">
         <Button HorizontalAlignment="Stretch" Command="{Binding Build}" ToolTip.Tip="{Binding Build.Tip}">Build ROM</Button>
         <TextBlock Classes="body muted" TextWrapping="Wrap">Builds a ROM file for the console chosen at the top of the window.</TextBlock>
+        <Button HorizontalAlignment="Stretch" Command="{Binding Export}" ToolTip.Tip="{Binding Export.Tip}" Margin="0 8 0 0">Export the game</Button>
+        <TextBlock Classes="body muted" TextWrapping="Wrap">Writes the finished ROM for every console, a report about each, and a checklist for real hardware.</TextBlock>
+        <Button HorizontalAlignment="Stretch" Command="{Binding PlayBoth}" ToolTip.Tip="{Binding PlayBoth.Tip}" Margin="0 8 0 0">Play on both consoles</Button>
       </StackPanel>
     </DockPanel>
   </Panel>

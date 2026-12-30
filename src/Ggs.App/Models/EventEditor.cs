@@ -128,6 +128,17 @@ public sealed class EventEditor(Studio studio) : ObservableObject
                 p = p with { Variables = [new("counter")] };
                 part = part.With("variable", "counter");
             }
+            // In the same way, the first sound or tune an event asks for is made on the spot.
+            if (kind.Fields.Any(f => f.Type == FieldType.Sound) && p.Sounds.IsEmpty)
+            {
+                p = p with { Sounds = p.Sounds.Add("blip", Core.Sound.SoundEffect.Starters[0]) };
+                part = part.With("sound", "blip");
+            }
+            if (kind.Fields.Any(f => f.Type == FieldType.Song) && p.Songs.IsEmpty)
+            {
+                p = p with { Songs = p.Songs.Add("music", SongEdit.New("New music")) };
+                part = part.With("song", "music");
+            }
             var sheet = p.Events[id];
             return p with { Events = p.Events.SetItem(id, sheet with { Rules = sheet.Rules.SetItem(rule, place(sheet.Rules[rule], part)) }) };
         });
@@ -171,6 +182,8 @@ public sealed class EventEditor(Studio studio) : ObservableObject
             FieldType.Room => [.. p.Rooms.Select(r => (r.Key, r.Value.Name))],
             FieldType.Tile => room is null ? [] : [.. p.Tilesets[room.Tileset].Tiles.Select((t, i) => (t.Name ?? $"#{i}", t.Name ?? $"Tile {i}"))],
             FieldType.Compare => [.. EventCatalogue.Comparisons.Select(c => Same(c.Words))],
+            FieldType.Sound => [.. p.Sounds.Select(s => (s.Key, s.Value.Name))],
+            FieldType.Song => [.. p.Songs.Select(s => (s.Key, s.Value.Name))],
             FieldType.Button => [Same("1"), Same("2")],
             FieldType.Script => [.. EventCatalogue.FunctionsIn(p).Select(Same)],
             _ => [],
@@ -185,7 +198,10 @@ public sealed class EventEditor(Studio studio) : ObservableObject
         get
         {
             if (Sheet is not { } sheet) return "";
-            string Say(EventPart p) => p.Is == "go-to" && studio.Project.Rooms.TryGetValue(p["room"], out var to) ? EventCatalogue.Describe(p.With("room", to.Name)) : EventCatalogue.Describe(p);
+            string Say(EventPart p) => EventCatalogue.Describe(
+                p.Is == "go-to" && studio.Project.Rooms.TryGetValue(p["room"], out var to) ? p.With("room", to.Name)
+                : p.Is == "play-music" && studio.Project.Songs.TryGetValue(p["song"], out var song) ? p.With("song", song.Name)
+                : p.Is == "play-sound" && studio.Project.Sounds.TryGetValue(p["sound"], out var sound) ? p.With("sound", sound.Name) : p);
             return string.Join("\n\n", sheet.Rules.Select(r =>
                 $"When {Say(r.When)}{(r.If.IsEmpty ? "" : $", if {string.Join(" and ", r.If.Select(Say))}")}, " + (r.Then.IsEmpty ? "nothing happens yet." : string.Join(", then ", r.Then.Select(Say)) + (r.Then[^1].Is == "say" ? "" : "."))));
         }

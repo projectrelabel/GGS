@@ -96,6 +96,9 @@
       <SolidColorBrush x:Key="ScrimBrush" Color="#66000000" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
+  <!-- Piano keys look the same in both themes. -->
+  <SolidColorBrush x:Key="PianoWhiteBrush" Color="#F1F2F5" />
+  <SolidColorBrush x:Key="PianoBlackBrush" Color="#1A1C21" />
 
   <!-- Fonts -->
   <FontFamily x:Key="UiFont">avares://Ggs.App/Assets/Fonts#Inter</FontFamily>

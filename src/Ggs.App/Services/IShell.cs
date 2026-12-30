@@ -7,9 +7,11 @@ public interface IShell
 {
     Task<string?> PickFolderAsync(string title);
     Task<(string Name, byte[] Bytes)?> PickPictureAsync(string title);
+    Task<(string Name, byte[] Bytes)?> PickFileAsync(string title, string kind, IReadOnlyList<string> patterns);
     Task<byte[]?> ReadClipboardPictureAsync();
     Task<Answer> AskAsync(string title, string message, string yes, string? no = null, bool danger = false);
     Task ShowDialogAsync(object model);
     void Notify(string message, bool isError = false);
-    void ShowPlayWindow(Models.PlaySession session);
+    /// <summary>One game, or the same one on both consoles.</summary>
+    void ShowPlayWindow(IReadOnlyList<Models.PlaySession> sessions);
 }

@@ -84,8 +84,8 @@ internal sealed class Workbench : Factory
 
     private void Rename()
     {
-        if (Find(d => d.Id == Left).FirstOrDefault() is { } left) left.Title = _studio.Section switch { Section.Rooms => _studio.Rooms.ShowObjects ? "Things" : "Tiles", Section.Sprites => "Art", var other => other.ToString() };
-        if (Find(d => d.Id == Right).FirstOrDefault() is { } right) right.Title = _studio.Section switch { Section.Sprites => "Colours", Section.Events => "In plain words", Section.Code => "Help", _ => "Inspector" };
+        if (Find(d => d.Id == Left).FirstOrDefault() is { } left) left.Title = _studio.Section switch { Section.Rooms => _studio.Rooms.ShowObjects ? "Things" : "Tiles", Section.Sprites => "Art", Section.Music => "Music and sounds", var other => other.ToString() };
+        if (Find(d => d.Id == Right).FirstOrDefault() is { } right) right.Title = _studio.Section switch { Section.Sprites => "Colours", Section.Events => "In plain words", Section.Code => "Help", Section.Music => "Sound", _ => "Inspector" };
     }
 
     public void Reset() => Show(CreateLayout());

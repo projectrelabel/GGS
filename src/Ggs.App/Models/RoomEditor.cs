@@ -308,6 +308,19 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         get => HasRoom ? TilesetNames.ToList().IndexOf(Room.Tileset) : -1;
         set { if (HasRoom && value >= 0 && value < TilesetNames.Count && value != TilesetIndex) studio.Edit("Use other tiles", p => ArtEdit.ChangeTileset(p, RoomId, TilesetNames[value])); }
     }
+    private Kept _music;
+    private string[] SongIds => studio.IsOpen ? [.. studio.Project.Songs.Keys] : [];
+    public IReadOnlyList<string> MusicNames => _music.Of(["Keep what is playing", "Silence", .. SongIds.Select(id => studio.Project.Songs[id].Name)]);
+    public int MusicIndex
+    {
+        get => !HasRoom ? -1 : Room.Music switch { null => 0, Core.Room.Silence => 1, var id => Array.IndexOf(SongIds, id) is >= 0 and var i ? i + 2 : -1 };
+        set
+        {
+            if (!HasRoom || value < 0 || value >= MusicNames.Count || value == MusicIndex) return;
+            string? music = value switch { 0 => null, 1 => Core.Room.Silence, _ => SongIds[value - 2] };
+            studio.Edit("Change the room's music", p => p.EditRoom(RoomId, r => r with { Music = music }));
+        }
+    }
     public bool HasObject => Placed is not null;
     public bool HasArea => AreaChosen is not null;
     public string ObjectName { get => Placed?.Name ?? ""; set { if (Placed is not null && value is not null) studio.Edit("Rename the object", p => ProjectEdit.RenameObject(p, RoomId, Chosen.Index, value.Trim()), $"object-name-{Chosen}"); } }

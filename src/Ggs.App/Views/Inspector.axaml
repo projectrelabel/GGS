@@ -93,6 +93,8 @@
           <TextBox Text="{Binding RoomName}" MaxLength="40" AutomationProperties.Name="Room name" />
           <TextBlock Classes="muted" Text="Tiles" />
           <ComboBox ItemsSource="{Binding TilesetNames}" SelectedIndex="{Binding TilesetIndex}" AutomationProperties.Name="Tiles of the room" />
+          <TextBlock Classes="muted" Text="Music" />
+          <ComboBox ItemsSource="{Binding MusicNames}" SelectedIndex="{Binding MusicIndex}" AutomationProperties.Name="Music of the room" />
           <TextBlock Classes="muted" Text="Size in tiles" />
           <Grid ColumnDefinitions="*,8,*">
             <u:NumericIntUpDown Value="{Binding RoomWidth}" Minimum="4" Maximum="32" InnerLeftContent="Wide" AutomationProperties.Name="Width in tiles" />
@@ -104,6 +106,7 @@
     </ScrollViewer>
     <v:ArtInspector IsVisible="{Binding IsSprites}" />
     <v:EventsReading IsVisible="{Binding IsEvents}" />
+    <v:MusicInspector IsVisible="{Binding IsMusic}" />
     <v:CodeHelp IsVisible="{Binding IsCode}" />
     <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="8" IsVisible="{Binding IsBuild}">
       <TextBlock Classes="title" Text="Project" />

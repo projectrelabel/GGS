@@ -19,6 +19,8 @@
     <PackageReference Include="Dock.Serializer.SystemTextJson" />
     <PackageReference Include="Avalonia.AvaloniaEdit" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Silk.NET.OpenAL" />
+    <PackageReference Include="Silk.NET.OpenAL.Soft.Native" />
     <ProjectReference Include="../Ggs.Compiler/Ggs.Compiler.csproj" />
     <ProjectReference Include="../Ggs.Emulation/Ggs.Emulation.csproj" />
     <!-- The game that every new project starts from -->

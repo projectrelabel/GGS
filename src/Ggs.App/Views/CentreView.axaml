@@ -49,6 +49,7 @@
     </DockPanel>
     <v:ArtView IsVisible="{Binding IsSprites}" />
     <v:EventsView IsVisible="{Binding IsEvents}" />
+    <v:MusicView IsVisible="{Binding IsMusic}" />
     <v:CodeView IsVisible="{Binding IsCode}" />
     <!-- Build -->
     <ScrollViewer IsVisible="{Binding IsBuild}">
@@ -68,6 +69,13 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+        <Border Classes="note" IsVisible="{Binding Exported, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="title" Text="Exported" />
+            <SelectableTextBlock Classes="body" TextWrapping="Wrap" Text="{Binding Exported}" />
+            <TextBlock Classes="body muted" TextWrapping="Wrap" Text="GGS has tried these in an emulator only. The checklist says what to look at on a real console." />
+          </StackPanel>
+        </Border>
         <StackPanel Spacing="8" IsVisible="{Binding ReportText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
           <TextBlock Classes="heading" Text="Last ROM" />
           <SelectableTextBlock Classes="code" Text="{Binding ReportText}" TextWrapping="Wrap" />

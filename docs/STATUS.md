@@ -16,7 +16,7 @@ Works, checked by tests that use the real window with mouse and keys, and by loo
 - Exits and the player's start: draw, move, and choose where an exit leads.
 - Reference image: opacity, scale, position, crop, lock, hide, snap, over or under. It never reaches the ROM.
 - Room strip and full map: move rooms, connect them, play from any of them.
-- Play (F5) and Play from this room (F6) build in the background and run the game in its own window, without sound.
+- Play (F5) and Play from this room (F6) build in the background and run the game in its own window.
 - Problems are explained and lead back to their room.
 - Search with Ctrl+K, dark and light themes, 100 to 200% scale, two densities, dockable panels.
 
@@ -30,8 +30,6 @@ Works, checked by tests that use the real window and build the result. Other tes
 - C scripts in their own files, which only ever hold what the user typed. Mistakes lead to the right line. The C made from events can be read.
 - Hardware budget, always in view. Tests check that it equals the real build. It names the room or sprite to change when something is close to a limit.
 
-Not ready, and switched off in the app: music. Events cannot play sounds or save yet.
-
 Limits by design, for now:
 - Sprites are 16x16, and all of them share the player's 16 colours.
 - Objects go back to their places whenever a room is entered, so a pushing puzzle can always be started again.
@@ -40,6 +38,25 @@ Limits by design, for now:
 Known limits:
 - 60 frames a second while painting is not confirmed. On the test machine, which has no graphics card, a brush step takes about 10 ms plus about 17 ms for the test display itself. It needs a check on a Windows PC.
 - Dragging panels, and choosing, dropping or pasting a reference picture through the desktop, have been built but not tried on a real desktop.
+
+## M4 Complete: done
+
+Works, checked by tests that use the real window, and by running games in an emulator on both consoles:
+- Music in a four-channel tracker: piano keys to click, letters to type, instruments with a drawn volume shape, copy and paste, patterns in any order, and a loop.
+- Sound effects made from nine settings or eight starting points. Every change is heard at once.
+- VGM, VGZ and PSG files come in as music or sounds.
+- Events and scripts play sounds, change the music and save. Each room can choose its music.
+- Saved games use the cartridge's memory and keep two copies, so losing power in the middle of a save goes back to the one before.
+- Play: watch and change variables, freeze, run one frame, and stop when a chosen rule or script function runs.
+- Play on both consoles at once, side by side.
+- Export writes the ROMs, a build report with size, mapper, save type, checksum and SHA-256, and a checklist for real hardware. The command line does the same with `ggs export`.
+
+Limits by design, for now:
+- The game stops at a whole rule or function, not at a line of C. The compiler moves lines around, so a line could not be trusted.
+- A sound effect borrows the music's third tone, or its noise, while it plays.
+
+Known limits:
+- Sound was checked by measuring it, never by ear. The library that plays it was tried on Linux, writing to a file. It has not been heard on a Windows PC.
 
 ## Not tested
 

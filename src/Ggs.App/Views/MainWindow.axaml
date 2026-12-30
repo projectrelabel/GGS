@@ -49,7 +49,7 @@
               <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsRooms}">Rooms</RadioButton>
               <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsSprites}">Sprites</RadioButton>
               <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsEvents}">Events</RadioButton>
-              <Panel DockPanel.Dock="Top" ToolTip.Tip="The music editor is not ready yet"><RadioButton Classes="nav" GroupName="Section" IsEnabled="False">Music</RadioButton></Panel>
+              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsMusic}">Music</RadioButton>
               <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsCode}">Code</RadioButton>
               <RadioButton Classes="nav" DockPanel.Dock="Bottom" GroupName="Section" IsChecked="{Binding IsBuild}">Build</RadioButton>
             </DockPanel>

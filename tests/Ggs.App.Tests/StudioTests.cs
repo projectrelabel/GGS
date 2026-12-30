@@ -25,12 +25,15 @@ internal sealed class Desk : IAsyncDisposable
     public RoomEditor Rooms => Studio.Rooms;
     public string Folder => Studio.Folder!;
     public RoomCanvas Canvas => Get<RoomCanvas>();
+    /// <summary>The loudest sample of every piece of sound sent out.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<int> Heard { get; private init; } = [];
 
     public static async Task<Desk> OpenAsync(Action<AppSettings>? settings = null, bool project = true)
     {
         var s = new AppSettings();
         settings?.Invoke(s);
-        var desk = new Desk { Window = new MainWindow(new Studio(s)) };
+        var heard = new System.Collections.Concurrent.ConcurrentQueue<int>();
+        var desk = new Desk { Heard = heard, Window = new MainWindow(new Studio(s, () => new Ear(heard))) };
         desk.Window.Show();
         if (project) Assert.Null(await desk.Studio.CreateAsync("Tide house", desk._folder, [Target.GameGear, Target.MasterSystem]));
         desk.Settle();
@@ -93,6 +96,39 @@ internal sealed class Desk : IAsyncDisposable
         await Task.Delay(50);
         try { Directory.Delete(_folder, true); } catch (IOException) { }
     }
+}
+
+/// <summary>Sound output that remembers what it was given and takes no time to play it.</summary>
+internal sealed class Ear(System.Collections.Concurrent.ConcurrentQueue<int> heard) : ISoundStream
+{
+    private int _waiting;
+    public int Waiting => _waiting == 0 ? 0 : _waiting--;
+    public void Add(ReadOnlySpan<short> samples, int channels)
+    {
+        int loudest = 0;
+        foreach (short s in samples) loudest = Math.Max(loudest, Math.Abs((int)s));
+        heard.Enqueue(loudest);
+        _waiting++;
+    }
+    public void Clear() => _waiting = 0;
+    public void Dispose() { }
+}
+
+/// <summary>The real window, except that it knows which file or folder would be picked.</summary>
+internal sealed class Picker(IShell real) : IShell
+{
+    public (string, byte[])? File { get; init; }
+    public string? Folder { get; init; }
+    public Answer? Answer { get; init; }
+    public List<string> Told { get; } = [];
+    public Task<string?> PickFolderAsync(string title) => Task.FromResult(Folder);
+    public Task<(string Name, byte[] Bytes)?> PickPictureAsync(string title) => Task.FromResult(File);
+    public Task<(string Name, byte[] Bytes)?> PickFileAsync(string title, string kind, IReadOnlyList<string> patterns) => Task.FromResult(File);
+    public Task<byte[]?> ReadClipboardPictureAsync() => real.ReadClipboardPictureAsync();
+    public Task<Answer> AskAsync(string title, string message, string yes, string? no = null, bool danger = false) => Answer is { } a ? Task.FromResult(a) : real.AskAsync(title, message, yes, no, danger);
+    public Task ShowDialogAsync(object model) => real.ShowDialogAsync(model);
+    public void Notify(string message, bool isError = false) { Told.Add(message); real.Notify(message, isError); }
+    public void ShowPlayWindow(IReadOnlyList<PlaySession> sessions) => real.ShowPlayWindow(sessions);
 }
 
 public class StudioTests

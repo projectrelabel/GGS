@@ -46,4 +46,6 @@ The `.gg` and `.sms` files go to `samples/first-steps/.ggs/out`.
 | `native/emuhost` | The emulator helper (Gearsystem) |
 | `samples` | Example projects |
 
+To write finished ROMs with a build report and a hardware checklist, use `export` in place of `build`. They go to an `export` folder in the project, or where `--out` says.
+
 Licence: GPL-3.0-or-later. Other software used is in [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -107,6 +107,12 @@ public sealed partial class MainWindow : Window, IShell
         return files.Count == 0 ? null : (files[0].Name, await ReadAsync(files[0]));
     }
 
+    public async Task<(string Name, byte[] Bytes)?> PickFileAsync(string title, string kind, IReadOnlyList<string> patterns)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new() { Title = title, FileTypeFilter = [new(kind) { Patterns = patterns }] });
+        return files.Count == 0 ? null : (files[0].Name, await ReadAsync(files[0]));
+    }
+
     internal static async Task<byte[]> ReadAsync(IStorageFile file)
     {
         await using var stream = await file.OpenReadAsync();
@@ -161,10 +167,10 @@ public sealed partial class MainWindow : Window, IShell
     public void Notify(string message, bool isError = false) =>
         _toasts?.Show(message, isError ? NotificationType.Error : NotificationType.Information, TimeSpan.FromSeconds(isError ? 8 : 4), showIcon: true, showClose: true);
 
-    public void ShowPlayWindow(PlaySession session)
+    public void ShowPlayWindow(IReadOnlyList<PlaySession> sessions)
     {
         PlayWindow?.Close();
-        PlayWindow = new PlayWindow(session);
+        PlayWindow = new PlayWindow(sessions, Studio.StopPoints);
         PlayWindow.Closed += (sender, _) => { if (PlayWindow == sender) PlayWindow = null; };
         PlayWindow.Show(this);
     }

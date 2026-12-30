@@ -10,7 +10,7 @@ using Ggs.Emulation;
 
 namespace Ggs.App.Models;
 
-public enum Section { Rooms, Sprites, Events, Code, Build }
+public enum Section { Rooms, Sprites, Events, Music, Code, Build }
 
 /// <summary>The open project and everything that can be done with it as a whole.</summary>
 public sealed partial class Studio : ObservableObject, IDisposable
@@ -19,13 +19,17 @@ public sealed partial class Studio : ObservableObject, IDisposable
     private Project? _recovered;
     private Task _recoveryWrite = Task.CompletedTask;
     private CancellationTokenSource? _build;
+    private readonly Func<ISoundStream?> _sound;
 
-    public Studio(AppSettings settings)
+    /// <param name="sound">Where previews and games are heard. The computer's own sound output unless a test gives another.</param>
+    public Studio(AppSettings settings, Func<ISoundStream?>? sound = null)
     {
         Settings = settings;
+        _sound = sound ?? SoundOut.Open;
         Rooms = new RoomEditor(this);
         Art = new ArtEditor(this);
         Events = new EventEditor(this);
+        Music = new MusicEditor(this, _sound);
         Code = new CodeEditor(this);
         Commands = CreateCommands();
         _recoveryTimer = new(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => KeepRecoveryCopy());
@@ -37,6 +41,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public RoomEditor Rooms { get; }
     public ArtEditor Art { get; }
     public EventEditor Events { get; }
+    public MusicEditor Music { get; }
     public CodeEditor Code { get; }
     public ImmutableArray<Command> Commands { get; }
 
@@ -46,14 +51,15 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public bool IsOpen => Session is not null;
     public string ProjectName => Session?.Project.Settings.Name ?? "GGS";
     public string WindowTitle => Session is null ? "GGS" : $"{ProjectName}{(Session.IsChanged ? "*" : "")} - GGS";
-    public string Context => Session is null ? "" : Section switch { Section.Rooms => Rooms.RoomName, Section.Sprites => Art.Id, Section.Events => Events.SheetName, Section.Code => Code.Title, _ => "Build" };
+    public string Context => Session is null ? "" : Section switch { Section.Rooms => Rooms.RoomName, Section.Sprites => Art.Id, Section.Events => Events.SheetName, Section.Music => Music.Name, Section.Code => Code.Title, _ => "Build" };
     public string SavedText => Session is null ? "" : Session.IsChanged ? "Not saved yet" : "Saved";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsSprites), nameof(IsEvents), nameof(IsCode), nameof(IsBuild), nameof(Context))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsSprites), nameof(IsEvents), nameof(IsMusic), nameof(IsCode), nameof(IsBuild), nameof(Context))]
     public partial Section Section { get; set; }
     public bool IsRooms { get => Section == Section.Rooms; set { if (value) Section = Section.Rooms; } }
     public bool IsSprites { get => Section == Section.Sprites; set { if (value) Section = Section.Sprites; } }
     public bool IsEvents { get => Section == Section.Events; set { if (value) Section = Section.Events; } }
+    public bool IsMusic { get => Section == Section.Music; set { if (value) Section = Section.Music; } }
     public bool IsCode { get => Section == Section.Code; set { if (value) Section = Section.Code; } }
     public bool IsBuild { get => Section == Section.Build; set { if (value) Section = Section.Build; } }
 
@@ -73,6 +79,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     [ObservableProperty] public partial string Status { get; set; } = "Not built yet";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(StatusIsGood), nameof(StatusIsBad))] public partial bool? BuildWorked { get; set; }
     [ObservableProperty] public partial bool IsBuilding { get; set; }
+    /// <summary>Says what the last export wrote and where.</summary>
+    [ObservableProperty] public partial string Exported { get; private set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsUntried))] public partial string ReportText { get; set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsUntried))] public partial bool NeedsCompiler { get; set; }
     public bool HasProblems => !Problems.IsEmpty;
@@ -182,8 +190,11 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         _build?.Cancel();
         _recoveryTimer.Stop();
+        Music.Stop();
+        StopPoints.Clear();
         if (Session is not null) { Session.Changed -= OnSessionChanged; Session.GroupEnded -= OnGroupEnded; }
         (Folder, Session, _report, _reported, Budget) = (null, null, null, null, []);
+        Exported = "";
         (Problems, BuildWorked, Status, ReportText) = ([], null, "Not built yet", "");
     }
 
@@ -199,6 +210,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
             _behind ??= new(before);
             if (IsRooms) Rooms.Draw();
             else if (IsSprites) Art.Draw();
+            else if (IsMusic) Music.Draw();
             return;
         }
         RefreshAll(before);
@@ -227,6 +239,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         if (IsSprites) Art.Refresh();
         if (IsEvents) Events.Refresh();
+        if (IsMusic) Music.Refresh();
     }
 
     /// <summary>Tells the window that the room or section on screen changed.</summary>
@@ -298,7 +311,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     // ---- Building and playing
 
     /// <summary>Builds without blocking the window. A newer build replaces one that is still running.</summary>
-    public async Task<BuildResult?> BuildAsync(Project? from = null)
+    /// <param name="for">The console to build for, if not the one chosen at the top of the window.</param>
+    public async Task<BuildResult?> BuildAsync(Project? from = null, Target? @for = null)
     {
         if (Session is null || Folder is not { } folder) return null;
         if (!await Code.WriteAsync()) return null;
@@ -321,7 +335,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
                 return null;
             }
             var progress = new Progress<string>(text => { if (_build == mine && IsBuilding) Status = text; });
-            var target = Target;
+            var target = @for ?? Target;
             var result = await Task.Run(() => new GameBuilder(tools).BuildAsync(project, target, Path.Combine(folder, ProjectStore.WorkFolder), progress, mine.Token), mine.Token);
             if (!result.Succeeded)
             {
@@ -358,18 +372,61 @@ public sealed partial class Studio : ObservableObject, IDisposable
         }
     }
 
-    public async Task PlayAsync(string? fromRoom = null)
+    /// <summary>Where games stop to be looked at, kept from one play to the next.</summary>
+    public HashSet<string> StopPoints { get; } = [];
+
+    /// <param name="both">Runs the game on both consoles at once, side by side.</param>
+    public async Task PlayAsync(string? fromRoom = null, bool both = false)
     {
         if (Session is null) return;
         Session.EndGroup();
         var project = fromRoom is null ? Project : ProjectEdit.StartIn(Project, fromRoom);
-        if (await BuildAsync(project) is not { Rom: { } rom, Target: var target }) return;
+        Music.Stop();
+        var builds = new List<BuildResult>();
+        // The console chosen at the top comes last, so that the report on screen is about that one.
+        foreach (var target in both ? [.. Project.Settings.Targets.OrderBy(t => t == Target)] : new[] { Target })
+        {
+            if (await BuildAsync(project, target) is not { Succeeded: true } built) return;
+            builds.Add(built);
+        }
+        string saves = Path.Combine(Folder!, ProjectStore.WorkFolder, "saves");
+        var sessions = new List<PlaySession>();
         try
         {
-            var emulator = await EmulatorSession.StartAsync(rom, target);
-            Shell.ShowPlayWindow(new PlaySession(emulator, target, ProjectName));
+            foreach (var build in builds.OrderBy(b => b.Target))
+            {
+                var emulator = await EmulatorSession.StartAsync(build.Rom!, build.Target);
+                sessions.Add(new(emulator, build, project, _sound(), Path.Combine(saves, build.Target == Target.GameGear ? "gg.sav" : "sms.sav")));
+            }
+            Shell.ShowPlayWindow([.. sessions]);
         }
-        catch (EmulatorException e) { Shell.Notify(e.Message, isError: true); }
+        catch (EmulatorException e)
+        {
+            foreach (var session in sessions) await session.DisposeAsync();
+            Shell.Notify(e.Message, isError: true);
+        }
+    }
+
+    /// <summary>Builds every console's ROM and writes it, with its report and a list of things to check on a real console.</summary>
+    public async Task ExportAsync()
+    {
+        if (Session is null) return;
+        Session.EndGroup();
+        var project = Project;
+        var builds = new List<BuildResult>();
+        foreach (var target in project.Settings.Targets.OrderBy(t => t == Target))
+        {
+            if (await BuildAsync(project, target) is not { Succeeded: true } built) return;
+            builds.Add(built);
+        }
+        if (await Shell.PickFolderAsync("Choose where to put the game") is not { } folder) return;
+        try
+        {
+            var files = await Task.Run(() => GameExport.Write(project, builds, folder));
+            Exported = $"{string.Join(", ", files.Select(Path.GetFileName))} are in {folder}.";
+            Section = Section.Build;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Shell.Notify($"The game could not be exported: {e.Message}", isError: true); }
     }
 
     public async Task InstallCompilerAsync()
@@ -406,6 +463,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
         else if (problem.File is { } tiles && tiles.StartsWith("tiles/", StringComparison.Ordinal) && IsOpen && Project.Tilesets.ContainsKey(Path.GetFileNameWithoutExtension(tiles))) { Section = Section.Sprites; Art.Open(Path.GetFileNameWithoutExtension(tiles), true); }
         else if (problem.File is { } events && events.StartsWith("events/", StringComparison.Ordinal) && IsOpen) Events.Open(Path.GetFileNameWithoutExtension(events));
         else if (problem.File is { } script && script.StartsWith("scripts/", StringComparison.Ordinal) && IsOpen) Code.Open(Path.GetFileNameWithoutExtension(script), problem.Line);
+        else if (problem.File is { } tune && IsOpen && tune.StartsWith("music/", StringComparison.Ordinal) && Project.Songs.ContainsKey(Path.GetFileNameWithoutExtension(tune))) Music.Open(Path.GetFileNameWithoutExtension(tune), false);
+        else if (problem.File is { } noise && IsOpen && noise.StartsWith("sounds/", StringComparison.Ordinal) && Project.Sounds.ContainsKey(Path.GetFileNameWithoutExtension(noise))) Music.Open(Path.GetFileNameWithoutExtension(noise), true);
         else if (problem.File == ProjectStore.ProjectFile && IsOpen)
         {
             Rooms.Open(Project.Settings.Player.Room);
@@ -424,6 +483,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
         return
         [
             Play = new("Play", "Play", () => PlayAsync(), Ready, new(Key.F5)),
+            PlayBoth = new("Play on both consoles", "Play", () => PlayAsync(both: true), () => IsOpen && Project.Settings.Targets.Length > 1, new(Key.F5, KeyModifiers.Shift)),
+            Export = new("Export the game", "Export", ExportAsync, Ready, new(Key.E, ctrl)),
             PlayHere = new("Play from this room", "Flag", () => PlayAsync(Rooms.RoomId), Ready, new(Key.F6)),
             Build = new("Build ROM", "Build", async () => { if (await BuildAsync() is { Succeeded: true }) Section = Section.Build; }, Ready, new(Key.B, ctrl)),
             Undo = new("Undo", "Undo", () => Session!.Undo(), () => Session?.CanUndo == true && Section != Section.Code, new(Key.Z, ctrl)),
@@ -449,6 +510,10 @@ public sealed partial class Studio : ObservableObject, IDisposable
             new("Go to sprites and tiles", "Sprites", () => Section = Section.Sprites, Ready, new(Key.D2, ctrl)),
             new("Import a picture as tiles or a sprite", "Import", () => { Section = Section.Sprites; return Art.ImportAsync(); }, Ready),
             new("Go to events", "Events", () => Section = Section.Events, Ready, new(Key.D3, ctrl)),
+            new("Go to music", "Music", () => Section = Section.Music, Ready, new(Key.D4, ctrl)),
+            new("New music", "Plus", Music.NewSong, Ready),
+            new("New sound", "Plus", () => Music.NewSound(), Ready),
+            new("Import music or a sound", "Import", () => Music.ImportAsync(), Ready),
             new("Go to code", "Code", () => Section = Section.Code, Ready, new(Key.D5, ctrl)),
             new("Go to build", "Build", () => Section = Section.Build, Ready, new(Key.D6, ctrl)),
             new("New event", "Plus", () => Events.Add(Rooms.RoomId), Ready),
@@ -457,6 +522,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     }
 
     public Command Play { get; private set; } = null!;
+    public Command PlayBoth { get; private set; } = null!;
+    public Command Export { get; private set; } = null!;
     public Command PlayHere { get; private set; } = null!;
     public Command Build { get; private set; } = null!;
     public Command Undo { get; private set; } = null!;
@@ -473,6 +540,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         if (oldValue == Section.Code) _ = Code.WriteAsync();
         if (newValue == Section.Code) Code.Load();
+        if (oldValue == Section.Music) Music.Stop();
         RefreshSection();
         RefreshCommands();
     }
@@ -488,5 +556,6 @@ public sealed partial class Studio : ObservableObject, IDisposable
     {
         _recoveryTimer.Stop();
         _build?.Cancel();
+        Music.Dispose();
     }
 }

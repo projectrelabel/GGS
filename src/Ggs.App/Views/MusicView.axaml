@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:u="https://irihi.tech/ursa"
+             x:Class="Ggs.App.Views.MusicView" x:DataType="m:Studio">
+  <Panel DataContext="{Binding Music}">
+    <DockPanel IsVisible="{Binding HasAnything}">
+      <Border DockPanel.Dock="Top" Classes="bar">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="danger" Click="Delete">Delete</Button>
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
+            <TextBox Name="TuneName" Text="{Binding Name}" MaxLength="40" Width="140" AutomationProperties.Name="Name" />
+            <Button Name="Listen" Classes="outline" Click="Toggle" Content="{Binding PlayText}" MinWidth="76" ToolTip.Tip="Hear it from the start. In the tracks, Space plays from the cursor." />
+            <CheckBox VerticalAlignment="Center" IsVisible="{Binding !IsSound}" IsChecked="{Binding Repeats}">Repeat</CheckBox>
+          </StackPanel>
+          <TextBlock Classes="muted number" Text="{Binding LengthText}" VerticalAlignment="Center" Margin="8 0" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LengthText}" />
+        </DockPanel>
+      </Border>
+      <Panel>
+        <!-- Tracks -->
+        <DockPanel IsVisible="{Binding HasTracks}">
+          <Border DockPanel.Dock="Top" Classes="bar">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top" Margin="8 0 0 0">
+                <Button Classes="icon quiet" Click="Earlier" IsEnabled="{Binding CanMoveBack}" ToolTip.Tip="Move this pattern earlier" AutomationProperties.Name="Move this pattern earlier"><c:Icon Kind="ArrowLeft" /></Button>
+                <Button Classes="icon quiet" Click="Later" IsEnabled="{Binding CanMoveOn}" ToolTip.Tip="Move this pattern later" AutomationProperties.Name="Move this pattern later"><c:Icon Kind="ArrowRight" /></Button>
+                <Button Classes="outline" Content="Add">
+                  <Button.Flyout>
+                    <MenuFlyout>
+                      <MenuItem Header="An empty pattern" Click="AddPattern" />
+                      <MenuItem Header="A copy of this one, to change" Click="CopyPattern" />
+                      <MenuItem Header="This one again" Click="RepeatPattern" />
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+                <Button Classes="icon quiet" Click="RemoveStep" IsEnabled="{Binding CanRemoveStep}" ToolTip.Tip="Take this pattern out" AutomationProperties.Name="Take this pattern out"><c:Icon Kind="Delete" /></Button>
+              </StackPanel>
+              <TextBlock Classes="muted" Text="Plays" VerticalAlignment="Top" Margin="8 6 8 0" />
+              <WrapPanel Name="Order" ItemSpacing="4" LineSpacing="4" />
+            </DockPanel>
+          </Border>
+          <Border DockPanel.Dock="Bottom" Classes="keys" Padding="12 8">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Spacing="4" Margin="16 0 0 0">
+                <TextBlock Classes="muted" Text="Octave" />
+                <u:NumericIntUpDown Value="{Binding Octave}" Minimum="2" Maximum="6" Width="72" ToolTip.Tip="Minus and plus change it too" AutomationProperties.Name="Octave" />
+              </StackPanel>
+              <c:PianoStrip Name="Piano" AutomationProperties.Name="Piano keys" />
+            </DockPanel>
+          </Border>
+          <c:TrackCanvas Name="Tracks" />
+        </DockPanel>
+        <!-- A sound -->
+        <ScrollViewer IsVisible="{Binding HasSettings}">
+          <Grid Margin="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="608" /></Grid.ColumnDefinitions><StackPanel Spacing="12">
+            <c:SoundShape Name="Shape" AutomationProperties.Name="Pitch and volume over time" />
+            <Grid ColumnDefinitions="130,220" ColumnSpacing="12">
+              <TextBlock Classes="muted" Text="Kind" VerticalAlignment="Center" />
+              <ComboBox Grid.Column="1" SelectedIndex="{Binding KindIndex}" AutomationProperties.Name="Kind">
+                <ComboBoxItem>Tone</ComboBoxItem>
+                <ComboBoxItem>Hiss</ComboBoxItem>
+                <ComboBoxItem>Buzz</ComboBoxItem>
+              </ComboBox>
+            </Grid>
+            <Grid ColumnDefinitions="130,*,56" ColumnSpacing="12">
+            <TextBlock Classes="muted" Text="Length" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="1" Maximum="180" SmallChange="1" LargeChange="17" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Length}" AutomationProperties.Name="Length" />
+            <TextBlock Grid.Column="2" Classes="number" Text="{Binding LengthOfOne}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+            <Grid ColumnDefinitions="130,*,56" ColumnSpacing="12">
+            <TextBlock Classes="muted" Text="Volume" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="0" Maximum="15" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Volume}" AutomationProperties.Name="Volume" />
+            <TextBlock Grid.Column="2" Classes="number" Text="{Binding Volume}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+            <Grid ColumnDefinitions="130,*,56" ColumnSpacing="12">
+            <TextBlock Classes="muted" Text="Pitch at the start" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="45" Maximum="96" SmallChange="1" LargeChange="12" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding From}" AutomationProperties.Name="Pitch at the start" />
+            <TextBlock Grid.Column="2" Classes="number" Text="{Binding FromText}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+            <Grid ColumnDefinitions="130,*,56" ColumnSpacing="12">
+            <TextBlock Classes="muted" Text="Pitch at the end" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="45" Maximum="96" SmallChange="1" LargeChange="12" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding To}" AutomationProperties.Name="Pitch at the end" />
+            <TextBlock Grid.Column="2" Classes="number" Text="{Binding ToText}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+            <Grid ColumnDefinitions="130,*,56" ColumnSpacing="12">
+            <TextBlock Classes="muted" Text="Jump half way" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="-24" Maximum="24" SmallChange="1" LargeChange="4" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Jump}" AutomationProperties.Name="Jump half way" />
+            <TextBlock Grid.Column="2" Classes="number" Text="{Binding Jump}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+            <Grid ColumnDefinitions="130,*,56" ColumnSpacing="12">
+            <TextBlock Classes="muted" Text="Waver" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="0" Maximum="50" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Waver}" AutomationProperties.Name="Waver" />
+            <TextBlock Grid.Column="2" Classes="number" Text="{Binding Waver}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+            <Grid ColumnDefinitions="130,*,56" ColumnSpacing="12">
+            <TextBlock Classes="muted" Text="Rise" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="0" Maximum="60" SmallChange="1" LargeChange="6" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Rise}" AutomationProperties.Name="Rise" />
+            <TextBlock Grid.Column="2" Classes="number" Text="{Binding Rise}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+            <Grid ColumnDefinitions="130,*,56" ColumnSpacing="12">
+            <TextBlock Classes="muted" Text="Fade" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="0" Maximum="60" SmallChange="1" LargeChange="6" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Fade}" AutomationProperties.Name="Fade" />
+            <TextBlock Grid.Column="2" Classes="number" Text="{Binding Fade}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+            <Grid ColumnDefinitions="130,*,56" ColumnSpacing="12">
+            <TextBlock Classes="muted" Text="Times" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="1" Maximum="20" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Times}" AutomationProperties.Name="Times" />
+            <TextBlock Grid.Column="2" Classes="number" Text="{Binding Times}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+          </StackPanel></Grid>
+        </ScrollViewer>
+        <!-- A recording -->
+        <Grid IsVisible="{Binding HasRecording}" Margin="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="608" /></Grid.ColumnDefinitions><StackPanel Spacing="12">
+          <c:SoundShape Name="Recorded" AutomationProperties.Name="Pitch and volume over time" />
+          <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding RecordingText}" />
+        </StackPanel></Grid>
+      </Panel>
+    </DockPanel>
+    <StackPanel IsVisible="{Binding HasNothing}" Margin="24" Spacing="12" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <TextBlock Classes="heading" Text="Give the game a voice" />
+      <TextBlock Classes="body" TextWrapping="Wrap" Text="Write a tune by clicking piano keys, make a sound for a door or a splash, or import music made for the same sound chip in another program. You hear every change at once." />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="primary" Click="NewSong">New music</Button>
+        <Button Name="FirstSound">New sound</Button>
+        <Button Click="Import">Import a file</Button>
+      </StackPanel>
+    </StackPanel>
+  </Panel>
+</UserControl>

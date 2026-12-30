@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:u="https://irihi.tech/ursa"
+             x:Class="Ggs.App.Views.MusicInspector" x:DataType="m:Studio">
+  <ScrollViewer>
+    <Panel Margin="{DynamicResource PanelPadding}" DataContext="{Binding Music}">
+      <StackPanel Spacing="16" IsVisible="{Binding HasTracks}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="Timing" />
+          <Grid ColumnDefinitions="*,8,*">
+            <u:NumericIntUpDown Value="{Binding Speed}" Minimum="1" Maximum="60" InnerLeftContent="Speed" ToolTip.Tip="Sixtieths of a second for each row. Lower is faster." AutomationProperties.Name="Speed" />
+            <u:NumericIntUpDown Grid.Column="2" Value="{Binding Rows}" Minimum="1" Maximum="64" InnerLeftContent="Rows" ToolTip.Tip="How long this pattern is" AutomationProperties.Name="Rows in this pattern" />
+          </Grid>
+        </StackPanel>
+        <Border Classes="divider" />
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="Instruments" />
+          <ListBox Name="Instruments" ItemsSource="{Binding InstrumentNames}" SelectedIndex="{Binding InstrumentIndex}" MaxHeight="190" AutomationProperties.Name="Instruments" />
+          <Grid ColumnDefinitions="*,8,*">
+            <Button HorizontalAlignment="Stretch" Click="Add" IsEnabled="{Binding CanAddInstrument}">Copy</Button>
+            <Button Grid.Column="2" HorizontalAlignment="Stretch" Click="Remove" IsEnabled="{Binding CanRemoveInstrument}">Delete</Button>
+          </Grid>
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <TextBox Text="{Binding InstrumentName}" MaxLength="20" AutomationProperties.Name="Instrument name" />
+          <DockPanel><TextBlock DockPanel.Dock="Right" Classes="muted" Text="Drag to draw" /><TextBlock Classes="muted" Text="Volume over time" /></DockPanel>
+          <c:VolumeBars Name="Bars" />
+          <u:NumericIntUpDown Value="{Binding VolumeLength}" Minimum="1" Maximum="64" InnerLeftContent="Steps" ToolTip.Tip="Sixtieths of a second. The last step holds until the next note." AutomationProperties.Name="Steps of volume" />
+          <ComboBox ItemsSource="{Binding ChordNames}" SelectedIndex="{Binding ChordIndex}" ToolTip.Tip="Plays the notes of a chord so quickly that one channel sounds like several" AutomationProperties.Name="Chord" />
+          <Grid ColumnDefinitions="*,8,*">
+            <u:NumericIntUpDown Value="{Binding Vibrato}" Minimum="0" Maximum="50" InnerLeftContent="Waver" ToolTip.Tip="Tenths of a semitone" AutomationProperties.Name="Waver" />
+            <u:NumericIntUpDown Grid.Column="2" Value="{Binding Slide}" Minimum="-100" Maximum="100" InnerLeftContent="Slide" ToolTip.Tip="How fast the pitch rises, or falls below 0" AutomationProperties.Name="Slide" />
+          </Grid>
+          <Button HorizontalAlignment="Stretch" Click="Hear">Hear it</Button>
+        </StackPanel>
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Click a piano key, or press Z to M and Q to P, to write a note. 1 stops a note. Space plays from the cursor." />
+      </StackPanel>
+      <StackPanel Spacing="8" IsVisible="{Binding HasSettings}">
+        <TextBlock Classes="title" Text="Start from" />
+        <StackPanel Name="Starters" Spacing="4" />
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Choosing one replaces the settings. You can undo it. Sounds borrow the third tone, and hiss and buzz borrow the noise, so the music's other parts carry on." />
+      </StackPanel>
+    </Panel>
+  </ScrollViewer>
+</UserControl>

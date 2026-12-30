@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views"
+             x:Class="Ggs.App.Views.MusicSide" x:DataType="m:Studio">
+  <DockPanel Margin="{DynamicResource PanelPadding}">
+    <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
+    <ScrollViewer>
+      <StackPanel Spacing="16" DataContext="{Binding Music}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="Music" />
+          <ListBox Name="Songs" ItemsSource="{Binding SongNames}" SelectedIndex="{Binding SongIndex}" AutomationProperties.Name="Music" />
+          <Button HorizontalAlignment="Stretch" Click="NewSong">New music</Button>
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="Sounds" />
+          <ListBox Name="Sounds" ItemsSource="{Binding SoundNames}" SelectedIndex="{Binding SoundIndex}" AutomationProperties.Name="Sounds" />
+          <Button Name="NewSound" HorizontalAlignment="Stretch">New sound</Button>
+        </StackPanel>
+        <Button HorizontalAlignment="Stretch" Click="Import" ToolTip.Tip="VGM, VGZ or PSG files">Import a file</Button>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -6,6 +6,7 @@ const string Usage = """
     GGS: make Game Gear and Master System games
 
       ggs build <project> [--target gg|sms|all] [--out <folder>]
+      ggs export <project> [--target gg|sms|all] [--out <folder>]
       ggs check <project>
       ggs migrate <project>
       ggs shot <project> <picture.png> [--target gg|sms] [--frames <n>]
@@ -22,6 +23,7 @@ try
     switch (words)
     {
         case ["build", var folder]: return await Build(folder, options);
+        case ["export", var folder]: return await Export(folder, options);
         case ["check", var folder]:
         {
             if (Open(folder) is not { } project) return 1;
@@ -122,15 +124,20 @@ async Task<int> Build(string folder, Dictionary<string, string> options)
 {
     if (await Compile(folder, options) is not var (project, results)) return 1;
     string output = options.GetValueOrDefault("--out") ?? Path.Combine(folder, ProjectStore.WorkFolder, "out");
-    string name = string.Concat(project.Settings.Name.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')).Trim('-');
-    if (name.Length == 0) name = "game";
     foreach (var result in results.Where(r => r.Succeeded))
     {
-        string rom = Path.Combine(output, name + HardwareProfile.For(result.Target).Extension);
+        string rom = Path.Combine(output, GameExport.FileName(project.Settings) + HardwareProfile.For(result.Target).Extension);
         ProjectStore.WriteAtomic(rom, result.Rom);
         Console.WriteLine($"\n{rom}\n{result.Report!.ToText()}");
     }
     return results.All(r => r.Succeeded) ? 0 : 1;
+}
+
+async Task<int> Export(string folder, Dictionary<string, string> options)
+{
+    if (await Compile(folder, options) is not var (project, results) || !results.All(r => r.Succeeded)) return 1;
+    foreach (string file in GameExport.Write(project, results, options.GetValueOrDefault("--out") ?? Path.Combine(folder, "export"))) Console.WriteLine(file);
+    return 0;
 }
 
 async Task<int> Shot(string folder, string picture, Dictionary<string, string> options)

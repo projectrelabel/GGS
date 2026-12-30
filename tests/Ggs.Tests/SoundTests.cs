@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.IO.Compression;
 using Ggs.Compiler;
 using Ggs.Core;
+using Ggs.Core.Editing;
 using Ggs.Core.Sound;
 using Ggs.Emulation;
 using static Ggs.Core.EventPart;
@@ -348,5 +349,37 @@ public class SaveTests
         await game.Emulator.RunAsync(2);
         await game.Emulator.PressAsync(Keys.One, 2);
         Assert.Equal(110, (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_vars"), 1))[0]);
+    }
+}
+
+public class SongEditTests
+{
+    [Fact]
+    public void The_order_keeps_its_loop_and_drops_patterns_nobody_plays()
+    {
+        var song = SongEdit.New("x") with { Patterns = [Pattern.Blank(4), Pattern.Blank(8), Pattern.Blank(2)], Order = [0, 1, 2], LoopTo = 1, Speed = 3 };
+        var longer = SongEdit.AddStep(song, 0, Pattern.Blank(1));
+        Assert.Equal([0, 3, 1, 2], longer.Order);
+        Assert.Equal(2, longer.LoopTo);
+        Assert.Equal((2, 5), SongEdit.PlaceOf(longer, SongEdit.FrameOf(longer, 2, 5)));
+        var shorter = SongEdit.RemoveStep(longer, 2);
+        Assert.Equal((3, 2), (shorter.Patterns.Length, shorter.LoopTo));
+        Assert.Equal([4, 1, 2], shorter.Order.Select(o => shorter.Patterns[o].Rows));
+        // The loop may never point past the end.
+        var last = SongEdit.RemoveStep(song with { LoopTo = 2 }, 2);
+        Assert.Equal(1, last.LoopTo);
+        Assert.Same(song.Patterns[0], SongEdit.MoveStep(song, 0, 1).Patterns[0]);
+        Assert.Equal([1, 0, 2], SongEdit.MoveStep(song, 0, 1).Order);
+    }
+
+    [Fact]
+    public void Patterns_stretch_and_notes_stay_in_range()
+    {
+        var song = SongEdit.New("x").EditPattern(0, p => p.With(3, 0, new(NoteCell.Highest)).With(3, 3, new(5)));
+        var small = SongEdit.Resize(song, 0, 4);
+        Assert.Equal((4, NoteCell.Highest), (small.Patterns[0].Rows, small.Patterns[0][3, 0].Note));
+        Assert.Equal(64, SongEdit.Resize(small, 0, 64).Patterns[0].Rows);
+        Assert.Equal(NoteCell.Highest, SongEdit.Transpose(small.Patterns[0][3, 0], 1).Note);
+        Assert.Equal(5, SongEdit.Transpose(small.Patterns[0][3, 3], 12).Note);
     }
 }

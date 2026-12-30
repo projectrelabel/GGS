@@ -6,6 +6,7 @@ GGS itself is GPL-3.0-or-later (see `LICENSE`).
 
 | Component | Version | Licence | Where |
 |---|---|---|---|
+| PSGlib (devkitSMS) | commit `57927e3` | Public domain (Unlicense) | `third_party/devkitSMS/PSGlib` |
 | SMSlib (devkitSMS) | commit `57927e3` | Public domain (Unlicense); ZX7 and aPLib routines noted in its files | `third_party/devkitSMS/SMSlib` |
 | Inter | 4.1 | SIL OFL 1.1 | `src/Ggs.App/Assets/Fonts` |
 | Saira | commit on 30 Dec 2026 | SIL OFL 1.1 | `src/Ggs.App/Assets/Fonts` |
@@ -13,7 +14,7 @@ GGS itself is GPL-3.0-or-later (see `LICENSE`).
 | Lucide icons | commit `2be8263` | ISC (some icons MIT, from Feather) | `src/Ggs.App/Theme/Icons.axaml`, converted to path data |
 | crt0_sms.s (devkitSMS, from SDCC) | commit `57927e3` | GPL-2.0-or-later with a linking exception | `third_party/devkitSMS/crt0` |
 
-**Games you make are yours.** SMSlib is public domain, and the start-up code's exception lets you
+**Games you make are yours.** SMSlib and PSGlib are public domain, and the start-up code's exception lets you
 link it into a program under any licence. The GGS engine in `engine/` is compiled into every game,
 so it has its own permission notice at the top of each file: use it in any game, under any terms.
 
@@ -30,6 +31,8 @@ so it has its own permission notice at the top of each file: use it in any game,
 | Dock.Avalonia and its Fluent theme | 12.2.0 | MIT | |
 | Avalonia.AvaloniaEdit | 12.0.0 | MIT | |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | |
+| Silk.NET.OpenAL | 2.23.0 | MIT | Connects GGS to OpenAL Soft |
+| OpenAL Soft (in Silk.NET.OpenAL.Soft.Native) | 1.23.1 | LGPL-2.0-or-later | Plays sound. A separate library file beside GGS, which you may replace with your own build |
 | xunit.v3, Microsoft.NET.Test.Sdk | see `Directory.Packages.props` | Apache-2.0, MIT | Tests only |
 
 ## Left out on purpose

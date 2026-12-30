@@ -178,5 +178,12 @@ public sealed class CodeEditor : ObservableObject
         ("ggs_random()", "A number from 0 to 255."),
         ("ggs_go_to(room, x, y);", "Goes to a room when the event ends."),
         ("ggs_restart_room();", "Starts this room again."),
+        ("ggs_play_sound(SOUND_BLIP);", "Plays a sound, by its file name in capitals."),
+        ("ggs_play_music(SONG_MUSIC);", "Plays music. If it is playing already, it carries on."),
+        ("ggs_stop_music();", "Stops the music."),
+        ("ggs_save();", "Saves the variables and the room."),
+        ("ggs_has_save()", "1 when there is a saved game."),
+        ("ggs_load();", "Goes back to the saved game when the event ends."),
+        ("ggs_erase_save();", "Forgets the saved game."),
     ];
 }
