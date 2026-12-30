@@ -1,8 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa"
         x:Class="Ggs.App.Views.MainWindow" x:DataType="m:Studio"
-        Title="{Binding WindowTitle}" Width="1440" Height="900" MinWidth="900" MinHeight="600">
+        Title="{Binding WindowTitle}" Width="1440" Height="900" MinWidth="900" MinHeight="600" Background="{DynamicResource WindowBrush}">
   <Panel>
+    <c:Backdrop />
     <LayoutTransformControl Name="Scaler">
       <Panel>
         <Grid Name="Desk" RowDefinitions="Auto,*">

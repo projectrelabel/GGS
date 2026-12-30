@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Ggs.App.Controls;
 using Ggs.App.Models;
@@ -109,6 +110,18 @@ public class ThemeTests
         code.Text = "#40";
         Assert.Equal("#402030", desk.Studio.Settings.Own.Panels); // half a code changes nothing
         desk.Shot("preferences-own");
+
+        // The swatch opens sliders, and a grey keeps the hue that was set.
+        var swatch = panels.GetVisualDescendants().OfType<Button>().First(b => b.Flyout is not null);
+        desk.Click(swatch);
+        var sliders = ((Panel)((Flyout)swatch.Flyout!).Content!).GetLogicalDescendants().OfType<Slider>().ToList();
+        Assert.Equal(3, sliders.Count);
+        (sliders[0].Value, sliders[1].Value, sliders[2].Value) = (200, 0, 25);
+        Assert.Equal("#404040", desk.Studio.Settings.Own.Panels);
+        sliders[1].Value = 50;
+        Assert.Equal("#203540", desk.Studio.Settings.Own.Panels);
+        desk.Shot("preferences-sliders");
+        swatch.Flyout!.Hide();
 
         model.Panels = Color.Parse("#F4E8F0"); // from a dark theme to a light one
         desk.Settle();
