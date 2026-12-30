@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "name": "Lucky coin, comes back",
+  "sprite": "coin",
+  "solid": false,
+  "pushable": false,
+  "touch": {
+    "does": "collect",
+    "counter": "coins",
+    "amount": 1,
+    "sound": "pick-up",
+    "returns": true
+  }
+}

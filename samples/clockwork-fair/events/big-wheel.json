@@ -1,0 +1,209 @@
+{
+  "format": 2,
+  "name": "Big wheel",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "levers",
+          "value": "0"
+        },
+        {
+          "is": "set",
+          "variable": "lever-1",
+          "value": "0"
+        },
+        {
+          "is": "set",
+          "variable": "lever-2",
+          "value": "0"
+        },
+        {
+          "is": "set",
+          "variable": "lever-3",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-wheel",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "The big wheel! Set the three springs with the three levers. Mind the clown. He is wound far too tight."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-wheel",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Lever 1"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "lever-1",
+          "value": "1"
+        },
+        {
+          "is": "add",
+          "variable": "levers",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        },
+        {
+          "is": "set-tile",
+          "x": "9",
+          "y": "1",
+          "tile": "bulb-lit"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "lever-1",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Lever 2"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "lever-2",
+          "value": "1"
+        },
+        {
+          "is": "add",
+          "variable": "levers",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        },
+        {
+          "is": "set-tile",
+          "x": "11",
+          "y": "1",
+          "tile": "bulb-lit"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "lever-2",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Lever 3"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "lever-3",
+          "value": "1"
+        },
+        {
+          "is": "add",
+          "variable": "levers",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        },
+        {
+          "is": "set-tile",
+          "x": "14",
+          "y": "1",
+          "tile": "bulb-lit"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "lever-3",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "levers",
+        "compare": "at least",
+        "value": "3"
+      },
+      "then": [
+        {
+          "is": "stop-object",
+          "object": "Clown"
+        },
+        {
+          "is": "stop-music"
+        },
+        {
+          "is": "wait",
+          "tenths": "8"
+        },
+        {
+          "is": "say",
+          "text": "Clunk. Clunk. Clunk. The clown runs down, and sits."
+        },
+        {
+          "is": "play-music",
+          "song": "parade"
+        },
+        {
+          "is": "script",
+          "function": "turn_wheel"
+        },
+        {
+          "is": "say",
+          "text": "The big wheel turns! One by one the lamps come on, and the gates open."
+        },
+        {
+          "is": "erase-save"
+        },
+        {
+          "is": "ending"
+        }
+      ]
+    }
+  ],
+  "room": "big-wheel"
+}

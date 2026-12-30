@@ -1,0 +1,324 @@
+{
+  "format": 2,
+  "name": "Workshop",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "hide-object",
+          "object": "Mainspring"
+        },
+        {
+          "is": "hide-object",
+          "object": "Key"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "sorted",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-workshop",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "The workshop. Walk into a parcel to push it. Each colour wants its own plate."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-workshop",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Blue parcel",
+        "trigger": "Blue plate"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        },
+        {
+          "is": "set-tile",
+          "x": "6",
+          "y": "1",
+          "tile": "bulb-lit"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-leaves",
+        "object": "Blue parcel",
+        "trigger": "Blue plate"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "6",
+          "y": "1",
+          "tile": "bulb"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Red parcel",
+        "trigger": "Red plate"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        },
+        {
+          "is": "set-tile",
+          "x": "13",
+          "y": "1",
+          "tile": "bulb-lit"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-leaves",
+        "object": "Red parcel",
+        "trigger": "Red plate"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "13",
+          "y": "1",
+          "tile": "bulb"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-stops",
+        "object": "Red parcel"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "sorted",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "show-object",
+          "object": "Mainspring"
+        },
+        {
+          "is": "show-object",
+          "object": "Key"
+        },
+        {
+          "is": "say",
+          "text": "Both lamps light. A hatch opens, and out roll a mainspring and a key!"
+        }
+      ],
+      "if": [
+        {
+          "is": "object-in",
+          "object": "Red parcel",
+          "trigger": "Red plate"
+        },
+        {
+          "is": "object-in",
+          "object": "Blue parcel",
+          "trigger": "Blue plate"
+        },
+        {
+          "is": "variable-is",
+          "variable": "sorted",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-stops",
+        "object": "Blue parcel"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "sorted",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "show-object",
+          "object": "Mainspring"
+        },
+        {
+          "is": "show-object",
+          "object": "Key"
+        },
+        {
+          "is": "say",
+          "text": "Both lamps light. A hatch opens, and out roll a mainspring and a key!"
+        }
+      ],
+      "if": [
+        {
+          "is": "object-in",
+          "object": "Red parcel",
+          "trigger": "Red plate"
+        },
+        {
+          "is": "object-in",
+          "object": "Blue parcel",
+          "trigger": "Blue plate"
+        },
+        {
+          "is": "variable-is",
+          "variable": "sorted",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Crane lever"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "move-object",
+          "object": "Red parcel",
+          "x": "5",
+          "y": "7"
+        },
+        {
+          "is": "move-object",
+          "object": "Blue parcel",
+          "x": "13",
+          "y": "7"
+        },
+        {
+          "is": "set-tile",
+          "x": "6",
+          "y": "1",
+          "tile": "bulb"
+        },
+        {
+          "is": "set-tile",
+          "x": "13",
+          "y": "1",
+          "tile": "bulb"
+        },
+        {
+          "is": "say",
+          "text": "The crane swings the parcels back to where they were."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Button"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "ouch"
+        },
+        {
+          "is": "wait",
+          "tenths": "5"
+        },
+        {
+          "is": "say",
+          "text": "Every light in the fair goes out. It did say."
+        },
+        {
+          "is": "game-over"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "button",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Button"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "button",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "DO NOT PRESS. It looks very sure of itself. Press it anyway?"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "button",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "button",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "workshop"
+}

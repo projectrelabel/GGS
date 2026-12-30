@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "name": "Ghost",
+  "sprite": "ghost",
+  "solid": false,
+  "pushable": false,
+  "moves": {
+    "how": "chase",
+    "pace": "slow",
+    "sight": 7
+  },
+  "touch": {
+    "does": "hurt",
+    "amount": 1,
+    "sound": "ouch"
+  }
+}

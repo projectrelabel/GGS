@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "name": "Heart, comes back",
+  "sprite": "heart",
+  "solid": false,
+  "pushable": false,
+  "touch": {
+    "does": "collect",
+    "counter": "health",
+    "amount": 2,
+    "sound": "pick-up",
+    "returns": true
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "format": 2,
+  "name": "Big wheel",
+  "tileset": "indoors",
+  "legend": {
+    "#": "cap",
+    ",": "path",
+    ".": "cobble",
+    "A": "beam",
+    "B": "bulb",
+    "C": "cobble-worn",
+    "E": "gear-a1",
+    "F": "gear-a2",
+    "G": "gear-b1",
+    "H": "gear-b2",
+    "I": "skirting",
+    "J": "wall",
+    "K": "wheel-a1",
+    "L": "wheel-a1:x",
+    "M": "wheel-a1:xy",
+    "N": "wheel-a1:y",
+    "O": "wheel-a2",
+    "P": "wheel-a2:x",
+    "Q": "wheel-a2:xy",
+    "R": "wheel-a2:y",
+    "S": "wheel-a3",
+    "T": "wheel-a3:x",
+    "U": "wheel-a3:xy",
+    "V": "wheel-a3:y",
+    "W": "wheel-a4",
+    "X": "wheel-a4:x",
+    "Y": "wheel-a4:xy",
+    "Z": "wheel-a4:y",
+    "a": "wheel-a5",
+    "b": "wheel-a5:x",
+    "c": "wheel-a5:xy",
+    "d": "wheel-a5:y",
+    "e": "wheel-a6",
+    "f": "wheel-a6:x",
+    "g": "wheel-a6:xy",
+    "h": "wheel-a6:y",
+    "i": "wheel-a7",
+    "j": "wheel-a7:x",
+    "k": "wheel-a7:xy",
+    "l": "wheel-a7:y",
+    "m": "wheel-a8",
+    "n": "wheel-a8:x",
+    "o": "wheel-a8:xy",
+    "p": "wheel-a8:y",
+    "q": "wheel-a9",
+    "r": "wheel-a9:x",
+    "s": "wheel-a9:xy",
+    "t": "wheel-a9:y"
+  },
+  "tiles": [
+    "#AAAAAAAAAAAAAAAAAAAAAA#",
+    "#JJEFJJJJBJBJJBJJJJEFJJ#",
+    "#IIGHIIIIIIIIIIIIIIGHII#",
+    "#.........C............#",
+    "#.C................C...#",
+    "#..........C...........#",
+    "#..C................C..#",
+    "#....EF.....C....EF....#",
+    "#...CGH..........GH..C.#",
+    "#........KOSTPL........#",
+    "#....C...WaefbX.......C#",
+    ",........imqrnj........#",
+    ",.....C..lptsok........#",
+    "#........ZdhgcYC.......#",
+    "#......C.NRVUQM........#",
+    "#...............C......#",
+    "#.......C..............#",
+    "#....EF..........EF....#",
+    "#....GH..C.......GH....#",
+    "#C................C....#",
+    "#.........C............#",
+    "########################"
+  ],
+  "exits": [
+    {
+      "x": 0,
+      "y": 11,
+      "width": 1,
+      "height": 2,
+      "to": "midway",
+      "toX": 27,
+      "toY": 21
+    }
+  ],
+  "objects": [
+    {
+      "name": "Clown",
+      "kind": "clown",
+      "x": 19,
+      "y": 11
+    },
+    {
+      "name": "Lever 1",
+      "kind": "lever",
+      "x": 21,
+      "y": 7
+    },
+    {
+      "name": "Lever 2",
+      "kind": "lever",
+      "x": 11,
+      "y": 19
+    },
+    {
+      "name": "Lever 3",
+      "kind": "lever",
+      "x": 1,
+      "y": 15
+    }
+  ],
+  "triggers": [],
+  "map": {
+    "x": 720,
+    "y": 300
+  },
+  "music": "ghosts"
+}

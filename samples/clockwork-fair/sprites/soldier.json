@@ -1,0 +1,23 @@
+{
+  "format": 2,
+  "image": "soldier.png",
+  "palette": "toys",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "down": [
+      "#0"
+    ],
+    "left": [
+      "#2:x",
+      "#3:x"
+    ],
+    "right": [
+      "#2",
+      "#3"
+    ],
+    "up": [
+      "#1"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Pick up",
+  "settings": {
+    "kind": "tone",
+    "length": 14,
+    "volume": 12,
+    "from": 79,
+    "to": 79,
+    "jump": 5,
+    "fade": 8
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "format": 2,
+  "name": "Cannon",
+  "sprite": "cannon",
+  "solid": true,
+  "pushable": false
+}

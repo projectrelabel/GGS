@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "image": "red-parcel.png",
+  "palette": "toys",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "idle": [
+      "#0"
+    ]
+  }
+}

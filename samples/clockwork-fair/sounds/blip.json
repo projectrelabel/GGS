@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Blip",
+  "settings": {
+    "kind": "tone",
+    "length": 5,
+    "volume": 10,
+    "from": 84,
+    "to": 84,
+    "fade": 4
+  }
+}

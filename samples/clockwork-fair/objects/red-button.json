@@ -1,0 +1,7 @@
+{
+  "format": 2,
+  "name": "Red button",
+  "sprite": "red-button",
+  "solid": true,
+  "pushable": false
+}

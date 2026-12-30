@@ -1,0 +1,120 @@
+{
+  "format": 2,
+  "name": "Workshop",
+  "tileset": "indoors",
+  "legend": {
+    "#": "cap",
+    ",": "path",
+    ".": "boards",
+    "A": "beam",
+    "B": "bulb",
+    "C": "gear-a1",
+    "E": "gear-a2",
+    "F": "gear-b1",
+    "G": "gear-b2",
+    "H": "plate-blue",
+    "I": "plate-blue:x",
+    "J": "plate-blue:xy",
+    "K": "plate-blue:y",
+    "L": "plate-red",
+    "M": "plate-red:x",
+    "N": "plate-red:xy",
+    "O": "plate-red:y",
+    "P": "sign-a1",
+    "Q": "sign-a2",
+    "R": "sign-b1",
+    "S": "sign-b2",
+    "T": "skirting",
+    "U": "wall"
+  },
+  "tiles": [
+    "#AAAAAAAAAAAAAAAAAA#",
+    "#UUCEUBUUPQUUBUCEUU#",
+    "#TTFGTTTTRSTTTTFGTT#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#........CE........#",
+    "#........FG........#",
+    "#........CE........#",
+    "#........FG........#",
+    "#..................#",
+    "#..................#",
+    "#....HI......LM....#",
+    "#....KJ......ON....#",
+    "#CE..............CE#",
+    "#FG..............FG#",
+    "#########,,#########"
+  ],
+  "exits": [
+    {
+      "x": 9,
+      "y": 17,
+      "width": 2,
+      "height": 1,
+      "to": "midway",
+      "toX": 7,
+      "toY": 4
+    }
+  ],
+  "objects": [
+    {
+      "name": "Red parcel",
+      "kind": "red-parcel",
+      "x": 5,
+      "y": 7
+    },
+    {
+      "name": "Blue parcel",
+      "kind": "blue-parcel",
+      "x": 13,
+      "y": 7
+    },
+    {
+      "name": "Button",
+      "kind": "red-button",
+      "x": 17,
+      "y": 3
+    },
+    {
+      "name": "Crane lever",
+      "kind": "lever",
+      "x": 1,
+      "y": 5
+    },
+    {
+      "name": "Mainspring",
+      "kind": "spring",
+      "x": 9,
+      "y": 13
+    },
+    {
+      "name": "Key",
+      "kind": "key",
+      "x": 9,
+      "y": 15
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Blue plate",
+      "x": 5,
+      "y": 13,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "name": "Red plate",
+      "x": 13,
+      "y": 13,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 200,
+    "y": 0
+  },
+  "music": "tinker"
+}

@@ -1,0 +1,171 @@
+{
+  "format": 2,
+  "image": "indoors.png",
+  "palette": "indoors",
+  "tiles": [
+    {
+      "name": "boards"
+    },
+    {
+      "name": "cobble"
+    },
+    {
+      "name": "cobble-worn"
+    },
+    {
+      "name": "checker"
+    },
+    {
+      "name": "confetti"
+    },
+    {
+      "name": "cap",
+      "solid": true
+    },
+    {
+      "name": "beam",
+      "solid": true
+    },
+    {
+      "name": "wall",
+      "solid": true
+    },
+    {
+      "name": "skirting",
+      "solid": true
+    },
+    {
+      "name": "gear-a1",
+      "solid": true
+    },
+    {
+      "name": "gear-a2",
+      "solid": true
+    },
+    {
+      "name": "gear-b1",
+      "solid": true
+    },
+    {
+      "name": "gear-b2",
+      "solid": true
+    },
+    {
+      "name": "plate-red"
+    },
+    {
+      "name": "plate-blue"
+    },
+    {
+      "name": "light"
+    },
+    {
+      "name": "light-on"
+    },
+    {
+      "name": "rail"
+    },
+    {
+      "name": "bulb",
+      "solid": true
+    },
+    {
+      "name": "bulb-lit",
+      "solid": true
+    },
+    {
+      "name": "doorway"
+    },
+    {
+      "name": "path"
+    },
+    {
+      "name": "sign-a1",
+      "solid": true
+    },
+    {
+      "name": "sign-a2",
+      "solid": true
+    },
+    {
+      "name": "sign-b1",
+      "solid": true
+    },
+    {
+      "name": "sign-b2",
+      "solid": true
+    },
+    {
+      "name": "wheel-a1",
+      "solid": true
+    },
+    {
+      "name": "wheel-a2",
+      "solid": true
+    },
+    {
+      "name": "wheel-a3",
+      "solid": true
+    },
+    {
+      "name": "wheel-a4",
+      "solid": true
+    },
+    {
+      "name": "wheel-a5",
+      "solid": true
+    },
+    {
+      "name": "wheel-a6",
+      "solid": true
+    },
+    {
+      "name": "wheel-a7",
+      "solid": true
+    },
+    {
+      "name": "wheel-a8",
+      "solid": true
+    },
+    {
+      "name": "wheel-a9",
+      "solid": true
+    },
+    {
+      "name": "wheel-b1",
+      "solid": true
+    },
+    {
+      "name": "wheel-b2",
+      "solid": true
+    },
+    {
+      "name": "wheel-b3",
+      "solid": true
+    },
+    {
+      "name": "wheel-b4",
+      "solid": true
+    },
+    {
+      "name": "wheel-b5",
+      "solid": true
+    },
+    {
+      "name": "wheel-b6",
+      "solid": true
+    },
+    {
+      "name": "wheel-b7",
+      "solid": true
+    },
+    {
+      "name": "wheel-b8",
+      "solid": true
+    },
+    {
+      "name": "wheel-b9",
+      "solid": true
+    }
+  ]
+}

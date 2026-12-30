@@ -1,0 +1,48 @@
+{
+  "format": 2,
+  "name": "Prizes, in every room",
+  "rules": [
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "springs",
+        "compare": "at least",
+        "value": "3"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "That is all three mainsprings. The big wheel is open, at the east end of the midway!"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "coins",
+        "compare": "at least",
+        "value": "10"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "fanfare"
+        },
+        {
+          "is": "say",
+          "text": "Ten coins! They buy a very large ice cream, and you feel much better."
+        },
+        {
+          "is": "subtract",
+          "variable": "coins",
+          "value": "10"
+        },
+        {
+          "is": "set",
+          "variable": "health",
+          "value": "5"
+        }
+      ]
+    }
+  ]
+}

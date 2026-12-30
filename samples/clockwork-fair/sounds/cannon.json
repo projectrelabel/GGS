@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Cannon",
+  "settings": {
+    "kind": "hiss",
+    "length": 50,
+    "volume": 14,
+    "from": 84,
+    "to": 52,
+    "fade": 44
+  }
+}

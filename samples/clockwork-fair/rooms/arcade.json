@@ -1,0 +1,98 @@
+{
+  "format": 2,
+  "name": "Arcade",
+  "tileset": "indoors",
+  "legend": {
+    "#": "cap",
+    ",": "path",
+    ".": "checker",
+    "A": "beam",
+    "B": "bulb",
+    "C": "gear-a1",
+    "E": "gear-a2",
+    "F": "gear-b1",
+    "G": "gear-b2",
+    "H": "light",
+    "I": "light:x",
+    "J": "light:xy",
+    "K": "light:y",
+    "L": "sign-a1",
+    "M": "sign-a2",
+    "N": "sign-b1",
+    "O": "sign-b2",
+    "P": "skirting",
+    "Q": "wall"
+  },
+  "tiles": [
+    "#AAAAAAAAAAAAAAAAAA#",
+    "#QQQBQBQQLMQQBQBQQQ#",
+    "#PPPPPPPPNOPPPPPPPP#",
+    "#CE..............CE#",
+    "#FG..............FG#",
+    "#..................#",
+    "#..................#",
+    "#......HIHIHI......#",
+    "#......KJKJKJ......#",
+    ",......HIHIHI......#",
+    ",......KJKJKJ......#",
+    "#......HIHIHI......#",
+    "#......KJKJKJ......#",
+    "#..................#",
+    "#..................#",
+    "#CE..............CE#",
+    "#FG..............FG#",
+    "####################"
+  ],
+  "exits": [
+    {
+      "x": 0,
+      "y": 9,
+      "width": 1,
+      "height": 2,
+      "to": "midway",
+      "toX": 27,
+      "toY": 9
+    }
+  ],
+  "objects": [
+    {
+      "name": "Jukebox",
+      "kind": "jukebox",
+      "x": 17,
+      "y": 9
+    },
+    {
+      "name": "Coin",
+      "kind": "coin",
+      "x": 15,
+      "y": 15
+    },
+    {
+      "name": "Mainspring",
+      "kind": "spring",
+      "x": 9,
+      "y": 13
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Lights",
+      "x": 7,
+      "y": 7,
+      "width": 6,
+      "height": 6
+    },
+    {
+      "name": "Sign",
+      "x": 9,
+      "y": 3,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 720,
+    "y": 120
+  },
+  "music": "tinker"
+}

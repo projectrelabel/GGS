@@ -1,0 +1,139 @@
+{
+  "format": 2,
+  "name": "Ghost train",
+  "tileset": "indoors",
+  "legend": {
+    "#": "cap",
+    ",": "path",
+    ".": "cobble",
+    "A": "beam",
+    "B": "cobble-worn",
+    "C": "gear-a1",
+    "E": "gear-a2",
+    "F": "gear-b1",
+    "G": "gear-b2",
+    "H": "rail",
+    "I": "sign-a1",
+    "J": "sign-a2",
+    "K": "sign-b1",
+    "L": "sign-b2",
+    "M": "skirting",
+    "N": "wall"
+  },
+  "tiles": [
+    "#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA#",
+    "#NNNNCEIJNNNNNNNNNNNNNNNNCENNNN#",
+    "#MMMMFGKLMMMMMMMMMMMMMMMMFGMMMM#",
+    "#.........B........CE....CEB...#",
+    "#.B................FG....FG....#",
+    "#..........B.......CE....CE.B..#",
+    "#..B...............FG....FG....#",
+    "#........CE.B......CE....HH..B.#",
+    "#...B....FG........FGB...HH....#",
+    "#CECE....CE..B.....CE....HH...B#",
+    "#FGFGB...FG........FG.B..HH....#",
+    "#........CE...B....CE....HH....#",
+    "#.....B..FG........FG..B.HH....#",
+    "#........CE....B.........HH....#",
+    "#......B.FG.............BHH....#",
+    "#........CE.....B........HH....#",
+    "#.......BFG..............HH....#",
+    "###,,###########################"
+  ],
+  "exits": [
+    {
+      "x": 3,
+      "y": 17,
+      "width": 2,
+      "height": 1,
+      "to": "midway",
+      "toX": 23,
+      "toY": 5
+    }
+  ],
+  "objects": [
+    {
+      "name": "Tin soldier",
+      "kind": "soldier",
+      "x": 11,
+      "y": 7,
+      "path": [
+        {
+          "x": 17,
+          "y": 7
+        },
+        {
+          "x": 17,
+          "y": 13
+        },
+        {
+          "x": 11,
+          "y": 13
+        }
+      ]
+    },
+    {
+      "name": "Cart",
+      "kind": "cart",
+      "x": 25,
+      "y": 7,
+      "path": [
+        {
+          "x": 25,
+          "y": 15
+        }
+      ]
+    },
+    {
+      "name": "Ghost",
+      "kind": "ghost",
+      "x": 15,
+      "y": 3
+    },
+    {
+      "name": "Lever",
+      "kind": "lever",
+      "x": 21,
+      "y": 5
+    },
+    {
+      "name": "Heart",
+      "kind": "heart",
+      "x": 5,
+      "y": 5
+    },
+    {
+      "name": "Coin",
+      "kind": "coin",
+      "x": 1,
+      "y": 3
+    },
+    {
+      "name": "Mainspring",
+      "kind": "spring",
+      "x": 29,
+      "y": 3
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Sign",
+      "x": 7,
+      "y": 3,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "name": "Siding",
+      "x": 21,
+      "y": 3,
+      "width": 10,
+      "height": 14
+    }
+  ],
+  "map": {
+    "x": 480,
+    "y": 0
+  },
+  "music": "ghosts"
+}

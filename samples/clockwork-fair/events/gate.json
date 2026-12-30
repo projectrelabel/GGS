@@ -1,0 +1,375 @@
+{
+  "format": 2,
+  "name": "Fair gate",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-gate",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "Clockwork Fair, just before opening. Every toy has wound itself up, and the big wheel has stopped."
+        },
+        {
+          "is": "say",
+          "text": "Find three mainsprings, and it will turn again."
+        },
+        {
+          "is": "say",
+          "text": "Button 1 looks at things and uses them. Button 2 blows your whistle, and puts a room back as it was."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-gate",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-touches",
+        "object": "Bolt"
+      },
+      "then": [
+        {
+          "is": "stop-object",
+          "object": "Bolt"
+        },
+        {
+          "is": "say",
+          "text": "\"I am Bolt! I walk about by myself, but I stop to talk. The workshop is behind the first tent. Its parcels want sorting.\""
+        },
+        {
+          "is": "set",
+          "variable": "met-bolt",
+          "value": "1"
+        },
+        {
+          "is": "start-object",
+          "object": "Bolt"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-bolt",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Notice"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "NOTICE. A photo keeps your place. The album takes you back to it. A coin buys a ride on the cannon, or your fortune."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Camera"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "camera"
+        },
+        {
+          "is": "wait",
+          "tenths": "3"
+        },
+        {
+          "is": "save"
+        },
+        {
+          "is": "say",
+          "text": "Click! You are in the album. Your game is saved."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Album"
+      },
+      "then": [
+        {
+          "is": "load"
+        }
+      ],
+      "if": [
+        {
+          "is": "has-save"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Album"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "An empty album. Have your photo taken first."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Fortune"
+      },
+      "then": [
+        {
+          "is": "subtract",
+          "variable": "coins",
+          "value": "1"
+        },
+        {
+          "is": "set",
+          "variable": "fortune",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "camera"
+        },
+        {
+          "is": "say",
+          "text": "The glass ball clouds over..."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "coins",
+          "compare": "at least",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "fortune",
+        "compare": "equal to",
+        "value": "1"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "fortune",
+          "value": "2"
+        },
+        {
+          "is": "say",
+          "text": "\"A present is on its way!\""
+        },
+        {
+          "is": "add",
+          "variable": "coins",
+          "value": "3"
+        },
+        {
+          "is": "play-sound",
+          "sound": "pick-up"
+        }
+      ],
+      "if": [
+        {
+          "is": "chance",
+          "percent": "50"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "fortune",
+        "compare": "equal to",
+        "value": "1"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "\"One hedge is only paint. Go east from the pond.\""
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "fortune",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-leaves",
+        "trigger": "Fortune"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "fortune",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-enters",
+        "trigger": "Mat"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "The way home. Press button 1 on the mat to stop playing. Only a photo keeps your place."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Mat"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "Good night!"
+        },
+        {
+          "is": "title"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "timer",
+        "seconds": "1"
+      },
+      "then": [
+        {
+          "is": "add",
+          "variable": "blink",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "timer",
+        "seconds": "1"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "9",
+          "y": "1",
+          "tile": "lamp-lit"
+        },
+        {
+          "is": "set-tile",
+          "x": "10",
+          "y": "1",
+          "tile": "lamp"
+        },
+        {
+          "is": "set-tile",
+          "x": "11",
+          "y": "1",
+          "tile": "lamp-lit"
+        },
+        {
+          "is": "set-tile",
+          "x": "12",
+          "y": "1",
+          "tile": "lamp"
+        },
+        {
+          "is": "set-tile",
+          "x": "13",
+          "y": "1",
+          "tile": "lamp-lit"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "blink",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "timer",
+        "seconds": "1"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "9",
+          "y": "1",
+          "tile": "lamp"
+        },
+        {
+          "is": "set-tile",
+          "x": "10",
+          "y": "1",
+          "tile": "lamp-lit"
+        },
+        {
+          "is": "set-tile",
+          "x": "11",
+          "y": "1",
+          "tile": "lamp"
+        },
+        {
+          "is": "set-tile",
+          "x": "12",
+          "y": "1",
+          "tile": "lamp-lit"
+        },
+        {
+          "is": "set-tile",
+          "x": "13",
+          "y": "1",
+          "tile": "lamp"
+        },
+        {
+          "is": "set",
+          "variable": "blink",
+          "value": "0"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "blink",
+          "compare": "at least",
+          "value": "2"
+        }
+      ]
+    }
+  ],
+  "room": "gate"
+}

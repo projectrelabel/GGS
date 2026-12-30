@@ -1,0 +1,7 @@
+{
+  "format": 2,
+  "name": "Jukebox",
+  "sprite": "jukebox",
+  "solid": true,
+  "pushable": false
+}

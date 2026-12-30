@@ -1,0 +1,171 @@
+{
+  "format": 2,
+  "image": "fairground.png",
+  "palette": "fairground",
+  "tiles": [
+    {
+      "name": "grass"
+    },
+    {
+      "name": "grass-tuft"
+    },
+    {
+      "name": "grass-flower"
+    },
+    {
+      "name": "path"
+    },
+    {
+      "name": "path-stone"
+    },
+    {
+      "name": "hedge-a1",
+      "solid": true
+    },
+    {
+      "name": "hedge-a2",
+      "solid": true
+    },
+    {
+      "name": "hedge-b1",
+      "solid": true
+    },
+    {
+      "name": "hedge-b2",
+      "solid": true
+    },
+    {
+      "name": "sky",
+      "solid": true
+    },
+    {
+      "name": "bunting",
+      "solid": true
+    },
+    {
+      "name": "fence",
+      "solid": true
+    },
+    {
+      "name": "lamp",
+      "solid": true
+    },
+    {
+      "name": "lamp-lit",
+      "solid": true
+    },
+    {
+      "name": "awning",
+      "solid": true
+    },
+    {
+      "name": "tent",
+      "solid": true
+    },
+    {
+      "name": "plank"
+    },
+    {
+      "name": "mat"
+    },
+    {
+      "name": "water",
+      "solid": true
+    },
+    {
+      "name": "shore",
+      "solid": true
+    },
+    {
+      "name": "shutter",
+      "solid": true
+    },
+    {
+      "name": "doorway"
+    },
+    {
+      "name": "post",
+      "solid": true
+    },
+    {
+      "name": "camera-a1",
+      "solid": true
+    },
+    {
+      "name": "camera-a2",
+      "solid": true
+    },
+    {
+      "name": "camera-b1",
+      "solid": true
+    },
+    {
+      "name": "camera-b2",
+      "solid": true
+    },
+    {
+      "name": "album-a1",
+      "solid": true
+    },
+    {
+      "name": "album-a2",
+      "solid": true
+    },
+    {
+      "name": "album-b1",
+      "solid": true
+    },
+    {
+      "name": "album-b2",
+      "solid": true
+    },
+    {
+      "name": "fortune-a1",
+      "solid": true
+    },
+    {
+      "name": "fortune-a2",
+      "solid": true
+    },
+    {
+      "name": "fortune-b1",
+      "solid": true
+    },
+    {
+      "name": "fortune-b2",
+      "solid": true
+    },
+    {
+      "name": "sign-a1",
+      "solid": true
+    },
+    {
+      "name": "sign-a2",
+      "solid": true
+    },
+    {
+      "name": "sign-b1",
+      "solid": true
+    },
+    {
+      "name": "sign-b2",
+      "solid": true
+    },
+    {
+      "name": "boat-a1",
+      "solid": true
+    },
+    {
+      "name": "boat-a2",
+      "solid": true
+    },
+    {
+      "name": "boat-b1",
+      "solid": true
+    },
+    {
+      "name": "boat-b2",
+      "solid": true
+    }
+  ]
+}

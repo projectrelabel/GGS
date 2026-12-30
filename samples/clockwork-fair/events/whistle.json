@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "name": "The whistle",
+  "rules": [
+    {
+      "when": {
+        "is": "button",
+        "button": "2"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "whistle"
+        },
+        {
+          "is": "restart-room"
+        }
+      ]
+    }
+  ]
+}

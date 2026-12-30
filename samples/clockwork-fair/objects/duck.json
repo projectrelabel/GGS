@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Duck",
+  "sprite": "duck",
+  "solid": false,
+  "pushable": false,
+  "moves": {
+    "how": "wander",
+    "pace": "slow",
+    "sight": 6
+  }
+}

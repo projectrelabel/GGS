@@ -1,0 +1,75 @@
+{
+  "format": 2,
+  "name": "Ghost train",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-train",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "The ghost train. Tin soldiers walk a path. The ghost follows you once it sees you, but it is slow."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-train",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Sign"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "STAFF ONLY. The lever holds the cart, as long as you stay on this side."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Lever"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "stop-object",
+          "object": "Cart"
+        },
+        {
+          "is": "say",
+          "text": "Clunk. The cart stops where it is."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-leaves",
+        "trigger": "Siding"
+      },
+      "then": [
+        {
+          "is": "start-object",
+          "object": "Cart"
+        }
+      ]
+    }
+  ],
+  "room": "ghost-train"
+}

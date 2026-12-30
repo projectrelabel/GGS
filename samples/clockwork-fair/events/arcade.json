@@ -1,0 +1,211 @@
+{
+  "format": 2,
+  "name": "Arcade",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "hide-object",
+          "object": "Mainspring"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "lights-won",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "script",
+          "function": "start_lights"
+        },
+        {
+          "is": "set",
+          "variable": "tune",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-arcade",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "The arcade. Stand on a light and press button 1. It changes, and so do the ones beside it. Light all nine."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-arcade",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Lights"
+      },
+      "then": [
+        {
+          "is": "script",
+          "function": "press_light"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "lights-won",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "lights-won",
+        "compare": "equal to",
+        "value": "1"
+      },
+      "then": [
+        {
+          "is": "wait",
+          "tenths": "5"
+        },
+        {
+          "is": "play-sound",
+          "sound": "fanfare"
+        },
+        {
+          "is": "set-tile",
+          "x": "4",
+          "y": "1",
+          "tile": "bulb-lit"
+        },
+        {
+          "is": "set-tile",
+          "x": "6",
+          "y": "1",
+          "tile": "bulb-lit"
+        },
+        {
+          "is": "set-tile",
+          "x": "13",
+          "y": "1",
+          "tile": "bulb-lit"
+        },
+        {
+          "is": "set-tile",
+          "x": "15",
+          "y": "1",
+          "tile": "bulb-lit"
+        },
+        {
+          "is": "show-object",
+          "object": "Mainspring"
+        },
+        {
+          "is": "say",
+          "text": "All nine! The prize drops at your feet."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Sign"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "LIGHTS OUT OF ORDER. Hint: the middle one, and two corners."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Jukebox"
+      },
+      "then": [
+        {
+          "is": "add",
+          "variable": "tune",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "blip"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "tune",
+        "compare": "equal to",
+        "value": "1"
+      },
+      "then": [
+        {
+          "is": "stop-music"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "tune",
+        "compare": "equal to",
+        "value": "2"
+      },
+      "then": [
+        {
+          "is": "play-music",
+          "song": "parade"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "tune",
+        "compare": "at least",
+        "value": "3"
+      },
+      "then": [
+        {
+          "is": "play-music",
+          "song": "tinker"
+        },
+        {
+          "is": "set",
+          "variable": "tune",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "arcade"
+}

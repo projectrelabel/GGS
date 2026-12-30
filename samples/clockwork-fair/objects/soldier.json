@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "name": "Tin soldier",
+  "sprite": "soldier",
+  "solid": false,
+  "pushable": false,
+  "moves": {
+    "how": "path",
+    "pace": "normal",
+    "sight": 6
+  },
+  "touch": {
+    "does": "hurt",
+    "amount": 1,
+    "sound": "ouch"
+  }
+}

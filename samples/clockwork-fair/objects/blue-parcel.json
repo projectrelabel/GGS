@@ -1,0 +1,7 @@
+{
+  "format": 2,
+  "name": "Blue parcel",
+  "sprite": "blue-parcel",
+  "solid": true,
+  "pushable": true
+}

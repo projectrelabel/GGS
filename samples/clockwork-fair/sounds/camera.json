@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Camera",
+  "settings": {
+    "kind": "hiss",
+    "length": 6,
+    "volume": 12,
+    "from": 96,
+    "to": 88,
+    "fade": 4,
+    "times": 2
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Mainspring",
+  "sprite": "spring",
+  "solid": false,
+  "pushable": false,
+  "touch": {
+    "does": "collect",
+    "counter": "springs",
+    "amount": 1,
+    "sound": "fanfare"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Splash",
+  "settings": {
+    "kind": "hiss",
+    "length": 34,
+    "volume": 11,
+    "from": 92,
+    "to": 62,
+    "rise": 1,
+    "fade": 28
+  }
+}

@@ -114,7 +114,7 @@ public static class EventCode
         }
 
         var s = new StringBuilder(CodeGenerator.Banner);
-        s.Append("#include \"ggs.h\"\n\nunsigned char ggs_vars[ggs_var_count];\n");
+        s.Append("#include \"ggs.h\"\n/* A check can make part of a later step needless. That is no mistake. */\n#pragma disable_warning 110\n#pragma disable_warning 126\n\nunsigned char ggs_vars[ggs_var_count];\n");
         if (edges > 0) s.Append($"static unsigned char was[{edges}];     /* what was true last frame */\n");
         if (timers > 0) s.Append($"static unsigned int timer[{timers}];    /* frames so far */\n");
         foreach (string f in project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is == "script").Select(p => p["function"]).Distinct().Order(StringComparer.Ordinal))

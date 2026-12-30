@@ -1,0 +1,137 @@
+{
+  "format": 2,
+  "name": "Fair gate",
+  "tileset": "fairground",
+  "legend": {
+    "#": "hedge-a1",
+    ",": "path",
+    ".": "grass",
+    "A": "album-a1",
+    "B": "album-a2",
+    "C": "album-b1",
+    "E": "album-b2",
+    "F": "awning",
+    "G": "bunting",
+    "H": "camera-a1",
+    "I": "camera-a2",
+    "J": "camera-b1",
+    "K": "camera-b2",
+    "L": "fence",
+    "M": "fortune-a1",
+    "N": "fortune-a2",
+    "O": "fortune-b1",
+    "P": "fortune-b2",
+    "Q": "grass-flower",
+    "R": "grass-tuft",
+    "S": "hedge-a2",
+    "T": "hedge-b1",
+    "U": "hedge-b2",
+    "V": "lamp",
+    "W": "mat",
+    "X": "mat:x",
+    "Y": "mat:xy",
+    "Z": "mat:y",
+    "a": "path-stone",
+    "b": "sign-a1",
+    "c": "sign-a2",
+    "d": "sign-b1",
+    "e": "sign-b2",
+    "f": "sky",
+    "g": "tent"
+  },
+  "tiles": [
+    "ffffffffffffffffffff",
+    "GFFHIFABFVVVVVFMNFFG",
+    "LggJKgCEgggggggOPggL",
+    "S,,,,,,,,,,,a,,,,,,#",
+    "U,,,,,,,,,,,,,,,a,,T",
+    "S#S,,R.#S..#S.R,,..#",
+    "UTU,,.RTU..TU..,,..T",
+    "S..,,..R.......,,..#",
+    "U..,,...R..bc.Q,,R.T",
+    "S,,,,,,,,,,dea,,,,,,",
+    "U,,,,,,,,,,,,,,,,a,,",
+    "S.R......,,R.......#",
+    "U..R.....,,.R......T",
+    "S#S.R....,,..R.Q.#S#",
+    "UTU..R...,a...R..TUT",
+    "S#S#S.R..WX....#S#S#",
+    "UTUTU..R.ZY....TUTUT",
+    "S#S#S#S#S#S#S#S#S#S#"
+  ],
+  "exits": [
+    {
+      "x": 19,
+      "y": 9,
+      "width": 1,
+      "height": 2,
+      "to": "midway",
+      "toX": 2,
+      "toY": 13
+    }
+  ],
+  "objects": [
+    {
+      "name": "Bolt",
+      "kind": "bear",
+      "x": 5,
+      "y": 11
+    },
+    {
+      "name": "Lucky coin",
+      "kind": "lucky-coin",
+      "x": 15,
+      "y": 11
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Camera",
+      "x": 3,
+      "y": 3,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "name": "Album",
+      "x": 6,
+      "y": 3,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "name": "Fortune",
+      "x": 15,
+      "y": 3,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "name": "Notice",
+      "x": 10,
+      "y": 9,
+      "width": 4,
+      "height": 3
+    },
+    {
+      "name": "Mat",
+      "x": 9,
+      "y": 15,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 0,
+    "y": 140
+  },
+  "reference": {
+    "image": "gate-sketch.png",
+    "opacity": 45,
+    "scale": 100,
+    "x": 0,
+    "y": 0,
+    "visible": false
+  },
+  "music": "fair"
+}

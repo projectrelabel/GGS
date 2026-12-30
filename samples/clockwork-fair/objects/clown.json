@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "name": "Wind-up clown",
+  "sprite": "clown",
+  "solid": false,
+  "pushable": false,
+  "moves": {
+    "how": "chase",
+    "pace": "normal",
+    "sight": 30
+  },
+  "touch": {
+    "does": "hurt",
+    "amount": 1,
+    "sound": "ouch"
+  }
+}

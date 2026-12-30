@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Quack",
+  "settings": {
+    "kind": "buzz",
+    "length": 7,
+    "volume": 11,
+    "from": 66,
+    "to": 60,
+    "fade": 3,
+    "times": 2
+  }
+}

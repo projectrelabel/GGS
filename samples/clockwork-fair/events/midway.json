@@ -1,0 +1,211 @@
+{
+  "format": 2,
+  "name": "Midway",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "hide-object",
+          "object": "Dancer"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "31",
+          "y": "21",
+          "tile": "path"
+        },
+        {
+          "is": "set-tile",
+          "x": "31",
+          "y": "22",
+          "tile": "path"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "springs",
+          "compare": "at least",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-enters",
+        "trigger": "Stage"
+      },
+      "then": [
+        {
+          "is": "show-object",
+          "object": "Dancer"
+        },
+        {
+          "is": "play-music",
+          "song": "parade"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-leaves",
+        "trigger": "Stage"
+      },
+      "then": [
+        {
+          "is": "hide-object",
+          "object": "Dancer"
+        },
+        {
+          "is": "play-music",
+          "song": "fair"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-touches",
+        "object": "Dancer"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "She turns, and never quite looks at you."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-dancer",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-touches",
+        "object": "Dancer"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-dancer",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-touches-any",
+        "kind": "duck"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "quack"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "button",
+        "button": "1"
+      },
+      "then": [
+        {
+          "is": "subtract",
+          "variable": "coins",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "cannon"
+        },
+        {
+          "is": "wait",
+          "tenths": "6"
+        },
+        {
+          "is": "go-to",
+          "room": "midway",
+          "x": "15",
+          "y": "19"
+        }
+      ],
+      "if": [
+        {
+          "is": "player-in",
+          "trigger": "Cannon"
+        },
+        {
+          "is": "variable-is",
+          "variable": "coins",
+          "compare": "at least",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Cannon"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "DUCK ISLAND EXPRESS. One coin, please. There is always a lucky one at the gate."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "coins",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Boat"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "splash"
+        },
+        {
+          "is": "go-to",
+          "room": "midway",
+          "x": "7",
+          "y": "23"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Pond sign"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "NORTH: workshop, stage and ghost train. EAST: arcade and big wheel. SOUTH: the cannon to Duck Island."
+        }
+      ]
+    }
+  ],
+  "room": "midway"
+}

@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "name": "Whistle",
+  "settings": {
+    "kind": "tone",
+    "length": 26,
+    "volume": 11,
+    "from": 95,
+    "to": 93,
+    "rise": 2,
+    "fade": 8,
+    "vibrato": 6
+  }
+}

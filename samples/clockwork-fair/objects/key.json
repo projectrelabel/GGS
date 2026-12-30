@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Key",
+  "sprite": "key",
+  "solid": false,
+  "pushable": false,
+  "touch": {
+    "does": "collect",
+    "counter": "keys",
+    "amount": 1,
+    "sound": "pick-up"
+  }
+}

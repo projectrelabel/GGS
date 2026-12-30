@@ -60,6 +60,29 @@ public class BudgetTests
     }
 
     [Fact]
+    public void Walls_keep_things_off_each_others_lines()
+    {
+        // A wall across the middle parts the two crates.
+        var p = ObjectTests.WithCrates(6, 6, (8, 4), (8, 12));
+        Assert.Equal(6, Budget.SpritesOnALine(p, p.Rooms["porch"]));
+        var parted = p.EditRoom("porch", r => r with { Solid = [.. Enumerable.Range(0, r.Width * r.Height).Select(i => i / r.Width == 9 ? true : (bool?)null)] });
+        Assert.Equal(4, Budget.SpritesOnALine(parted, parted.Rooms["porch"]));
+        // An event that opens the wall lets one through, if a crate fits.
+        EventPart At(int x) => EventPart.Of("set-tile", ("x", x.ToString()), ("y", "9"), ("tile", "floor"));
+        var opened = parted with { Events = parted.Events.Add("m", new("M", "porch", [new(EventPart.Of("room-starts"), [], [At(8), At(9)])])) };
+        Assert.Equal(6, Budget.SpritesOnALine(opened, opened.Rooms["porch"]));
+
+        // The counts are over the wall, where the player's head can be but, if it is three tiles high, no crate. On a Master System they are beside the room.
+        var counts = p with { Variables = [new("a"), new("b"), new("c")], Hud = [new("a", HudIcon.Coin), new("b", HudIcon.Key), new("c", HudIcon.Gem)] };
+        Assert.Equal(10, Budget.SpritesOnALine(counts, counts.Rooms["porch"]));
+        var walled = counts.EditRoom("porch", r => r with { Solid = [.. Enumerable.Range(0, r.Width * r.Height).Select(i => i / r.Width == 2 ? true : (bool?)null)] });
+        Assert.Equal(6, Budget.SpritesOnALine(walled, walled.Rooms["porch"]));
+        var tall = counts.EditRoom("porch", r => r with { Height = 22, Tiles = [.. r.Tiles, .. r.Tiles.TakeLast(r.Width * 4)], Solid = [] });
+        Assert.Equal(10, Budget.SpritesOnALine(tall, tall.Rooms["porch"])); // now it scrolls beneath them
+        Assert.Equal(6, Budget.SpritesOnALine(tall, tall.Rooms["porch"], Target.MasterSystem));
+    }
+
+    [Fact]
     public void Going_over_a_limit_is_measured_and_comes_with_advice()
     {
         var random = new Random(4);

@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Locked door",
+  "sprite": "locked-door",
+  "solid": true,
+  "pushable": false,
+  "touch": {
+    "does": "unlock",
+    "counter": "keys",
+    "amount": 1,
+    "sound": "door"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "format": 2,
+  "name": "Clockwork Fair",
+  "date": "2026-12-30",
+  "targets": [
+    "gameGear",
+    "masterSystem"
+  ],
+  "player": {
+    "sprite": "mechanic",
+    "room": "gate",
+    "x": 9,
+    "y": 9
+  },
+  "author": "GGS",
+  "version": "1.0",
+  "variables": {
+    "health": 5,
+    "springs": 0,
+    "coins": 0,
+    "keys": 0,
+    "met-gate": 0,
+    "met-bolt": 0,
+    "met-dancer": 0,
+    "met-workshop": 0,
+    "met-train": 0,
+    "met-arcade": 0,
+    "met-wheel": 0,
+    "fortune": 0,
+    "blink": 0,
+    "sorted": 0,
+    "button": 0,
+    "lights-won": 0,
+    "tune": 0,
+    "levers": 0,
+    "lever-1": 0,
+    "lever-2": 0,
+    "lever-3": 0
+  },
+  "health": "health",
+  "onScreen": [
+    {
+      "variable": "health",
+      "icon": "heart"
+    },
+    {
+      "variable": "springs",
+      "icon": "gem"
+    },
+    {
+      "variable": "coins",
+      "icon": "coin"
+    },
+    {
+      "variable": "keys",
+      "icon": "key"
+    }
+  ],
+  "screens": {
+    "title": {
+      "heading": "Clockwork fair",
+      "words": "Three springs and a big wheel",
+      "first": "New game",
+      "second": "Continue",
+      "room": "gate",
+      "music": "fair"
+    },
+    "game-over": {
+      "heading": "All lights out",
+      "words": "The fair waits for you.",
+      "first": "Try again",
+      "second": "Give up",
+      "music": "none"
+    },
+    "ending": {
+      "heading": "The fair is open",
+      "words": "Every part of this game is yours to change.",
+      "room": "midway",
+      "music": "parade"
+    }
+  }
+}

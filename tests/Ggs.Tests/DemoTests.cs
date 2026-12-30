@@ -73,6 +73,8 @@ internal sealed class Walker(Game game, Project project)
             var s = await game.StateAsync();
             if (s.X == x && s.Y == y) return;
             await game.Emulator.PressAsync(s.X != x ? s.X < x ? Keys.Right : Keys.Left : s.Y < y ? Keys.Down : Keys.Up, s.X != x ? Math.Abs(s.X - x) : Math.Abs(s.Y - y));
+            var now = await game.StateAsync();
+            if (now.X == s.X && now.Y == s.Y) await game.Emulator.PressAsync(Keys.One, 2); // something on the way spoke
         }
         var end = await game.StateAsync();
         Assert.Fail($"Wanted to reach {x}, {y} in \"{await RoomAsync()}\" but stopped at {end.X}, {end.Y}.");
@@ -232,5 +234,200 @@ public class DemoTests
             // The way back to every wheel, too.
             Assert.All(room.Objects.Where(o => o.Kind is "wheel" or "lever"), o => Assert.Contains(new[] { (o.X, o.Y + 2), (o.X - 1, o.Y + 1), (o.X + 2, o.Y + 1) }, seen.Contains));
         }
+    }
+
+    /// <summary>The whole of Clockwork Fair, from its title to its ending, with everything there is to try on the way.</summary>
+    [Theory]
+    [InlineData(Target.GameGear)]
+    [InlineData(Target.MasterSystem)]
+    public async Task Clockwork_Fair_can_be_finished(Target target)
+    {
+        var project = Support.LoadSample("clockwork-fair");
+        await using var game = await Game.StartAsync(project, target);
+        var me = new Walker(game, project);
+        async Task<int> ScreenAsync() => (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_state"), 8))[7];
+        async Task TapAsync(Keys key, int rest = 30) { await game.Emulator.PressAsync(key, 3); await game.Emulator.RunAsync(rest); }
+        async Task IsAsync(string variable, int value) => Assert.Equal((variable, value), (variable, await me.VariableAsync(variable)));
+        await game.Emulator.RunAsync(60);
+        Assert.Equal(1, await ScreenAsync());
+        await me.ShotAsync("fair-0-title");
+        await TapAsync(Keys.One, 60);
+        await me.ReadAsync();
+        await me.ShotAsync("fair-1-gate");
+
+        // The gate: a coin, a photo, a fortune, and the album, which takes the fortune back.
+        await me.GoAsync(15, 11);
+        await IsAsync("coins", 1);
+        await me.UseAsync(6, 3, Keys.Up);
+        await me.ReadAsync();
+        await me.UseAsync(3, 3, Keys.Up);
+        await me.ReadAsync();
+        Assert.Contains(await game.Emulator.ReadSaveAsync(), b => b is not 0 and not 255);
+        await me.UseAsync(15, 3, Keys.Up);
+        await me.ReadAsync();
+        Assert.Contains(await me.VariableAsync("coins"), new[] { 0, 3 });
+        await me.UseAsync(6, 3, Keys.Up);
+        await game.Emulator.RunAsync(30);
+        await IsAsync("coins", 1);
+
+        await me.LeaveAsync(16, 9, Keys.Right, "midway");
+        await me.GoAsync(17, 7);
+        Assert.False((await me.ObjectAsync("Dancer")).Hidden);
+        await me.ShotAsync("fair-2-stage");
+        await me.LeaveAsync(7, 3, Keys.Up, "workshop");
+        await me.ReadAsync();
+
+        // The button that should not be pressed. Trying again starts the room afresh.
+        await me.UseAsync(17, 5, Keys.Up);
+        await me.UseAsync(17, 5, Keys.Up);
+        for (int i = 0; i < 20 && await ScreenAsync() == 0; i++) await TapAsync(Keys.One);
+        Assert.Equal(2, await ScreenAsync());
+        await game.Emulator.RunAsync(40);
+        await me.ShotAsync("fair-3-over");
+        await TapAsync(Keys.One, 60);
+        Assert.Equal((0, "workshop"), (await ScreenAsync(), await me.RoomAsync()));
+
+        // The crane puts back what was pushed.
+        await me.PushAsync("Red parcel", 5, 5, Keys.Down, 9);
+        await me.UseAsync(1, 7, Keys.Up);
+        await me.ReadAsync();
+        Assert.Equal((5 * 8, 7 * 8, false), await me.ObjectAsync("Red parcel"));
+        Assert.True((await me.ObjectAsync("Mainspring")).Hidden);
+        await me.PushAsync("Red parcel", 5, 5, Keys.Down, 13);
+        await me.PushAsync("Red parcel", 3, 13, Keys.Right, 13);
+        await me.PushAsync("Blue parcel", 13, 5, Keys.Down, 11);
+        await me.PushAsync("Blue parcel", 15, 11, Keys.Left, 5);
+        await me.PushAsync("Blue parcel", 5, 9, Keys.Down, 13);
+        await me.ReadAsync();
+        await me.ShotAsync("fair-4-workshop");
+        await me.GoAsync(9, 13);
+        await me.LeaveAsync(9, 14, Keys.Down, "midway");
+        await IsAsync("springs", 1);
+        await IsAsync("keys", 1);
+
+        // By cannon to the island, and back by boat.
+        await me.UseAsync(7, 19, Keys.Up);
+        await game.Emulator.RunAsync(60);
+        await IsAsync("coins", 0);
+        await me.GoAsync(13, 17);
+        await me.ShotAsync("fair-5-island");
+        await me.GoAsync(13, 21);
+        await me.UseAsync(21, 21, Keys.Down);
+        await game.Emulator.RunAsync(30);
+        await IsAsync("keys", 2);
+        await IsAsync("coins", 1);
+
+        // Through the hedge that is only paint, to the hidden heart and coin.
+        await me.GoAsync(27, 17);
+        await IsAsync("coins", 2);
+        await me.ShotAsync("fair-6-nook");
+
+        await me.LeaveAsync(27, 9, Keys.Right, "arcade");
+        await me.ReadAsync();
+        await me.ShotAsync("fair-7-arcade");
+        await me.UseAsync(15, 9, Keys.Right);
+        await me.GoAsync(7, 7);
+        await TapAsync(Keys.One);
+        await me.GoAsync(9, 9);
+        await TapAsync(Keys.One);
+        await me.GoAsync(11, 11);
+        await TapAsync(Keys.One, 50);
+        await IsAsync("lights-won", 1);
+        await me.ReadAsync();
+        await me.GoAsync(9, 13);
+        await me.ShotAsync("fair-8-lights");
+        await me.LeaveAsync(3, 9, Keys.Left, "midway");
+        await IsAsync("springs", 2);
+        await IsAsync("keys", 1);
+
+        await me.LeaveAsync(23, 5, Keys.Up, "ghost-train");
+        await me.ReadAsync();
+        await IsAsync("keys", 0);
+        await me.ShotAsync("fair-9-train");
+        await me.GoAsync(17, 13);
+        await me.UseAsync(21, 7, Keys.Up);
+        await me.ReadAsync();
+        var cart = await me.ObjectAsync("Cart");
+        await me.ShotAsync("fair-a-cart");
+        await game.Emulator.RunAsync(60);
+        Assert.Equal(cart, await me.ObjectAsync("Cart"));
+        await me.GoAsync(29, 3);
+        await me.ReadAsync();
+        await IsAsync("springs", 3);
+        await me.LeaveAsync(3, 14, Keys.Down, "midway");
+        Assert.NotEqual(0, await me.VariableAsync("health"));
+
+        await me.LeaveAsync(28, 21, Keys.Right, "big-wheel");
+        await me.ReadAsync();
+        await me.ShotAsync("fair-b-wheel");
+        await me.UseAsync(1, 13, Keys.Down);
+        await me.UseAsync(9, 19, Keys.Right);
+        await me.UseAsync(21, 9, Keys.Up);
+        Assert.Equal(0, await ScreenAsync());
+        for (int i = 0; i < 60 && await ScreenAsync() == 0; i++)
+        {
+            await TapAsync(Keys.One);
+            if (i % 6 == 0) await me.ShotAsync($"fair-c-end-{i:00}");
+        }
+        Assert.Equal(3, await ScreenAsync());
+        await game.Emulator.RunAsync(30);
+        await me.ShotAsync("fair-d-ending");
+        await TapAsync(Keys.One, 60);
+        Assert.Equal(1, await ScreenAsync());
+        await me.ShotAsync("fair-e-title"); // with nothing to continue
+    }
+
+    /// <summary>Clockwork Fair is there to show everything. Whatever is added to the studio has to be added to it too.</summary>
+    [Fact]
+    public void Clockwork_Fair_uses_every_feature()
+    {
+        var p = Support.LoadSample("clockwork-fair");
+        Assert.Empty(Validator.Check(p));
+        var parts = p.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then.Concat(r.If).Prepend(r.When)).Select(x => x.Is).ToHashSet();
+        Assert.Empty(EventCatalogue.Kinds.Select(k => k.Id).Except(parts));
+        var kinds = p.Rooms.Values.SelectMany(r => r.Objects).Select(o => p.Objects[o.Kind]).ToList();
+        Assert.Empty(p.Objects.Keys.Except(p.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind)));
+        Assert.Empty(Enum.GetValues<Movement>().Except(kinds.Select(k => k.Moves)));
+        Assert.Empty(Enum.GetValues<Pace>().Except(kinds.Where(k => k.Moves != Movement.None).Select(k => k.Pace)));
+        Assert.Empty(Enum.GetValues<TouchAction>().Except(kinds.Select(k => k.Touch)));
+        Assert.Contains(kinds, k => k.Pushable);
+        Assert.Contains(kinds, k => k.Returns);
+        Assert.Contains(kinds, k => ObjectKind.Faces(p.Sprites[k.Sprite]));
+        Assert.Empty(Enum.GetValues<ScreenKind>().Except(p.Screens.Keys));
+        Assert.Equal(HudItem.Most, p.Hud.Length);
+        Assert.NotNull(p.Health);
+        Assert.True(p.Saves);
+        Assert.NotEmpty(p.Scripts);
+        Assert.Contains(p.Events.Values, e => e.Room is null);
+        Assert.Empty(Enum.GetValues<Ggs.Core.Sound.SoundKind>().Except(p.Sounds.Values.Select(s => s.Kind)));
+        Assert.Empty(p.Songs.Keys.Except(p.Rooms.Values.Select(r => r.Music).OfType<string>().Concat(p.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Select(x => x["song"]))));
+        Assert.True(p.Tilesets.Count > 1);
+        Assert.Contains(p.Rooms.Values, r => r is { Width: 32, Height: 28 });
+        Assert.Contains(p.Rooms.Values, r => r.Solid.Contains(false)); // the hedge that is only paint
+        Assert.Contains(p.Rooms.Values, r => r.Reference is not null);
+        foreach (var target in Enum.GetValues<Target>())
+            Assert.All(Budget.Measure(p, target), l => Assert.True(l.Level == BudgetLevel.Fine || l is { Name: "Sprites on a line", Level: BudgetLevel.Close }, $"{l.Name} {l.Text} {l.Advice}"));
+    }
+
+    /// <summary>A frame that takes too long halves the speed of the game, and swallows quick presses.</summary>
+    [Theory]
+    [InlineData("tidewick-annex")]
+    [InlineData("clockwork-fair")]
+    public async Task Every_room_keeps_up(string sample)
+    {
+        var project = Support.LoadSample(sample);
+        project = project with { Screens = project.Screens.Clear() };
+        await Task.WhenAll(project.Rooms.Keys.Select(async room =>
+        {
+            var at = project.Rooms.Values.SelectMany(r => r.Exits).FirstOrDefault(e => e.To == room);
+            var player = project.Settings.Player;
+            if (at is not null) player = player with { Room = room, X = at.ToX, Y = at.ToY };
+            await using var game = await Game.StartAsync(project with { Settings = project.Settings with { Player = player } }, Target.GameGear);
+            for (int i = 0; i < 12; i++) { await game.Emulator.PressAsync(Keys.One, 4); await game.Emulator.RunAsync(16); }
+            int before = (await game.StateAsync()).Ticks;
+            await game.Emulator.RunAsync(100);
+            var after = await game.StateAsync();
+            Assert.True((byte)(after.Ticks - before) >= 97, $"{room}: {(byte)(after.Ticks - before)} of 100 frames");
+        }));
     }
 }
