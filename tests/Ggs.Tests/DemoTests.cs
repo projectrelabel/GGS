@@ -394,6 +394,13 @@ public class DemoTests
         Assert.Contains(kinds, k => k.Returns);
         Assert.Contains(kinds, k => ObjectKind.Faces(p.Sprites[k.Sprite]));
         Assert.Empty(Enum.GetValues<ScreenKind>().Except(p.Screens.Keys));
+        Assert.All(Screen.All(p), x => Assert.NotEqual(FrameKind.None, x.Screen.Look.Frame));
+        Assert.Contains(Screen.All(p), x => !x.Screen.Look.Box);
+        Assert.Contains(Screen.All(p), x => x.Screen.Look.Ornaments.Any(o => o.Sprite is not null));
+        var entries = p.Cards.Values.SelectMany(c => c.Entries).ToList();
+        Assert.Empty(Enum.GetValues<EntryGoes>().Except(entries.Select(e => e.Goes)));
+        Assert.Contains(entries, e => e.Done is not null);
+        Assert.Contains(entries, e => e.Needs is not null);
         Assert.Equal(HudItem.Most, p.Hud.Length);
         Assert.NotNull(p.Health);
         Assert.True(p.Saves);
@@ -407,6 +414,33 @@ public class DemoTests
         Assert.Contains(p.Rooms.Values, r => r.Reference is not null);
         foreach (var target in Enum.GetValues<Target>())
             Assert.All(Budget.Measure(p, target), l => Assert.True(l.Level == BudgetLevel.Fine || l is { Name: "Sprites on a line", Level: BudgetLevel.Close }, $"{l.Name} {l.Text} {l.Advice}"));
+    }
+
+    [Theory]
+    [InlineData(Target.GameGear)]
+    [InlineData(Target.MasterSystem)]
+    public async Task Clockwork_Fair_has_a_list_of_rides(Target target)
+    {
+        var p = Support.LoadSample("clockwork-fair");
+        var sign = p.Rooms["midway"].Triggers.First(t => t.Name == "Pond sign");
+        p = p with
+        {
+            Screens = p.Screens.Clear(), Settings = p.Settings with { Player = p.Settings.Player with { Room = "midway", X = sign.X + 1, Y = sign.Y + 1 } },
+            Variables = [.. p.Variables.Select(v => v.Name == "sorted" ? v with { Start = 1 } : v)],
+        };
+        await using var game = await Game.StartAsync(p, target);
+        async Task TapAsync(Keys key, int rest) { await game.Emulator.PressAsync(key, 3); await game.Emulator.RunAsync(rest); }
+        async Task<int> ScreenAsync() => (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_state"), 8))[7];
+        for (int i = 0; i < 40 && await ScreenAsync() == 0; i++) await TapAsync(Keys.One, 10);
+        await game.Emulator.RunAsync(70); // a new screen ignores buttons for half a second
+        await ScreenTests.LooksLikeAsync(game, ScreenPicture.Draw(p, "~2-rides", target, false));
+        // The wheel is locked, so two presses up from the first entry lead past it to the workshop.
+        for (int i = 0; i < 2; i++) await TapAsync(Keys.Up, 10);
+        await TapAsync(Keys.One, 60);
+        Assert.Equal(p.Rooms.Keys.ToList().IndexOf("workshop"), (await game.StateAsync()).Room);
+        foreach (var (key, _, _) in Screen.All(Support.LoadSample("clockwork-fair")))
+            if (Environment.GetEnvironmentVariable("GGS_SHOTS") is { Length: > 0 } folder && ScreenPicture.Size(target) is var (w, h))
+                await File.WriteAllBytesAsync(Path.Combine(folder, $"fair-{target}-{key[3..]}.png"), PngImage.EncodeRgba(w, h, [.. ScreenPicture.Draw(Support.LoadSample("clockwork-fair"), key, target, false).SelectMany(c => new[] { (byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)255 })]));
     }
 
     /// <summary>A frame that takes too long halves the speed of the game, and swallows quick presses.</summary>

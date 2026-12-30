@@ -188,6 +188,7 @@ public sealed class CodeEditor : ObservableObject
         ("ggs_end_game();", "Shows the game over screen, or starts the room again if there is none."),
         ("ggs_show_ending();", "Shows the ending."),
         ("ggs_show_title();", "Goes back to the title screen."),
+        ("if (ggs_show_card(CARD_CHAPTER_1)) return;", "Shows a chapter screen, by its short name in capitals. It gives 1 if the player chose to go somewhere else."),
         ("ggs_play_sound(SOUND_BLIP);", "Plays a sound, by its file name in capitals."),
         ("ggs_play_music(SONG_MUSIC);", "Plays music. If it is playing already, it carries on."),
         ("ggs_stop_music();", "Stops the music."),

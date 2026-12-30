@@ -66,7 +66,8 @@ public static class ProjectEdit
         foreach (var (other, room) in rooms)
             if (room.Exits.Any(e => e.To == id)) rooms = rooms.SetItem(other, room with { Exits = [.. room.Exits.Where(e => e.To != id)] });
         // Its own events have nothing left to act on. Others that lead here are reported by the checker, since only the user knows where they should go.
-        return project with { Rooms = rooms, Screens = project.Screens.SetItems(project.Screens.Where(s => s.Value.Room == id).Select(s => KeyValuePair.Create(s.Key, s.Value with { Room = null }))), Events = project.Events.RemoveRange(project.Events.Where(e => e.Value.Room == id).Select(e => e.Key)) };
+        project = Screen.Change(project, s => s.Room == id ? s with { Room = null } : s);
+        return project with { Rooms = rooms, Events = project.Events.RemoveRange(project.Events.Where(e => e.Value.Room == id).Select(e => e.Key)) };
     }
 
     /// <summary>
@@ -173,6 +174,8 @@ public static class ProjectEdit
     public static Project RenameVariable(Project project, string from, string to)
     {
         if (!ProjectStore.IsValidId(to) || project.Variables.Any(v => v.Name == to)) return project;
+        string? Now(string? name) => name == from ? to : name;
+        project = Screen.Change(project, s => s with { Entries = [.. s.Entries.Select(e => e with { Done = Now(e.Done), Needs = Now(e.Needs) })] });
         return RenameInEvents(project with
         {
             Variables = [.. project.Variables.Select(v => v.Name == from ? v with { Name = to } : v)],
@@ -180,6 +183,24 @@ public static class ProjectEdit
             Hud = [.. project.Hud.Select(h => h.Variable == from ? h with { Variable = to } : h)],
             Objects = project.Objects.SetItems(project.Objects.Where(o => o.Value.Counter == from).Select(o => KeyValuePair.Create(o.Key, o.Value with { Counter = to }))),
         }, FieldType.Variable, null, from, to);
+    }
+
+    // ---- Chapter screens
+
+    /// <summary>Adds an event that shows a chapter screen when a room starts. One without choices is shown only the first time.</summary>
+    public static (Project Project, string Event) ShowCard(Project project, string card, string room)
+    {
+        var screen = project.Cards[card];
+        var show = EventPart.Of("show-screen", ("screen", card));
+        var rule = new EventRule(EventPart.Of("room-starts"), [], [show]);
+        if (screen.Entries.IsEmpty)
+        {
+            string seen = NewId("seen-" + card, id => project.Variables.Any(v => v.Name == id));
+            project = project with { Variables = project.Variables.Add(new(seen)) };
+            rule = new(rule.When, [EventPart.Of("variable-is", ("variable", seen), ("compare", "equal to"), ("value", "0"))], [EventPart.Of("set", ("variable", seen), ("value", "1")), show]);
+        }
+        string name = NewName("Show " + screen.Title, project.Events.Values.Select(e => e.Name)), id = NewId(name, project.Events.ContainsKey, "event");
+        return (project with { Events = project.Events.Add(id, new(name, room, [rule])) }, id);
     }
 
     // ---- Health, counts, and things that move
@@ -253,7 +274,8 @@ public static class ProjectEdit
     /// <summary>How many things count with a variable: lines of events, kinds of object, and the player's health.</summary>
     public static int CountVariableUses(Project project, string name) =>
         project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.If.Add(r.When).AddRange(r.Then)).Count(p => EventCatalogue.Find(p.Is)?.Fields.Any(f => f.Type == FieldType.Variable && p[f.Name] == name) == true)
-        + project.Objects.Values.Count(o => o.Touch is TouchAction.Collect or TouchAction.Unlock && o.Counter == name) + (project.Health == name ? 1 : 0);
+        + project.Objects.Values.Count(o => o.Touch is TouchAction.Collect or TouchAction.Unlock && o.Counter == name) + (project.Health == name ? 1 : 0)
+        + Screen.All(project).SelectMany(s => s.Screen.Entries).Sum(e => (e.Done == name ? 1 : 0) + (e.Needs == name ? 1 : 0));
 
     /// <summary>True if no room holds one and no event names it.</summary>
     public static bool IsKindUnused(Project project, string kind) =>

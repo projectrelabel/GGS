@@ -8,6 +8,12 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.5.0",
+        [
+            ("Decorate every screen", "The title, game over and ending screens can each have a frame, their own colours, and up to 12 ornaments that you drag into place. Use the 14 that come with GGS or your own sprites."),
+            ("Chapter screens", "Add as many as you like under Screens: a page of story before a chapter, or a list of chapters to choose from, with stars for finished ones and locks for later ones. An event shows them."),
+            ("Panel titles in light themes", "The title of the panel you were working in turned white, and could not be read."),
+        ]),
         new("0.4.0",
         [
             ("Port a screenshot", "Turn a screenshot of a game into a title screen, a room, tiles or a sprite. GGS finds the game's own pixels, even in a video or a photo of a screen, and fits them to the console. It is in the project menu, or press Ctrl+P."),

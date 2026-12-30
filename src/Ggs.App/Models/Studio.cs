@@ -508,7 +508,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         else if (problem.File is { } script && script.StartsWith("scripts/", StringComparison.Ordinal) && IsOpen) Code.Open(Path.GetFileNameWithoutExtension(script), problem.Line);
         else if (problem.File is { } tune && IsOpen && tune.StartsWith("music/", StringComparison.Ordinal) && Project.Songs.ContainsKey(Path.GetFileNameWithoutExtension(tune))) Music.Open(Path.GetFileNameWithoutExtension(tune), false);
         else if (problem.File is { } noise && IsOpen && noise.StartsWith("sounds/", StringComparison.Ordinal) && Project.Sounds.ContainsKey(Path.GetFileNameWithoutExtension(noise))) Music.Open(Path.GetFileNameWithoutExtension(noise), true);
-        else if (IsOpen && ScreensEditor.IndexOf(problem) is >= 0 and var screen) Screens.Open(screen);
+        else if (IsOpen && Screens.IndexOf(problem) is >= 0 and var screen) Screens.Open(screen);
         else if (problem.File is { } kind && IsOpen && kind.StartsWith("objects/", StringComparison.Ordinal) && Project.Objects.ContainsKey(Path.GetFileNameWithoutExtension(kind))) Rooms.OpenKind(Path.GetFileNameWithoutExtension(kind));
         else if (problem.File == ProjectStore.ProjectFile && IsOpen)
         {
@@ -569,6 +569,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
             new("Edit the title screen", "Image", () => Screens.Open(0), Ready),
             new("Edit the game over screen", "Image", () => Screens.Open(1), Ready),
             new("Edit the ending", "Image", () => Screens.Open(2), Ready),
+            new("Add a chapter screen", "Image", () => { Section = Section.Screens; Screens.AddStory(); }, Ready),
             new("Edit health and counts on screen", "Image", () => Screens.Open(ScreensEditor.Play), Ready),
             new("Go to code", "Code", () => Section = Section.Code, Ready, new(Key.D6, ctrl)),
             new("Go to build", "Build", () => Section = Section.Build, Ready, new(Key.D7, ctrl)),

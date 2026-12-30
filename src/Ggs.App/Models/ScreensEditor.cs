@@ -5,22 +5,42 @@ using Ggs.Core.Editing;
 
 namespace Ggs.App.Models;
 
-/// <summary>The Screens section: the title, game over and ending, and the counts that are on screen during play.</summary>
+/// <summary>The Screens section: the title, game over and ending, the counts that are on screen during play, and the chapter screens.</summary>
 public sealed class ScreensEditor(Studio studio) : ObservableObject
 {
-    /// <summary>The fourth entry of the list.</summary>
+    /// <summary>The fourth entry of the list. The chapter screens come after it.</summary>
     public const int Play = 3;
 
     public Studio Studio => studio;
     /// <summary>The preview redraws when this is raised.</summary>
     public event Action? Redraw;
 
-    private Kept _names, _rooms, _music, _variables;
+    private Kept _names, _rooms, _music, _variables, _palettes, _goes, _done, _needs;
     private int _index;
-    public int Index { get => _index; set { if (value is < 0 or > Play || value == _index) return; _index = value; Refresh(); studio.Touch(); } }
-    public IReadOnlyList<string> Names => _names.Of(Enum.GetValues<ScreenKind>().Select(k => studio.IsOpen && studio.Project.Screens.ContainsKey(k) ? Screen.Name(k) : $"{Screen.Name(k)} (not used)").Append("During play"));
+    private string? _card;
+    private string[] CardIds => studio.IsOpen ? [.. studio.Project.Cards.Keys] : [];
+    public int Index
+    {
+        get => _card is null ? _index : Array.IndexOf(CardIds, _card) is >= 0 and var i ? Play + 1 + i : 0;
+        set
+        {
+            if (value < 0 || value > Play + CardIds.Length || value == Index && (_card is null || CardIds.Contains(_card))) return;
+            _index = Math.Min(value, Play);
+            _card = value > Play ? CardIds[value - Play - 1] : null;
+            _chosen = -1;
+            Refresh();
+            studio.Touch();
+        }
+    }
+    public IReadOnlyList<string> Names => _names.Of(Enum.GetValues<ScreenKind>().Select(k => studio.IsOpen && studio.Project.Screens.ContainsKey(k) ? Screen.Name(k) : $"{Screen.Name(k)} (not used)").Append("During play").Concat(studio.IsOpen ? studio.Project.Cards.Values.Select(c => c.Title) : []));
 
-    public void Refresh() { OnPropertyChanged(string.Empty); Redraw?.Invoke(); }
+    public void Refresh()
+    {
+        if (_card is not null && !CardIds.Contains(_card)) { _card = null; _index = 0; }
+        if (_chosen >= Ornaments.Length) _chosen = -1;
+        OnPropertyChanged(string.Empty);
+        Redraw?.Invoke();
+    }
     /// <summary>Only the picture, while a value is being dragged.</summary>
     public void Draw() => Redraw?.Invoke();
     public void Open(int index) { studio.Section = Section.Screens; Index = index; Refresh(); }
@@ -28,13 +48,16 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     // ---- The title, game over and ending
 
     public ScreenKind Kind => (ScreenKind)Math.Min(_index, 2);
-    public bool IsPlay => _index == Play;
-    public string Title => IsPlay ? "During play" : Screen.Name(Kind);
-    public Screen? Current => studio.IsOpen && !IsPlay ? studio.Project.Screens.GetValueOrDefault(Kind) : null;
+    public bool IsCard => _card is not null;
+    public bool IsPlay => _index == Play && !IsCard;
+    public string Title => IsPlay ? "During play" : IsCard ? Current?.Title ?? "" : Screen.Name(Kind);
+    public Screen? Current => !studio.IsOpen || IsPlay ? null : _card is { } id ? studio.Project.Cards.GetValueOrDefault(id) : studio.Project.Screens.GetValueOrDefault(Kind);
+    /// <summary>What the parts that draw screens know this one by.</summary>
+    public string Key => _card is { } id ? $"~2-{id}" : $"~1-{Kind.ToString().ToLowerInvariant()}";
     public bool HasScreen => Current is not null;
     public bool HasNoScreen => !IsPlay && !HasScreen;
     public bool HasPreview => IsPlay || HasScreen;
-    public bool HasChoices => HasScreen && Kind != ScreenKind.Ending;
+    public bool HasChoices => HasScreen && !IsCard && Kind != ScreenKind.Ending;
 
     public string Without => Kind switch
     {
@@ -44,7 +67,7 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     };
     public string AddText => Kind switch { ScreenKind.Title => "Add a title screen", ScreenKind.GameOver => "Add a game over screen", _ => "Add an ending" };
     private bool Uses(string part) => studio.Project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Any(p => p.Is == part);
-    public string Note => !studio.IsOpen ? "" : Kind switch
+    public string Note => !studio.IsOpen ? "" : IsCard ? IsShown ? "Shows when an event does \"Show a chapter screen\". The game then goes on where it was." : "No event shows it yet." : Kind switch
     {
         ScreenKind.Title when !studio.Project.Saves => $"\"{Current?.Second}\" only shows once there is a saved game, and nothing in this game saves yet. Add \"Save the game\" to an event.",
         ScreenKind.Title => $"\"{Current?.Second}\" only shows once there is a saved game.",
@@ -59,14 +82,16 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     }
     public void Remove()
     {
-        if (HasScreen) studio.Edit($"Remove the {(Kind == ScreenKind.Ending ? "ending" : Screen.Name(Kind).ToLowerInvariant())}", p => p with { Screens = p.Screens.Remove(Kind) });
+        if (!HasScreen) return;
+        if (_card is { } id) studio.Edit("Delete the chapter screen", p => p with { Cards = p.Cards.Remove(id) });
+        else studio.Edit($"Remove the {(Kind == ScreenKind.Ending ? "ending" : Screen.Name(Kind).ToLowerInvariant())}", p => p with { Screens = p.Screens.Remove(Kind) });
     }
 
     private void Edit(string label, Func<Screen, Screen> edit, string? mergeKey = null)
     {
         if (Current is not { } now || edit(now) is var next && next == now) return;
-        var kind = Kind;
-        studio.Edit(label, p => p with { Screens = p.Screens.SetItem(kind, next) }, mergeKey is null ? null : $"screen-{kind}-{mergeKey}");
+        var (kind, card) = (Kind, _card);
+        studio.Edit(label, p => card is null ? p with { Screens = p.Screens.SetItem(kind, next) } : p with { Cards = p.Cards.SetItem(card, next) }, mergeKey is null ? null : $"screen-{Key}-{mergeKey}");
     }
     private static string Clean(string? text) => (text ?? "").Replace("\r", "");
     public string Heading { get => Current?.Heading ?? ""; set => Edit("Change the heading", s => s with { Heading = Clean(value) }, "heading"); }
@@ -75,6 +100,186 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     public string Second { get => Current?.Second ?? ""; set => Edit("Change the second choice", s => s with { Second = Clean(value) }, "second"); }
     public string FirstLabel => Kind == ScreenKind.Title ? "Starts a new game" : "Starts the room again";
     public string SecondLabel => Kind == ScreenKind.Title ? "Goes on with the saved game" : "Gives up";
+
+    public string WordsTip => Current is { } s ? $"{s.MostWords(IsCard ? null : Kind)} lines of {Screen.WordsWidth} letters" : "";
+    public int WordsLength => IsCard || Kind == ScreenKind.Ending ? 280 : 60;
+
+    // ---- Chapter screens
+
+    private void AddCard(Func<Project, Screen> make)
+    {
+        string id = "";
+        studio.Edit("Add a chapter screen", p =>
+        {
+            var card = make(p);
+            card = card with { Title = ProjectEdit.NewName(card.Title, p.Cards.Values.Select(c => c.Title)) };
+            id = ProjectEdit.NewId(card.Title, p.Cards.ContainsKey, "chapter");
+            return p with { Cards = p.Cards.Add(id, card) };
+        });
+        Open(Play + 1 + Array.IndexOf(CardIds, id));
+    }
+    /// <summary>A page of words, with the next free number.</summary>
+    public void AddStory() => AddCard(p => WithUsualLook(p, Screen.Story(Enumerable.Range(1, 999).First(n => !p.Cards.Values.Any(c => c.Title == $"Chapter {n}")))));
+    /// <summary>A list that starts with the first room and a way back to the title.</summary>
+    public void AddList() => AddCard(p => WithUsualLook(p, Screen.List([new("Chapter 1", EntryGoes.Room, p.Settings.Player.Room, p.Settings.Player.X, p.Settings.Player.Y), new("Quit", EntryGoes.Title)])));
+    /// <summary>A new one looks like the others.</summary>
+    private static Screen WithUsualLook(Project p, Screen card) => p.Cards.IsEmpty ? card : card with { Look = p.Cards.Values.First().Look, Room = p.Cards.Values.First().Room };
+
+    public string CardName
+    {
+        get => IsCard ? Current?.Title ?? "" : "";
+        set
+        {
+            if (!IsCard || string.IsNullOrWhiteSpace(value) || value == CardName) return;
+            string name = ProjectEdit.NewName(value.Trim(), studio.Project.Cards.Where(c => c.Key != _card).Select(c => c.Value.Title));
+            Edit("Rename the chapter screen", s => s with { Title = name }, "title");
+        }
+    }
+    private bool IsShown => studio.Project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Any(p => p.Is == "show-screen" && p["screen"] == _card);
+    public bool IsNotShown => IsCard && HasScreen && !IsShown;
+    /// <summary>Makes the event that shows it, and opens it so that the room can be changed.</summary>
+    public void ShowIt()
+    {
+        if (!IsNotShown) return;
+        string made = "", id = _card!;
+        studio.Edit("Show the chapter screen", p =>
+        {
+            (p, made) = ProjectEdit.ShowCard(p, id, p.Settings.Player.Room);
+            return p;
+        });
+        studio.Events.Open(made);
+    }
+
+    public ImmutableArray<ScreenEntry> Entries => IsCard ? Current?.Entries ?? [] : [];
+    public bool CanAddEntry => IsCard && Entries.Length < ScreenEntry.Most;
+    public void AddEntry()
+    {
+        if (!CanAddEntry) return;
+        int last = Entries.Length - 1;
+        // The way out stays at the bottom.
+        int at = last >= 0 && Entries[last].Goes == EntryGoes.Title ? last : last + 1;
+        Edit("Add an entry", s => s with { Entries = s.Entries.Insert(at, new($"Chapter {at + 1}")) });
+    }
+    public void RemoveEntry(int index) => Edit("Remove the entry", s => s with { Entries = s.Entries.RemoveAt(index) });
+    public void MoveEntry(int index, int by)
+    {
+        if (index + by >= 0 && index + by < Entries.Length) Edit("Reorder", s => s with { Entries = s.Entries.RemoveAt(index).Insert(index + by, s.Entries[index]) });
+    }
+    public void SetEntryText(int index, string? text) => EditEntry(index, "Change the entry", e => e with { Text = Clean(text) }, $"entry-{index}");
+    private void EditEntry(int index, string label, Func<ScreenEntry, ScreenEntry> edit, string? mergeKey = null)
+    {
+        if (index < Entries.Length) Edit(label, s => s with { Entries = s.Entries.SetItem(index, edit(s.Entries[index])) } is var next && next.Entries[index] == s.Entries[index] ? s : next, mergeKey);
+    }
+    public IReadOnlyList<string> GoesNames => _goes.Of(["Goes on with the game", "Goes to the title screen", .. RoomIds.Select(id => $"Goes to {studio.Project.Rooms[id].Name}")]);
+    public int GoesIndex(int index) => Entries[index] is var e && e.Goes == EntryGoes.On ? 0 : e.Goes == EntryGoes.Title ? 1 : Array.IndexOf(RoomIds, e.Room) is >= 0 and var i ? i + 2 : -1;
+    public void SetGoes(int index, int choice)
+    {
+        if (choice < 0 || choice == GoesIndex(index)) return;
+        if (choice < 2) { EditEntry(index, "Change where the entry goes", e => new(e.Text, choice == 0 ? EntryGoes.On : EntryGoes.Title, Done: e.Done, Needs: e.Needs)); return; }
+        // The player arrives where they would through a door.
+        var there = ProjectEdit.StartIn(studio.Project, RoomIds[choice - 2]).Settings.Player;
+        EditEntry(index, "Change where the entry goes", e => e with { Goes = EntryGoes.Room, Room = there.Room, X = there.X, Y = there.Y });
+    }
+    /// <summary>The variables, after a line for none, and one that makes a new variable.</summary>
+    public IReadOnlyList<string> DoneNames => _done.Of(["No star", .. VariableNames, "A new variable"]);
+    public IReadOnlyList<string> NeedsNames => _needs.Of(["Always open", .. VariableNames, "A new variable"]);
+    public int DoneIndex(int index) => FlagIndex(Entries[index].Done);
+    public int NeedsIndex(int index) => FlagIndex(Entries[index].Needs);
+    private int FlagIndex(string? variable) => variable is null ? 0 : VariableNames.ToList().IndexOf(variable) is >= 0 and var i ? i + 1 : -1;
+    public void SetDone(int index, int choice) => SetFlag(index, choice, "done", DoneIndex(index), (e, v) => e with { Done = v });
+    public void SetNeeds(int index, int choice) => SetFlag(index, choice, "open", NeedsIndex(index), (e, v) => e with { Needs = v });
+    private void SetFlag(int index, int choice, string suffix, int now, Func<ScreenEntry, string?, ScreenEntry> set)
+    {
+        if (choice < 0 || choice == now || _card is not { } card) return;
+        string? variable = choice == 0 ? null : choice <= VariableNames.Count ? VariableNames[choice - 1] : ProjectEdit.NewId($"{Entries[index].Text}-{suffix}", id => VariableNames.Contains(id), "chapter");
+        studio.Edit("Change the entry", p => p with
+        {
+            Variables = variable is null || p.Variables.Any(v => v.Name == variable) ? p.Variables : p.Variables.Add(new(variable)),
+            Cards = p.Cards.SetItem(card, p.Cards[card] with { Entries = p.Cards[card].Entries.SetItem(index, set(p.Cards[card].Entries[index], variable)) }),
+        });
+    }
+
+    // ---- Decoration
+
+    private int _chosen = -1;
+    private int _drags;
+    public ScreenLook Look => Current?.Look ?? ScreenLook.None;
+    private void EditLook(string label, Func<ScreenLook, ScreenLook> edit, string? mergeKey = null) => Edit(label, s => edit(s.Look) is var next && next == s.Look ? s : s with { Look = next }, mergeKey);
+
+    public static IReadOnlyList<string> FrameNames { get; } = ["None", "Thin line", "Double line", "Dotted edge", "Corners", "Rope", "Vine", "Bricks", "Waves", "Cogs"];
+    public int FrameIndex { get => (int)Look.Frame; set { if (value >= 0) EditLook("Change the frame", l => l with { Frame = (FrameKind)value }); } }
+    public bool HasFrame => Look.Frame != FrameKind.None;
+    public bool HasRoom => Current?.Room is not null;
+    public bool HasOwnPalette => HasScreen && !HasRoom;
+    public bool HasBox { get => Look.Box; set => EditLook("Change the box behind the words", l => l with { Box = value }); }
+    private string[] PaletteIds => studio.IsOpen ? [.. studio.Project.Palettes.Keys] : [];
+    public IReadOnlyList<string> PaletteNames => _palettes.Of(["As in the first room", .. PaletteIds]);
+    public int PaletteIndex
+    {
+        get => Look.Palette is null ? 0 : Array.IndexOf(PaletteIds, Look.Palette) is >= 0 and var i ? i + 1 : -1;
+        set { if (value >= 0 && value <= PaletteIds.Length) EditLook("Change the screen's colours", l => l with { Palette = value == 0 ? null : PaletteIds[value - 1] }); }
+    }
+    public void SetPaper(int? colour) => EditLook("Change the colour behind the words", l => l with { Paper = colour });
+    public void SetInk(int? colour) => EditLook("Change the colour of the words", l => l with { Ink = colour });
+    public void SetLine(int? colour) => EditLook("Change the colour of the frame", l => l with { Line = colour });
+    /// <summary>The colours that the screen can use, and those that it has now.</summary>
+    public (ImmutableArray<Rgb> Palette, int Paper, int Ink, int Line)? Colours
+    {
+        get
+        {
+            if (Current is not { } screen || screen.Room is { } room && !studio.Project.Rooms.ContainsKey(room) || screen.Look.Palette is { } palette && !studio.Project.Palettes.ContainsKey(palette)) return null;
+            var c = Compiler.ScreenStage.Colours(studio.Project, screen);
+            return (studio.Project.Palettes[c.Palette].For(studio.Target), c.Paper, c.Ink, c.Line);
+        }
+    }
+
+    public ImmutableArray<Ornament> Ornaments => Current?.Look.Ornaments ?? [];
+    public bool CanAddOrnament => HasScreen && Ornaments.Length < ScreenLook.MostOrnaments;
+    public int Chosen { get => _chosen; set { if (value < Ornaments.Length && value != _chosen) { _chosen = value; Refresh(); } } }
+    public bool HasChosen => _chosen >= 0 && _chosen < Ornaments.Length;
+    /// <summary>Where the next one goes: beside the words, on alternate sides, and then in the corners.</summary>
+    private static readonly (int X, int Y)[] Places = [(1, 1), (17, 1), (1, 15), (17, 15), (1, 8), (17, 8), (5, 14), (13, 14), (9, 15), (9, 1), (3, 12), (15, 12)];
+    public void AddOrnament(OrnamentPicture picture, string? sprite = null)
+    {
+        if (!CanAddOrnament) return;
+        var (x, y) = Places.FirstOrDefault(p => !Ornaments.Any(o => Math.Abs(o.X - p.X) < 2 && Math.Abs(o.Y - p.Y) < 2), Places[0]);
+        int at = Ornaments.Length;
+        EditLook("Add an ornament", l => l with { Ornaments = l.Ornaments.Add(new(picture, x, y, x > 9, sprite)) });
+        Chosen = at;
+    }
+    /// <summary>Everything from here to the next call is one step to undo.</summary>
+    public void StartDrag() => _drags++;
+    public void PutChosen(int x, int y)
+    {
+        if (HasChosen) EditLook("Move the ornament", l => l.Ornaments[_chosen] is var o && (o.X, o.Y) == (x, y) ? l : l with { Ornaments = l.Ornaments.SetItem(_chosen, o with { X = x, Y = y }) }, $"drag-{_drags}");
+    }
+    public bool IsFlipped { get => HasChosen && Ornaments[_chosen].Flip; set { if (HasChosen && value != IsFlipped) EditLook("Turn the ornament round", l => l with { Ornaments = l.Ornaments.SetItem(_chosen, l.Ornaments[_chosen] with { Flip = value }) }); } }
+    public void RemoveChosen()
+    {
+        if (!HasChosen) return;
+        int at = _chosen;
+        _chosen = -1;
+        EditLook("Remove the ornament", l => l with { Ornaments = l.Ornaments.RemoveAt(at) });
+    }
+    public bool HasOthers => HasScreen && Screen.All(studio.Project).Count() > 1;
+    /// <summary>Gives every other screen this one's frame, colours and ornaments.</summary>
+    public void CopyLook()
+    {
+        if (Current is { } from) studio.Edit("Decorate every screen like this", p => Screen.Change(p, s => s with { Look = from.Look }));
+    }
+
+    /// <summary>How much of the console's tile memory the screen takes, or nothing if that cannot be told yet.</summary>
+    public int? Tiles
+    {
+        get
+        {
+            if (!HasScreen) return null;
+            try { return Compiler.ScreenStage.Tiles(studio.Project, Key, studio.Target); }
+            catch (Exception e) when (e is KeyNotFoundException or IndexOutOfRangeException or ArgumentException) { return null; } // the problem is written beside it
+        }
+    }
+    public string TilesNote => Tiles is { } n and <= HardwareProfile.BackgroundTiles ? $"Takes up {n} of {HardwareProfile.BackgroundTiles} background tiles." : "";
+    private string TooMany => Tiles is { } n and > HardwareProfile.BackgroundTiles ? $"This screen needs {n} background tiles, and only {HardwareProfile.BackgroundTiles} fit. Use a plain colour or a simpler room behind it, turn on the box behind the words, or take out some ornaments." : "";
 
     private string[] RoomIds => studio.IsOpen ? [.. studio.Project.Rooms.Keys] : [];
     public IReadOnlyList<string> RoomNames => _rooms.Of(["A plain colour", .. RoomIds.Select(id => studio.Project.Rooms[id].Name)]);
@@ -124,12 +329,13 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     public void RemoveCount(int index) { if (index < Counts.Length) studio.Edit("Take a count off the screen", p => p with { Hud = p.Hud.RemoveAt(index) }); }
 
     /// <summary>What is wrong with the one that is open.</summary>
-    public string Problem => !studio.IsOpen ? "" : string.Join("\n", Validator.Check(studio.Project).Where(d => IndexOf(d) == _index).Select(d => d.Fix is null ? d.Message : $"{d.Message} {d.Fix}"));
+    public string Problem => !studio.IsOpen ? "" : string.Join("\n", Validator.Check(studio.Project).Where(d => IndexOf(d) == Index).Select(d => d.Fix is null ? d.Message : $"{d.Message} {d.Fix}").Append(TooMany).Where(t => t.Length > 0));
     /// <summary>The entry of the list that a problem is about, or -1 if it is about something else.</summary>
-    public static int IndexOf(Diagnostic problem)
+    public int IndexOf(Diagnostic problem)
     {
-        if (problem.File != ProjectStore.ProjectFile || string.CompareOrdinal(problem.Code, "GGS180") < 0 || string.CompareOrdinal(problem.Code, "GGS188") > 0) return -1;
+        if (problem.File != ProjectStore.ProjectFile || !studio.IsOpen) return -1;
         foreach (var kind in Enum.GetValues<ScreenKind>()) if (problem.Message.StartsWith(Screen.Name(kind) + ":", StringComparison.Ordinal)) return (int)kind;
-        return Play;
+        foreach (var (i, card) in studio.Project.Cards.Values.Index()) if (problem.Message.StartsWith(Screen.CardName(card) + ":", StringComparison.Ordinal)) return Play + 1 + i;
+        return problem.Code is "GGS185" or "GGS186" or "GGS187" or "GGS188" ? Play : -1;
     }
 }

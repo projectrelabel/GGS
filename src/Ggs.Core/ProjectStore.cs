@@ -42,8 +42,11 @@ public static partial class ProjectStore
 
     // ---- File shapes. Property order here is the order in the file.
 
-    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null, string? Health = null, HudItem[]? OnScreen = null, Dictionary<string, ScreenDto>? Screens = null);
-    private sealed record ScreenDto(string Heading, string? Words = null, string? First = null, string? Second = null, string? Room = null, string? Music = null);
+    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null, string? Health = null, HudItem[]? OnScreen = null, Dictionary<string, ScreenDto>? Screens = null, Dictionary<string, ScreenDto>? ChapterScreens = null);
+    private sealed record ScreenDto(string Heading, string? Words = null, string? First = null, string? Second = null, string? Room = null, string? Music = null, string? Name = null, LookDto? Look = null, EntryDto[]? Entries = null);
+    private sealed record LookDto(FrameKind? Frame = null, bool? Box = null, string? Palette = null, int? Paper = null, int? Words = null, int? Line = null, OrnamentDto[]? Ornaments = null);
+    private sealed record OrnamentDto(int X, int Y, OrnamentPicture? Picture = null, string? Sprite = null, bool? Flip = null);
+    private sealed record EntryDto(string Text, EntryGoes? Goes = null, string? Room = null, int? X = null, int? Y = null, string? Done = null, string? Needs = null);
     private sealed record PlayerDto(string Sprite, string Room, int X, int Y);
     private sealed record PaletteDto(int Format, string[] GameGear, string[] MasterSystem);
     private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles);
@@ -73,6 +76,15 @@ public static partial class ProjectStore
     private static EventPart ToPart(Dictionary<string, string> d) =>
         new(d.GetValueOrDefault("is", ""), d.Where(p => p.Key != "is").ToImmutableSortedDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal));
     private static Dictionary<string, string> ToDto(EventPart p) => new Dictionary<string, string> { ["is"] = p.Is }.Concat(p.Values).ToDictionary(v => v.Key, v => v.Value);
+
+    private static ScreenDto ToDto(Screen s) => new(s.Heading, NullIfEmpty(s.Words), NullIfEmpty(s.First), NullIfEmpty(s.Second), s.Room, s.Music, NullIfEmpty(s.Title), ToDto(s.Look),
+        s.Entries.IsEmpty ? null : [.. s.Entries.Select(e => e.Goes == EntryGoes.Room ? new EntryDto(e.Text, null, e.Room, e.X, e.Y, e.Done, e.Needs) : new(e.Text, e.Goes, Done: e.Done, Needs: e.Needs))]);
+    private static LookDto? ToDto(ScreenLook l)
+    {
+        var dto = new LookDto(l.Frame == FrameKind.None ? null : l.Frame, l.Box ? null : false, l.Palette, l.Paper, l.Ink, l.Line,
+            l.Ornaments.IsEmpty ? null : [.. l.Ornaments.Select(o => new OrnamentDto(o.X, o.Y, o.Sprite is null ? o.Picture : null, o.Sprite, o.Flip ? true : null))]);
+        return dto == new LookDto() ? null : dto;
+    }
 
     // ---- Loading
 
@@ -126,17 +138,34 @@ public static partial class ProjectStore
                 }
             return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms) { References = references, Objects = objects, Events = events, Scripts = scripts, Songs = songs, Sounds = sounds,
                 Variables = [.. (dto!.Variables ?? []).Select(v => new Variable(v.Key, v.Value))],
-                Health = dto.Health, Hud = [.. dto.OnScreen ?? []], Screens = ToScreens(dto.Screens ?? []) };
+                Health = dto.Health, Hud = [.. dto.OnScreen ?? []], Screens = ToScreens(dto.Screens ?? []), Cards = ToCards(dto.ChapterScreens ?? []) };
         }
 
         private ImmutableSortedDictionary<ScreenKind, Screen> ToScreens(Dictionary<string, ScreenDto> all)
         {
             var screens = ImmutableSortedDictionary<ScreenKind, Screen>.Empty;
             foreach (var (name, d) in all)
-                if (ScreenNames.FirstOrDefault(s => s.Name == name) is { Name: not null } known) screens = screens.SetItem(known.Kind, new(d.Heading, d.Words ?? "", d.First ?? "", d.Second ?? "") { Room = d.Room, Music = d.Music });
+                if (ScreenNames.FirstOrDefault(s => s.Name == name) is { Name: not null } known) screens = screens.SetItem(known.Kind, ToScreen(d));
                 else Error("GGS006", ProjectFile, $"\"{name}\" is not a screen that games have.", "Use title, game-over or ending.");
             return screens;
         }
+
+        private ImmutableSortedDictionary<string, Screen> ToCards(Dictionary<string, ScreenDto> all)
+        {
+            foreach (string id in all.Keys.Where(id => !IsValidId(id))) Error("GGS005", ProjectFile, $"\"{id}\" is not a usable name for a chapter screen.", "Use lower-case letters, digits and hyphens, starting with a letter.");
+            return all.Where(c => IsValidId(c.Key)).ToImmutableSortedDictionary(c => c.Key, c => ToScreen(c.Value) with { Title = c.Value.Name ?? c.Key }, StringComparer.Ordinal);
+        }
+
+        private static Screen ToScreen(ScreenDto d) => new(d.Heading, d.Words ?? "", d.First ?? "", d.Second ?? "")
+        {
+            Room = d.Room, Music = d.Music,
+            Look = d.Look is not { } l ? ScreenLook.None : new()
+            {
+                Frame = l.Frame ?? FrameKind.None, Box = l.Box ?? true, Palette = l.Palette, Paper = l.Paper, Ink = l.Words, Line = l.Line,
+                Ornaments = l.Ornaments is not { Length: > 0 } ornaments ? [] : [.. ornaments.Select(o => new Ornament(o.Picture ?? OrnamentPicture.Star, o.X, o.Y, o.Flip ?? false, o.Sprite))],
+            },
+            Entries = d.Entries is not { Length: > 0 } entries ? [] : [.. entries.Select(e => new ScreenEntry(e.Text, e.Goes ?? (e.Room is null ? EntryGoes.On : EntryGoes.Room), e.Room, e.X ?? 0, e.Y ?? 0, e.Done, e.Needs))],
+        };
 
         private ImmutableSortedDictionary<string, ImmutableArray<byte>> LoadReferences()
         {
@@ -497,7 +526,8 @@ public static partial class ProjectStore
             [.. s.Targets], new(s.Player.Sprite, s.Player.Room, s.Player.X, s.Player.Y), s.Author, s.Version,
             project.Variables.IsEmpty ? null : project.Variables.ToDictionary(v => v.Name, v => v.Start),
             project.Health, project.Hud.IsEmpty ? null : [.. project.Hud],
-            project.Screens.IsEmpty ? null : project.Screens.ToDictionary(x => ScreenNames.First(n => n.Kind == x.Key).Name, x => new ScreenDto(x.Value.Heading, NullIfEmpty(x.Value.Words), NullIfEmpty(x.Value.First), NullIfEmpty(x.Value.Second), x.Value.Room, x.Value.Music))));
+            project.Screens.IsEmpty ? null : project.Screens.ToDictionary(x => ScreenNames.First(n => n.Kind == x.Key).Name, x => ToDto(x.Value)),
+            project.Cards.IsEmpty ? null : project.Cards.ToDictionary(x => x.Key, x => ToDto(x.Value))));
         foreach (var (id, p) in project.Palettes)
             Add($"palettes/{id}.json", new PaletteDto(f, [.. p.GameGear.Select(c => c.ToShortString())], [.. p.MasterSystem.Select(c => c.ToString())]));
         foreach (var (id, t) in project.Tilesets)

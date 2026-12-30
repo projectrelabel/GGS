@@ -97,6 +97,18 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.5.0: done
+
+Works, checked by tests that use the real window, and by comparing the preview with the emulator's picture dot for dot on both consoles:
+- Every screen can have a frame, its own colours and up to 12 ornaments, built in or from the project's sprites. Ornaments are placed with the mouse or the arrow keys.
+- Chapter screens, as many as wanted: story pages, and lists with stars and locks. After one, the room comes back exactly as it was.
+- Clockwork Fair uses both, and can still be finished on both consoles.
+
+Good to know:
+- Decorations are still pictures. They do not move.
+- A decorated screen shares the 256 background tiles with the room behind it. GGS says so when a screen needs too many.
+- Not tried on a real console.
+
 ## Version 0.4.0: done
 
 Works, checked by tests with made-up pictures, by tests that use the real window, and by running ported title screens in an emulator on both consoles and comparing every dot:

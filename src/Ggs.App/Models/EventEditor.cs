@@ -139,6 +139,11 @@ public sealed class EventEditor(Studio studio) : ObservableObject
                 p = p with { Songs = p.Songs.Add("music", SongEdit.New("New music")) };
                 part = part.With("song", "music");
             }
+            if (kind.Fields.Any(f => f.Type == FieldType.Screen) && p.Cards.IsEmpty)
+            {
+                p = p with { Cards = p.Cards.Add("chapter-1", Screen.Story(1)) };
+                part = part.With("screen", "chapter-1");
+            }
             var sheet = p.Events[id];
             return p with { Events = p.Events.SetItem(id, sheet with { Rules = sheet.Rules.SetItem(rule, place(sheet.Rules[rule], part)) }) };
         });
@@ -184,6 +189,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
             FieldType.Tile => room is null ? [] : [.. p.Tilesets[room.Tileset].Tiles.Select((t, i) => (t.Name ?? $"#{i}", t.Name ?? $"Tile {i}"))],
             FieldType.Compare => [.. EventCatalogue.Comparisons.Select(c => Same(c.Words))],
             FieldType.Sound => [.. p.Sounds.Select(s => (s.Key, s.Value.Name))],
+            FieldType.Screen => [.. p.Cards.Select(c => (c.Key, c.Value.Title))],
             FieldType.Song => [.. p.Songs.Select(s => (s.Key, s.Value.Name))],
             FieldType.Button => [Same("1"), Same("2")],
             FieldType.Script => [.. EventCatalogue.FunctionsIn(p).Select(Same)],
@@ -203,6 +209,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
                 p.Is == "go-to" && studio.Project.Rooms.TryGetValue(p["room"], out var to) ? p.With("room", to.Name)
                 : p.Is == "player-touches-any" && studio.Project.Objects.TryGetValue(p["kind"], out var kind) ? p.With("kind", kind.Name)
                 : p.Is == "play-music" && studio.Project.Songs.TryGetValue(p["song"], out var song) ? p.With("song", song.Name)
+                : p.Is == "show-screen" && studio.Project.Cards.TryGetValue(p["screen"], out var card) ? p.With("screen", card.Title)
                 : p.Is == "play-sound" && studio.Project.Sounds.TryGetValue(p["sound"], out var sound) ? p.With("sound", sound.Name) : p);
             return string.Join("\n\n", sheet.Rules.Select(r =>
                 $"When {Say(r.When)}{(r.If.IsEmpty ? "" : $", if {string.Join(" and ", r.If.Select(Say))}")}, " + (r.Then.IsEmpty ? "nothing happens yet." : string.Join(", then ", r.Then.Select(Say)) + (r.Then[^1].Is == "say" ? "" : "."))));

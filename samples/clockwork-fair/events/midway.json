@@ -203,6 +203,10 @@
         {
           "is": "say",
           "text": "NORTH: workshop, stage and ghost train. EAST: arcade and big wheel. SOUTH: the cannon to Duck Island."
+        },
+        {
+          "is": "show-screen",
+          "screen": "rides"
         }
       ]
     }

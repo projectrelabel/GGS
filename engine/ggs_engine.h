@@ -101,11 +101,29 @@ typedef struct {
 } ggs_hud_item;
 
 typedef struct {
+  const char *open, *shut;      /* its words, and those it has while it is locked */
+  unsigned char done, needs;    /* variables, or GGS_NO_VAR */
+#define GGS_NO_VAR 255
+  unsigned char goes;           /* one of these: */
+#define GGS_ENTRY_ROOM 0
+#define GGS_ENTRY_ON 1
+#define GGS_ENTRY_TITLE 2
+  unsigned char room, x, y;
+} ggs_entry;
+
+typedef struct {
   unsigned char room, plain;    /* the room behind the words, or a plain colour */
   unsigned char music;
+  unsigned char choice_panel;   /* whether the choices need a plain block behind them */
+  unsigned char panel_row, panel_end, panel_width;   /* the block behind the words, if it is not in the room's picture */
+  unsigned char heading_row;
   const char *heading[2];
-  const char *words[3];
+  unsigned char words_row, words_count;
+  const char *const *words;
+  unsigned char choice_row;
   const char *choices[2];
+  unsigned char entry_count, entry_width;
+  const ggs_entry *entries;
 } ggs_screen;
 #define GGS_NO_SCREEN 255
 
@@ -148,6 +166,9 @@ void ggs_show_object(unsigned char object, unsigned char shown);
 void ggs_let_object_move(unsigned char object, unsigned char moves);
 void ggs_go_to(unsigned char room, unsigned char x, unsigned char y);
 void ggs_restart_room(void);
+/* Shows a chapter screen, using the CARD_ names, and then goes on where the game was. Returns 1 if the
+   player chose something that leaves the room, so that the event or script can end at once. */
+unsigned char ggs_show_card(unsigned char card);
 
 void ggs_play_music(unsigned char song);    /* use the SONG_ names; one that is already playing carries on */
 void ggs_stop_music(void);

@@ -61,7 +61,7 @@ To write finished ROMs with a build report and a hardware checklist, use `export
 ## Release a version
 
 1. Change the version in `Directory.Build.props`, push it, and wait for CI to pass.
-2. Push a tag with the same number, such as `v0.4.0`, or start the Release workflow by hand.
+2. Push a tag with the same number, such as `v0.5.0`, or start the Release workflow by hand.
 
 The workflow builds the installer and the update files, and publishes them as a GitHub release. To try updating without one, set `GGS_UPDATES` to a folder that `pack.ps1` filled.
 

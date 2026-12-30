@@ -5,22 +5,50 @@
     <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Screens}">
       <StackPanel Spacing="8" IsVisible="{Binding HasScreen}">
         <TextBlock Classes="title" Text="{Binding Title}" />
+        <StackPanel Spacing="8" IsVisible="{Binding IsCard}">
+          <TextBlock Classes="muted" Text="Name" />
+          <TextBox Name="CardNameBox" MaxLength="40" ToolTip.Tip="Only you see this" AutomationProperties.Name="Name of the screen" />
+        </StackPanel>
         <TextBlock Classes="muted" Text="Heading" />
         <TextBox Name="HeadingBox" Text="{Binding Heading}" MaxLength="24" AcceptsReturn="True" ToolTip.Tip="Two lines of 10 letters" AutomationProperties.Name="Heading" />
         <TextBlock Classes="muted" Text="Words" />
-        <TextBox Text="{Binding Words}" MaxLength="60" AcceptsReturn="True" TextWrapping="Wrap" ToolTip.Tip="Three lines of 18 letters" AutomationProperties.Name="Words" />
+        <TextBox Text="{Binding Words}" MaxLength="{Binding WordsLength}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip.Tip="{Binding WordsTip}" AutomationProperties.Name="Words" />
         <StackPanel Spacing="8" IsVisible="{Binding HasChoices}">
           <TextBlock Classes="muted" Text="{Binding FirstLabel}" />
           <TextBox Text="{Binding First}" MaxLength="14" AutomationProperties.Name="First choice" />
           <TextBlock Classes="muted" Text="{Binding SecondLabel}" />
           <TextBox Text="{Binding Second}" MaxLength="14" AutomationProperties.Name="Second choice" />
         </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding IsCard}">
+          <TextBlock Classes="muted" Text="Things to choose from" />
+          <StackPanel Name="EntryRows" Spacing="12" />
+          <Button Name="AddEntryButton" HorizontalAlignment="Stretch" Click="AddEntry" IsEnabled="{Binding CanAddEntry}">Add an entry</Button>
+        </StackPanel>
         <TextBlock Classes="muted" Text="Behind the words" />
         <ComboBox ItemsSource="{Binding RoomNames}" SelectedIndex="{Binding RoomIndex}" AutomationProperties.Name="Behind the words" />
         <TextBlock Classes="muted" Text="Music" />
         <ComboBox ItemsSource="{Binding MusicNames}" SelectedIndex="{Binding MusicIndex}" AutomationProperties.Name="Music of the screen" />
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding Note}" />
-        <Button Classes="danger" HorizontalAlignment="Stretch" Click="Remove">Remove this screen</Button>
+        <Button Name="ShowItButton" HorizontalAlignment="Stretch" Click="ShowIt" IsVisible="{Binding IsNotShown}">Make an event that shows it</Button>
+      </StackPanel>
+      <StackPanel Spacing="8" IsVisible="{Binding HasScreen}">
+        <TextBlock Classes="title" Text="Decoration" />
+        <TextBlock Classes="muted" Text="Frame" />
+        <ComboBox Name="FrameBox" ItemsSource="{x:Static m:ScreensEditor.FrameNames}" SelectedIndex="{Binding FrameIndex}" AutomationProperties.Name="Frame" />
+        <StackPanel Spacing="8" IsVisible="{Binding HasOwnPalette}">
+          <TextBlock Classes="muted" Text="Palette" />
+          <ComboBox ItemsSource="{Binding PaletteNames}" SelectedIndex="{Binding PaletteIndex}" AutomationProperties.Name="Palette of the screen" />
+        </StackPanel>
+        <StackPanel Name="Swatches" Spacing="8" />
+        <CheckBox IsChecked="{Binding HasBox}" IsVisible="{Binding HasRoom}">A box behind the words</CheckBox>
+        <Button Name="AddOrnamentButton" HorizontalAlignment="Stretch" IsEnabled="{Binding CanAddOrnament}">Add an ornament</Button>
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Click an ornament in the picture to choose it, and drag it where you like." IsVisible="{Binding Ornaments.Length}" />
+        <StackPanel Spacing="8" IsVisible="{Binding HasChosen}">
+          <CheckBox Name="FlipBox" IsChecked="{Binding IsFlipped}">Turned round</CheckBox>
+          <Button Name="RemoveOrnamentButton" HorizontalAlignment="Stretch" Click="RemoveOrnament">Remove this ornament</Button>
+        </StackPanel>
+        <Button Name="CopyLookButton" HorizontalAlignment="Stretch" Click="CopyLook" IsVisible="{Binding HasOthers}">Decorate every screen like this</Button>
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding TilesNote}" IsVisible="{Binding TilesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
       <StackPanel Spacing="8" IsVisible="{Binding IsPlay}">
         <TextBlock Classes="title" Text="Health" />
@@ -38,6 +66,7 @@
         <c:Icon Kind="Error" Classes="error" VerticalAlignment="Top" />
         <TextBlock Name="ProblemText" Classes="body" TextWrapping="Wrap" MaxWidth="210" Text="{Binding Problem}" />
       </StackPanel>
+      <Button Classes="danger" HorizontalAlignment="Stretch" Click="Remove" IsVisible="{Binding HasScreen}">Remove this screen</Button>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

@@ -94,6 +94,7 @@ public static class EventCode
                 "ending" => "  ggs_show_ending();\n",
                 "title" => "  ggs_show_title();\n",
                 "go-to" => $"  ggs_go_to(ROOM_{Upper(p["room"])}, {p.Number("x")}, {p.Number("y")});\n",
+                "show-screen" => $"  if (ggs_show_card(CARD_{Upper(p["screen"])})) return;\n",
                 "play-sound" => $"  ggs_play_sound(SOUND_{Upper(p["sound"])});\n",
                 "play-music" => $"  ggs_play_music(SONG_{Upper(p["song"])});\n",
                 "stop-music" => "  ggs_stop_music();\n",

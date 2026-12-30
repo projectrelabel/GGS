@@ -26,6 +26,8 @@ public sealed record Project(
         || Scripts.Values.Any(s => s.Contains("_save(", StringComparison.Ordinal) || s.Contains("ggs_load(", StringComparison.Ordinal));
     /// <summary>The screens around the game: the title, game over and the ending. Each is optional.</summary>
     public ImmutableSortedDictionary<ScreenKind, Screen> Screens { get; init; } = ImmutableSortedDictionary<ScreenKind, Screen>.Empty;
+    /// <summary>Screens that events show during the game, such as the story before a chapter or a list of chapters.</summary>
+    public ImmutableSortedDictionary<string, Screen> Cards { get; init; } = ImmutableSortedDictionary<string, Screen>.Empty.WithComparers(StringComparer.Ordinal);
     /// <summary>Variables that the player can always see, at most <see cref="HudItem.Most"/>.</summary>
     public ImmutableArray<HudItem> Hud { get; init; } = [];
     /// <summary>The variable that is the player's health, or null. It starts full, and the game is over when it reaches 0.</summary>
@@ -53,7 +55,11 @@ public sealed record Palette(ImmutableArray<Rgb> GameGear, ImmutableArray<Rgb> M
     public ImmutableArray<Rgb> For(Target target) => target == Target.GameGear ? GameGear : MasterSystem;
 }
 
-public sealed record Tileset(string Image, string Palette, int Columns, ImmutableArray<Tile> Tiles);
+public sealed record Tileset(string Image, string Palette, int Columns, ImmutableArray<Tile> Tiles)
+{
+    /// <summary>The colours for words, if they are not the darkest and lightest. Set while a game is built, and never saved.</summary>
+    public (int Dark, int Light)? Ink { get; init; }
+}
 
 /// <summary>Pixels are 64 palette indexes, row by row.</summary>
 public sealed record Tile(string? Name, bool Solid, ImmutableArray<byte> Pixels);
@@ -90,6 +96,9 @@ public sealed record Room
     /// <summary>Where the room's card sits on the map in the editor. The game does not use it.</summary>
     public MapPosition? Position { get; init; }
     public Reference? Reference { get; init; }
+
+    /// <summary>Cells that are drawn in front of everything that moves. Set while a game is built, for the decorations of a screen. It is never saved.</summary>
+    public ImmutableArray<bool> Front { get; init; } = [];
 
     public Cell this[int x, int y] => Tiles[y * Width + x];
 

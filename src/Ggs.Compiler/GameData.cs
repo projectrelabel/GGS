@@ -21,6 +21,7 @@ public sealed record GameData(
     /// <summary>The characters the words box needs, starting with the space. Empty if nothing speaks.</summary>
     public string Letters { get; init; } = "";
     /// <summary>The darkest and lightest colours for words. Entry 0 is left out because sprites show through it.</summary>
+    internal static (int Dark, int Light) Ink(Project project, string tileset) => project.Tilesets[tileset].Ink ?? Ink(project.Palettes[project.Tilesets[tileset].Palette]);
     internal static (int Dark, int Light) Ink(Palette palette)
     {
         // Chosen from both consoles' colours, so that the words look alike on each.
@@ -30,7 +31,7 @@ public sealed record GameData(
     }
 
     /// <summary>Tiles for the large letters of any screen that is drawn over a room with this set.</summary>
-    public static int LargeTiles(Project project, string tileset) => project.Screens.Values
+    public static int LargeTiles(Project project, string tileset) => Screen.All(project).Select(s => s.Screen)
         .Where(s => s.Room is { } r && project.Rooms.TryGetValue(r, out var room) && room.Tileset == tileset).Select(s => s.LargeLetters.Count() * 4).DefaultIfEmpty(0).Max();
     public int BackgroundTiles => TilesetBytes.Count == 0 ? 0 : TilesetBytes.Max(t => t.Value / HardwareProfile.BytesPerTile + LargeTiles(Project, t.Key)) + Letters.Length;
     /// <summary>Tiles kept for the counts on screen: a picture and two digits for each, in pairs because sprites are tall.</summary>
@@ -38,7 +39,7 @@ public sealed record GameData(
     /// <summary>Everything in the sprites' half of tile memory.</summary>
     public int AllSpriteTiles => SpriteTiles + HudTiles(Project);
     /// <summary>Objects that the game remembers when they are taken or opened, by their number in the whole game.</summary>
-    public static int Remembered(Project project) => project.Rooms.Values.Any(r => r.Objects.Any(o => project.Objects.TryGetValue(o.Kind, out var k) && k.IsRemembered)) ? project.Rooms.Values.Sum(r => r.Objects.Length) : 0;
+    public static int Remembered(Project project) => project.Rooms.Values.Any(r => r.Objects.Any(o => project.Objects.TryGetValue(o.Kind, out var k) && k.IsRemembered)) ? project.Rooms.Where(r => !ScreenStage.IsStage(r.Key)).Sum(r => r.Value.Objects.Length) : 0;
 
     /// <summary>A tile as the console's screen map holds it.</summary>
     public ushort MapEntry(string tileset, Cell cell)
@@ -54,8 +55,10 @@ public sealed record GameData(
 
     public static GameData Convert(Project project, Target target, bool measureOnly = false)
     {
+        project = ScreenStage.Set(project, target);
         var blocks = new List<DataBlock>();
-        var roomIds = project.Rooms.Keys.ToList();
+        // The rooms made for screens come last, so that the others keep their numbers.
+        var roomIds = project.Rooms.Keys.OrderBy(ScreenStage.IsStage).ToList();
         // Only tilesets that a room uses are worth their space.
         var tilesetIds = project.Rooms.Values.Select(r => r.Tileset).Distinct().Order(StringComparer.Ordinal).ToList();
         var mapped = new Dictionary<string, Cell[]>();
@@ -76,7 +79,9 @@ public sealed record GameData(
                 if (tiles[i].Name is { } name && TileName(id, name) is var macro && project.Scripts.Values.Any(text => System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{macro}\b"))) used.Add(i);
             mapped[id] = [.. tiles.Select((t, i) => used.Contains(i) ? pool.Add(t.Pixels) : default)];
             if (!measureOnly && pool.Tiles.Count + letters.Length + LargeTiles(project, id) > HardwareProfile.BackgroundTiles)
-                throw new ProjectException(new(Severity.Error, "GGS220",
+                throw new ProjectException(ScreenStage.IsStage(id) ? new(Severity.Error, "GGS222",
+                    $"{ScreenStage.NameOf(project, id)}: its picture and words need {pool.Tiles.Count + letters.Length + LargeTiles(project, id)} different tiles on the {HardwareProfile.For(target).DisplayName}; at most {HardwareProfile.BackgroundTiles} fit.",
+                    ProjectStore.ProjectFile, Fix: "Use a plain colour or a simpler room behind it, turn on the box behind the words, or take out some ornaments.") : new(Severity.Error, "GGS220",
                     $"Tileset \"{id}\" uses {pool.Tiles.Count} different tiles{(letters.Length > 0 ? $" and the game's words need {letters.Length} letters" : "")}{(LargeTiles(project, id) is > 0 and var large ? $", with {large} for large ones" : "")}; at most {HardwareProfile.BackgroundTiles} fit beside the sprites.",
                     $"tiles/{id}.json", Fix: "Reuse tiles, or move some rooms to another tileset."));
             var bytes = pool.ToBytes();
@@ -89,10 +94,11 @@ public sealed record GameData(
             var room = project.Rooms[id];
             var cells = mapped[room.Tileset];
             var bytes = new List<byte>();
-            foreach (var cell in room.Tiles)
+            foreach (var (i, cell) in room.Tiles.Index())
             {
                 var tile = cells[cell.Index]; // may itself be a mirror image of an earlier tile
                 ushort entry = TileConverter.MapEntry(new(tile.Index, tile.FlipX ^ cell.FlipX, tile.FlipY ^ cell.FlipY));
+                if (!room.Front.IsDefaultOrEmpty && room.Front[i]) entry |= 0x1000; // in front of sprites
                 bytes.Add((byte)entry);
                 bytes.Add((byte)(entry >> 8));
             }
@@ -107,7 +113,7 @@ public sealed record GameData(
         // Only kinds that a room uses are worth their space.
         var (spriteBytes, frames, objects) = ConvertSprites(measureOnly, project, KindsIn(project));
         blocks.Add(new("sprites", "Sprites", spriteBytes, [("ggs_sprite_tiles", "unsigned char", 0)]));
-        var songs = Used(project, "SONG_", project.Songs.Keys, "play-music", "song", project.Rooms.Values.Select(r => r.Music).Concat(project.Screens.Values.Select(x => x.Music)));
+        var songs = Used(project, "SONG_", project.Songs.Keys, "play-music", "song", project.Rooms.Values.Select(r => r.Music).Concat(Screen.All(project).Select(x => x.Screen.Music)));
         var sounds = Used(project, "SOUND_", project.Sounds.Keys, "play-sound", "sound", KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k]).Where(k => k.Touch != TouchAction.None).Select(k => k.Sound));
         foreach (string id in songs) blocks.Add(new($"song_{C(id)}", $"Music \"{id}\"", Tune.Of(project.Songs[id]).Bytes, [($"song_{C(id)}", "unsigned char", 0)]));
         foreach (string id in sounds) blocks.Add(new($"sound_{C(id)}", $"Sound \"{id}\"", Tune.Of(project.Sounds[id]).Bytes, [($"sound_{C(id)}", "unsigned char", 0)]));
@@ -141,7 +147,7 @@ public sealed record GameData(
     {
         // A script can say anything, so it gets every letter.
         if (project.Scripts.Values.Any(s => s.Contains("ggs_say", StringComparison.Ordinal))) return new([.. Enumerable.Range(' ', 95).Select(c => (char)c)]);
-        var said = project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is == "say").SelectMany(p => p["text"]).Concat(project.Screens.Values.SelectMany(s => s.Letters)).Where(c => c is > ' ' and <= '~').Distinct().Order().ToArray();
+        var said = project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is == "say").SelectMany(p => p["text"]).Concat(Screen.All(project).SelectMany(s => s.Screen.Letters)).Where(c => c is > ' ' and <= '~').Distinct().Order().ToArray();
         return said.Length == 0 ? "" : " " + new string(said);
     }
 
@@ -188,7 +194,7 @@ public sealed record GameData(
     }
 
     /// <summary>Identifiers only hold a-z, 0-9 and hyphens, so this cannot make two names collide.</summary>
-    public static string C(string id) => id.Replace('-', '_');
+    public static string C(string id) => id.Replace('-', '_').Replace('~', '0');
 }
 
 /// <summary>Writes the game data as C that a person can read.</summary>
@@ -222,9 +228,11 @@ public static class CodeGenerator
         s.Append($"#define ggs_has_health {(p.Health is null ? 0 : 1)}\n");
         if (p.Health is { } health) s.Append($"#define ggs_health VAR_{GameData.C(health).ToUpperInvariant()}\n#define ggs_health_var {p.Variables.ToList().FindIndex(v => v.Name == health)}\n#define ggs_health_full {p.Variables.First(v => v.Name == health).Start}\n");
         s.Append($"#define ggs_hud_count {p.Hud.Length}\nextern const unsigned char ggs_hud_total;\nextern const ggs_hud_item ggs_hud[];\nextern const unsigned char ggs_hud_tiles[];\n");
-        s.Append($"#define ggs_screen_count {p.Screens.Count}\nextern const ggs_screen ggs_screens[];\n");
+        s.Append($"#define ggs_screen_count {p.Screens.Count + p.Cards.Count}\nextern const ggs_screen ggs_screens[];\n");
         foreach (var (kind, macro) in new[] { (ScreenKind.Title, "GGS_TITLE"), (ScreenKind.GameOver, "GGS_GAME_OVER"), (ScreenKind.Ending, "GGS_ENDING") })
             s.Append($"#define {macro} {(p.Screens.ContainsKey(kind) ? p.Screens.Keys.ToList().IndexOf(kind).ToString() : "GGS_NO_SCREEN")}\n");
+        s.Append($"#define ggs_first_card {p.Screens.Count}\n#define ggs_card_count {p.Cards.Count}\n#define ggs_card_cells {p.Rooms.Where(r => !ScreenStage.IsStage(r.Key)).Max(r => r.Value.Width * r.Value.Height)}   /* the largest room, which a chapter screen puts back */\n#define ggs_has_entries {(p.Cards.Values.Any(c => !c.Entries.IsEmpty) ? 1 : 0)}\n");
+        foreach (var (i, id) in p.Cards.Keys.Index()) s.Append($"#define CARD_{GameData.C(id).ToUpperInvariant()} {i}\n");
         s.Append($"#define ggs_gone_count {(GameData.Remembered(p) + 7) / 8}   /* bytes, with a bit for each object */\n\n");
         foreach (var (name, index) in ObjectNames(d)) s.Append($"#define {name} {index}\n");
         for (int i = 0; i < d.Objects.Length; i++) s.Append($"#define {GameData.KindName(d.Objects[i].Kind)} {i}\n");
@@ -236,7 +244,7 @@ public static class CodeGenerator
         s.Append($"#define ggs_has_sound {(d.SongIds.IsEmpty && d.Sounds.IsEmpty ? 0 : 1)}\nextern const ggs_song ggs_songs[];\nextern const ggs_sound ggs_sounds[];\n");
         if (d.SongIds.IsEmpty && d.Sounds.IsEmpty) s.Append("#define ggs_stop_music()\n");
         // A save only fits the game it was made by: the same rooms and variables, in the same order.
-        string shape = string.Join(',', d.RoomIds) + '|' + string.Join(',', d.Project.Variables.Select(v => v.Name))
+        string shape = string.Join(',', d.RoomIds.Where(id => !ScreenStage.IsStage(id))) + '|' + string.Join(',', d.Project.Variables.Select(v => v.Name))
             + (GameData.Remembered(d.Project) is > 0 and var remembered ? $"|{remembered}" : "");
         s.Append($"#define ggs_saves {(d.Project.Saves ? 1 : 0)}\n#define ggs_save_mark 0x{shape.Aggregate(0x1505u, (h, c) => h * 33 + c) & 0xFFFF | 1:X4}\n");
         s.Append($"\n#define ggs_letter_count {d.Letters.Length}\nextern const unsigned char ggs_letters[];\n");
@@ -247,7 +255,7 @@ public static class CodeGenerator
 
     /// <summary>Names for scripts, such as OBJECT_PORCH_CRATE_1. Names that would clash after tidying are left out.</summary>
     private static IEnumerable<(string Name, int Value)> ObjectNames(GameData d) =>
-        Unique(d.RoomIds.SelectMany(id => d.Project.Rooms[id].Objects.Select((o, i) => ($"OBJECT_{id}_{o.Name}", i))));
+        Unique(d.RoomIds.Where(id => !ScreenStage.IsStage(id)).SelectMany(id => d.Project.Rooms[id].Objects.Select((o, i) => ($"OBJECT_{id}_{o.Name}", i))));
 
     private static IEnumerable<(string Name, T Value)> Unique<T>(IEnumerable<(string Name, T Value)> names) =>
         names.Select(n => (Name: GameData.Shout(n.Name), n.Value))
@@ -292,7 +300,7 @@ public static class CodeGenerator
         s.Append("\nconst ggs_tileset ggs_tilesets[] = {\n");
         foreach (string id in d.TilesetIds)
         {
-            var ink = GameData.Ink(d.Project.Palettes[d.Project.Tilesets[id].Palette]);
+            var ink = GameData.Ink(d.Project, id);
             s.Append($"  {{ {d.Banks.BankOf[$"tiles_{GameData.C(id)}"]}, tiles_{GameData.C(id)}, {d.TilesetBytes[id]}, palette_{GameData.C(id)}, {ink.Dark}, {ink.Light} }}, /* {id} */\n");
         }
         s.Append("};\n");
@@ -332,11 +340,12 @@ public static class CodeGenerator
         Interface(s, d);
         s.Append("\nconst ggs_room ggs_rooms[] = {\n");
         int before = 0;
+        var firsts = new Dictionary<string, int>();
         foreach (string id in d.RoomIds)
         {
             string c = GameData.C(id);
             var room = d.Project.Rooms[id];
-            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")}, {(room.Music is null ? "GGS_KEEP_MUSIC" : room.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(room.Music).ToUpperInvariant()}")}, {before}, {(Budget.SpritesOnALine(d.Project, room, d.Target, tens: true) > HardwareProfile.SpritesPerLine ? 1 : 0)} }}, /* {id} */\n");
+            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")}, {(room.Music is null ? "GGS_KEEP_MUSIC" : room.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(room.Music).ToUpperInvariant()}")}, {(firsts[id] = ScreenStage.IsStage(id) ? firsts.GetValueOrDefault(ScreenStage.Behind(d.Project, id) ?? "") : before)}, {(Budget.SpritesOnALine(d.Project, room, d.Target, tens: true) > HardwareProfile.SpritesPerLine ? 1 : 0)} }}, /* {id} */\n");
             before += room.Objects.Length;
         }
         return s.Append("};\n").ToString();
@@ -362,16 +371,39 @@ public static class CodeGenerator
             foreach (var tile in tiles) s.Append("\n  ").Append(string.Join(' ', TileConverter.ToPlanar(tile).Select(b => $"0x{b:X2},")));
             s.Append('\n');
         }
-        s.Append("};\n\nconst ggs_screen ggs_screens[] = {\n");
-        foreach (var (kind, x) in p.Screens)
+        s.Append("};\n\n");
+        var screens = Screen.All(p).ToList();
+        foreach (var (i, x) in screens.Select(x => x.Screen).Index())
+        {
+            if (!x.WordsText.IsEmpty) s.Append($"static const char *const words_{i}[] = {{ {string.Join(", ", x.WordsText.Select(Text))} }};\n");
+            if (x.Entries.IsEmpty) continue;
+            string Var(string? name) => name is null ? "GGS_NO_VAR" : p.Variables.ToList().FindIndex(v => v.Name == name).ToString();
+            s.Append($"static const ggs_entry entries_{i}[] = {{\n");
+            foreach (var e in x.Entries)
+                s.Append($"  {{ {Text(x.EntryText(e, false))}, {(e.Needs is null ? "0" : Text(x.EntryText(e, true)))}, {Var(e.Done)}, {Var(e.Needs)}, GGS_ENTRY_{e.Goes.ToString().ToUpperInvariant()}, {(e.Goes == EntryGoes.Room ? $"ROOM_{GameData.C(e.Room!).ToUpperInvariant()}, {e.X}, {e.Y}" : "0, 0, 0")} }},\n");
+            s.Append("};\n");
+        }
+        s.Append("const ggs_screen ggs_screens[] = {\n");
+        int n = 0;
+        foreach (var (_, kind, x) in screens)
         {
             string Lines(IEnumerable<string> lines, int count) => string.Join(", ", lines.Select(Text).Concat(Enumerable.Repeat("0", count)).Take(count));
             string music = x.Music is null ? "GGS_KEEP_MUSIC" : x.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(x.Music).ToUpperInvariant()}";
-            s.Append($"  {{ ROOM_{GameData.C(x.Room ?? p.Settings.Player.Room).ToUpperInvariant()}, {(x.Room is null ? 1 : 0)}, {music}, {{ {Lines(x.HeadingText, 2)} }}, {{ {Lines(x.WordsText, 3)} }}, {{ {Lines(kind == ScreenKind.Ending ? [] : x.Choices, 2)} }} }}, /* {kind} */\n");
+            var at = x.Layout(kind);
+            var words = x.WordsText;
+            string who = kind is { } k ? k.ToString() : Printable(x.Title);
+            // Decorated screens have the block behind their words in the picture already.
+            int wide = x.Staging == ScreenStaging.None ? ScreenStage.PanelWidth(x, kind) : 0;
+            s.Append($"  {{ ROOM_{GameData.C(x.Room ?? p.Settings.Player.Room).ToUpperInvariant()}, {(x.Room is null ? 1 : 0)}, {music}, {(x.Staging == ScreenStaging.Plain ? 0 : 1)}, {at.PanelTop}, {at.PanelEnd}, {wide}, {at.Heading}, {{ {Lines(x.HeadingText, 2)} }}, "
+                + $"{at.Words}, {words.Length}, {(words.IsEmpty ? "0" : $"words_{n}")}, {at.Choices}, {{ {Lines(kind is ScreenKind.Title or ScreenKind.GameOver ? x.Choices : [], 2)} }}, {x.Entries.Length}, {x.EntryWidth}, {(x.Entries.IsEmpty ? "0" : $"entries_{n}")} }}, /* {who} */\n");
+            n++;
         }
-        if (p.Screens.IsEmpty) s.Append("  { 0 }\n");
+        if (n == 0) s.Append("  { 0 }\n");
         s.Append("};\n");
     }
+
+    /// <summary>Text that cannot end a comment early.</summary>
+    private static string Printable(string text) => string.Concat(text.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' ? c : '_'));
 
     private static string Bank(int number, IReadOnlyList<DataBlock> blocks)
     {

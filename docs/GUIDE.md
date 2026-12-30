@@ -89,6 +89,28 @@ The **Screens** section has three screens. Each is optional. Change the words, c
 
 F6 skips the title screen and goes straight into the room.
 
+### Decorate a screen
+
+Every screen has its own decoration, in the Inspector:
+
+- **Frame** goes round the edge. There are nine, from a thin line to cogs and waves.
+- **Palette** and the three colours under it change the words, what is behind them, and the frame.
+- **A box behind the words** can be turned off when a room is behind the screen. The words then sit on the room with an outline.
+- **Add an ornament** has 14 pictures, and all your own sprites in the nearest colours of the palette. A screen holds up to 12.
+
+Click an ornament in the picture to choose it, then drag it or move it with the arrow keys. Delete removes it. Ornaments near a corner stay in that corner on the larger Master System screen.
+
+Words are drawn over ornaments and the frame. GGS tells you when large letters cover part of the frame.
+
+### Chapter screens
+
+**New chapter screen**, under the list of screens, makes one of two kinds. You can have as many as you like.
+
+- **Story page** shows up to a page of words, until the player presses a button.
+- **List of chapters** has up to eight things to choose from. Each one goes to a room, goes on with the game, or goes back to the title screen. **Star after** puts a star beside it once a variable is no longer 0. **Locked until** keeps it shut until then.
+
+A chapter screen shows when an event does **Show a chapter screen**. **Make an event that shows it** writes that event for you, in the room you had open. Afterwards the game goes on where it was.
+
 ## Sprites and tiles
 
 Draw with the pencil, line, rectangle and fill tools. Colour 0 is see-through in sprites.
@@ -181,8 +203,8 @@ The welcome screen opens your own copy of two finished games.
 
 **Clockwork Fair** uses every kind of event, movement, sound and screen in this guide at least once. Look here to see how something is done:
 
-- **Fair gate**: a bear that wanders, a coin that comes back, saving and loading, chance, lamps that blink on a timer, and a picture to draw over.
-- **Midway**: a room larger than the screen, locked doors, music that changes in one area, a cannon and a boat that move the player, and a hedge that can be walked through.
+- **Fair gate**: a story page at the start, a bear that wanders, a coin that comes back, saving and loading, chance, lamps that blink on a timer, and a picture to draw over.
+- **Midway**: a room larger than the screen, locked doors, music that changes in one area, a cannon and a boat that move the player, and a hedge that can be walked through. The sign by the pond opens a list of rides, with a star and a lock.
 - **Workshop**: parcels to push onto plates, a lever that puts them back, and a button that ends the game.
 - **Ghost train**: a soldier on a path, a ghost that follows the player, and a lever that stops a cart.
 - **Arcade**: a puzzle in C, and a jukebox.

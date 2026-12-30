@@ -151,6 +151,9 @@
     <Setter Property="Padding" Value="5" /><Setter Property="MinHeight" Value="0" /><Setter Property="MinWidth" Value="0" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /><Setter Property="Margin" Value="2 0 0 0" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Stretch" />
   </Style>
+  <!-- Dock expects an accent behind the title of the panel in use. Ours has none, so the title keeps its usual colours. -->
+  <Style Selector="ToolChromeControl:active /template/ TextBlock#PART_Title"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+  <Style Selector="ToolChromeControl:active /template/ Path, ToolChromeControl:active /template/ Button > Path"><Setter Property="Fill" Value="{DynamicResource MutedBrush}" /></Style>
   <Style Selector="ToolChromeControl /template/ Button:pointerover"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
   <!-- Dock's templates with one border added, so that panels have rounded corners -->
   <Style Selector="ToolDockControl">

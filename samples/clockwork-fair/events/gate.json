@@ -13,12 +13,12 @@
           "value": "1"
         },
         {
-          "is": "say",
-          "text": "Clockwork Fair, just before opening. Every toy has wound itself up, and the big wheel has stopped."
+          "is": "show-screen",
+          "screen": "arrival"
         },
         {
           "is": "say",
-          "text": "Find three mainsprings, and it will turn again."
+          "text": "Clockwork Fair, just before opening. Find three mainsprings, and the big wheel will turn again."
         },
         {
           "is": "say",

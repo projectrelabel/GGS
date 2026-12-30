@@ -1027,11 +1027,26 @@ static void put_panel(unsigned char row, unsigned char end, unsigned char width)
   for (; row != end; row++) for (column = 0; column != width; column++) screen_tile(first + column, row, letter_tile(' '));
 }
 
+#if ggs_has_entries
+static unsigned char shut(const ggs_entry *e) { return e->needs != GGS_NO_VAR && !ggs_vars[e->needs]; }
+static unsigned char done(const ggs_entry *e) { return e->done != GGS_NO_VAR && ggs_vars[e->done]; }
+
+static void put_entry(const ggs_entry *e, unsigned char row, unsigned char width) {
+  unsigned char column = VIEW_W / 16 - (width + 3) / 2;
+  screen_tile(column + 1, row, letter_tile(done(e) ? '*' : ' '));
+  put_from(column + 2, row, shut(e) ? e->shut : e->open);
+}
+#endif
+
+#if ggs_card_count
+static unsigned char entry_chosen;
+#endif
+
 /* Shows a screen until the player chooses, then sets where to go next. */
 static void run_screen(unsigned char index) {
   const ggs_screen *s = &ggs_screens[index];
   const ggs_tileset *set;
-  unsigned char i, count = 0, chosen = 0, wait = 30, redraw = 1, width = 0, n, end = s->heading[1] ? 7 : 6;
+  unsigned char i, count = 0, chosen = 0, wait = 30, redraw = 1, width, n;
   unsigned char back_room = ggs_state.room, back_x = entry_x, back_y = entry_y;
 
   player_shown = 0;
@@ -1047,14 +1062,9 @@ static void run_screen(unsigned char index) {
   camera_x = 0;
   camera_y = 0;
   large_count = 0;
-  for (i = 0; i != 2; i++) if (s->heading[i] && (n = strlen(s->heading[i]) * 2) > width) width = n;
-  for (i = 0; i != 3; i++) if (s->words[i]) {
-    end = 10 + i;
-    if ((n = strlen(s->words[i])) > width) width = n;
-  }
-  if (width) put_panel(1 + !s->heading[1], end, width + 2);   /* with no words, all of the room shows */
-  for (i = 0; i != 2; i++) if (s->heading[i]) put_heading(s->heading[i], 2 + i * 2 + !s->heading[1], set);
-  for (i = 0; i != 3; i++) if (s->words[i]) put_words(s->words[i], 8 + i);
+  if (s->panel_width) put_panel(s->panel_row, s->panel_end, s->panel_width);   /* with no words, all of the room shows */
+  for (i = 0; i != 2; i++) if (s->heading[i]) put_heading(s->heading[i], s->heading_row + i * 2, set);
+  for (i = 0; i != s->words_count; i++) put_words(s->words[i], s->words_row + i);
   while (count != 2 && s->choices[count]) count++;
 #if ggs_saves
   if (index == GGS_TITLE && count == 2) {
@@ -1065,9 +1075,21 @@ static void run_screen(unsigned char index) {
   if (index == GGS_TITLE) count = 1;
 #endif
   for (i = 0, width = 0; i != count; i++) if ((n = strlen(s->choices[i])) > width) width = n;
-  if (count) put_panel(12, 13 + count * 2, width + 6);
+  if (count && s->choice_panel) put_panel(s->choice_row - 1, s->choice_row + count * 2, width + 6);
+#if ggs_has_entries
+  /* It starts on the first that is open and not done yet, or else on the first that is open. */
+  if (s->entry_count) {
+    while (shut(&s->entries[chosen])) chosen++;
+    for (i = 0; i != s->entry_count; i++) if (!shut(&s->entries[i]) && !done(&s->entries[i])) { chosen = i; break; }
+    for (i = 0; i != s->entry_count; i++) put_entry(&s->entries[i], s->choice_row + i, s->entry_width);
+    width = VIEW_W / 16 - (s->entry_width + 3) / 2;       /* from here on, the column of the marker */
+    screen_tile(width, s->choice_row + chosen, letter_tile('>'));
+  }
+#endif
   for (;;) {
-    if (redraw) for (i = 0; i != count; i++) put_choice(s->choices[i], 13 + i * 2, width, i == chosen);
+    if (redraw) {
+      for (i = 0; i != count; i++) put_choice(s->choices[i], s->choice_row + i * 2, width, i == chosen);
+    }
     redraw = 0;
     move_objects(1);
     draw_player();
@@ -1077,6 +1099,17 @@ static void run_screen(unsigned char index) {
       chosen ^= 1;
       redraw = 1;
     }
+#if ggs_has_entries
+    if (s->entry_count > 1 && (ggs_pressed & (PORT_A_KEY_UP | PORT_A_KEY_DOWN))) {
+      /* Only the marker is drawn again, so that no quick press is missed. */
+      screen_tile(width, s->choice_row + chosen, letter_tile(' '));
+      do {
+        if (ggs_pressed & PORT_A_KEY_UP) chosen = chosen ? chosen - 1 : s->entry_count - 1;
+        else if (++chosen == s->entry_count) chosen = 0;
+      } while (shut(&s->entries[chosen]));
+      screen_tile(width, s->choice_row + chosen, letter_tile('>'));
+    }
+#endif
 #ifdef TARGET_GG
     if (ggs_pressed & (GGS_BUTTON_1 | GGS_BUTTON_2 | GG_KEY_START)) break;
 #else
@@ -1089,6 +1122,15 @@ static void run_screen(unsigned char index) {
   ggs_pressed = 0;
   player_shown = 1;
   ggs_state.screen = 0;
+#if ggs_card_count
+#if ggs_first_card
+  if (index >= ggs_first_card)
+#endif
+  {
+    entry_chosen = chosen;
+    return;
+  }
+#endif
   if (index == GGS_TITLE) {
 #if ggs_saves
     if (chosen && ggs_load()) return;
@@ -1101,6 +1143,58 @@ static void run_screen(unsigned char index) {
     if (chosen) ggs_show_title();
     else try_again();
   } else ggs_show_title();
+}
+#endif
+
+#if ggs_card_count
+/* The room as it was, because events may have changed tiles and moved objects. The console
+   leaves the top bits of the map alone, so one of them remembers which tiles are solid. */
+#define WALL_BIT 0x8000
+static unsigned int under_card[ggs_card_cells];
+static ggs_object objects_before[GGS_MAX_OBJECTS];
+
+unsigned char ggs_show_card(unsigned char card) {
+  const ggs_screen *s = &ggs_screens[ggs_first_card + card];
+  unsigned char back = ggs_state.room, x = ggs_state.x, y = ggs_state.y, hurt = ggs_state.hurt, row;
+  unsigned int cells = (unsigned int)room->width * room->height, i;
+  unsigned int *map = under_card;
+#if ggs_has_sound
+  unsigned char song = song_now;
+#endif
+
+  SMS_displayOff();
+  dark = 1;
+  for (row = 0; row != room->height; row++, map += room->width) SMS_saveTileMapArea(0, row, map, room->width, 1);
+  for (i = 0; i != cells; i++) under_card[i] = under_card[i] & 0x1FFF | (ggs_walls[i] ? WALL_BIT : 0);
+  memcpy(objects_before, ggs_objects, sizeof(ggs_objects));
+
+  run_screen(ggs_first_card + card);
+  ggs_state.room = back;
+#if ggs_has_entries
+  if (s->entry_count && s->entries[entry_chosen].goes != GGS_ENTRY_ON) {
+    const ggs_entry *e = &s->entries[entry_chosen];
+    if (e->goes == GGS_ENTRY_TITLE) ggs_show_title();
+    else ggs_go_to(e->room, e->x, e->y);
+    return 1;
+  }
+#endif
+#if ggs_has_sound
+  if (s->music != GGS_KEEP_MUSIC) {
+    if (song == GGS_SILENCE) ggs_stop_music();
+    else ggs_play_music(song);
+  }
+#endif
+  open_room(back, 0, 0, GGS_KEEP_MUSIC);
+  ggs_state.x = x;
+  ggs_state.y = y;
+  ggs_state.hurt = hurt;
+  memcpy(ggs_objects, objects_before, sizeof(ggs_objects));
+  for (i = 0; i != cells; i++) {
+    ggs_walls[i] = under_card[i] & WALL_BIT ? 1 : 0;
+    under_card[i] &= 0x1FFF;
+  }
+  for (row = 0, map = under_card; row != room->height; row++, map += room->width) SMS_loadTileMap(0, row, map, room->width << 1);
+  return 0;
 }
 #endif
 

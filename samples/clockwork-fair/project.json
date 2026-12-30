@@ -35,7 +35,8 @@
     "levers": 0,
     "lever-1": 0,
     "lever-2": 0,
-    "lever-3": 0
+    "lever-3": 0,
+    "wheel-open": 0
   },
   "health": "health",
   "onScreen": [
@@ -63,20 +64,143 @@
       "first": "New game",
       "second": "Continue",
       "room": "gate",
-      "music": "fair"
+      "music": "fair",
+      "look": {
+        "frame": "gears"
+      }
     },
     "game-over": {
-      "heading": "All lights out",
+      "heading": "Lights\nout",
       "words": "The fair waits for you.",
       "first": "Try again",
       "second": "Give up",
-      "music": "none"
+      "music": "none",
+      "look": {
+        "frame": "stipple",
+        "ornaments": [
+          {
+            "x": 1,
+            "y": 1,
+            "picture": "moon"
+          },
+          {
+            "x": 2,
+            "y": 14,
+            "picture": "candle"
+          },
+          {
+            "x": 16,
+            "y": 14,
+            "picture": "candle"
+          }
+        ]
+      }
     },
     "ending": {
       "heading": "The fair is open",
       "words": "Every part of this game is yours to change.",
       "room": "midway",
-      "music": "parade"
+      "music": "parade",
+      "look": {
+        "frame": "double",
+        "box": false,
+        "ornaments": [
+          {
+            "x": 3,
+            "y": 13,
+            "sprite": "bear"
+          },
+          {
+            "x": 7,
+            "y": 13,
+            "picture": "star"
+          },
+          {
+            "x": 11,
+            "y": 13,
+            "flip": true,
+            "picture": "star"
+          },
+          {
+            "x": 15,
+            "y": 13,
+            "flip": true,
+            "sprite": "bear"
+          }
+        ]
+      }
+    }
+  },
+  "chapterScreens": {
+    "arrival": {
+      "heading": "",
+      "words": "Every summer the clockwork fair comes to town, and winds itself up.\n\nThis year it stopped. Three mainsprings are missing, and you are the only mechanic.",
+      "name": "Arrival",
+      "look": {
+        "frame": "rope",
+        "ornaments": [
+          {
+            "x": 9,
+            "y": 1,
+            "sprite": "spring"
+          },
+          {
+            "x": 9,
+            "y": 15,
+            "picture": "key"
+          }
+        ]
+      }
+    },
+    "rides": {
+      "heading": "Rides",
+      "words": "",
+      "name": "Rides",
+      "look": {
+        "frame": "leaves",
+        "ornaments": [
+          {
+            "x": 1,
+            "y": 1,
+            "picture": "star"
+          },
+          {
+            "x": 17,
+            "y": 1,
+            "picture": "star"
+          }
+        ]
+      },
+      "entries": [
+        {
+          "text": "Stay here",
+          "goes": "on"
+        },
+        {
+          "text": "Gate",
+          "room": "gate",
+          "x": 9,
+          "y": 9
+        },
+        {
+          "text": "Workshop",
+          "room": "workshop",
+          "x": 9,
+          "y": 14,
+          "done": "sorted"
+        },
+        {
+          "text": "Wheel",
+          "room": "big-wheel",
+          "x": 2,
+          "y": 11,
+          "needs": "wheel-open"
+        },
+        {
+          "text": "Go home",
+          "goes": "title"
+        }
+      ]
     }
   }
 }

@@ -13,6 +13,11 @@
         {
           "is": "say",
           "text": "That is all three mainsprings. The big wheel is open, at the east end of the midway!"
+        },
+        {
+          "is": "set",
+          "variable": "wheel-open",
+          "value": "1"
         }
       ]
     },

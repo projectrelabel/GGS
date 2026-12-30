@@ -27,7 +27,7 @@ public sealed record EventRule(EventPart When, ImmutableArray<EventPart> If, Imm
 public sealed record EventSheet(string Name, string? Room, ImmutableArray<EventRule> Rules);
 
 public enum PartRole { When, If, Then }
-public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script, Sound, Song, Kind }
+public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script, Sound, Song, Kind, Screen }
 
 public sealed record EventField(string Name, FieldType Type, string Default = "", int Least = 0, int Most = 255);
 
@@ -80,6 +80,7 @@ public static partial class EventCatalogue
         new("stop-object", PartRole.Then, "Stop an object moving", "make {object} stand still", new EventField("object", FieldType.Object)),
         new("start-object", PartRole.Then, "Let an object move again", "let {object} move again", new EventField("object", FieldType.Object)),
         new("go-to", PartRole.Then, "Go to a room", "go to {room} at {x}, {y}", new EventField("room", FieldType.Room), Number("x", 2, 0, 30), Number("y", 2, 0, 26)),
+        new("show-screen", PartRole.Then, "Show a chapter screen", "show the screen {screen}", new EventField("screen", FieldType.Screen)),
         new("play-sound", PartRole.Then, "Play a sound", "play the sound {sound}", new EventField("sound", FieldType.Sound)),
         new("play-music", PartRole.Then, "Play music", "play the music {song}", new EventField("song", FieldType.Song)),
         new("stop-music", PartRole.Then, "Stop the music", "stop the music"),
@@ -156,6 +157,7 @@ public static partial class EventCatalogue
                             case FieldType.Kind: Exists(project.Objects.ContainsKey(v), "kind of object"); break;
                             case FieldType.Sound: Exists(project.Sounds.ContainsKey(v), "sound"); break;
                             case FieldType.Song: Exists(project.Songs.ContainsKey(v), "music"); break;
+                            case FieldType.Screen: Exists(project.Cards.ContainsKey(v), "chapter screen"); break;
                             case FieldType.Tile: Exists(project.Tilesets.TryGetValue(room!.Tileset, out var set) && ProjectStore.FindTile(set, v) is not null, $"tile in \"{room.Name}\""); break;
                             case FieldType.Compare: if (!Comparisons.Any(c => c.Words == v)) Error("GGS158", $"\"{v}\" is not a way to compare."); break;
                             case FieldType.Button: if (v is not ("1" or "2")) Error("GGS158", $"There is no button \"{v}\", only 1 and 2."); break;
