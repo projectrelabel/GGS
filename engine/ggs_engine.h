@@ -13,16 +13,37 @@ typedef struct {
 #define GGS_MAX_OBJECTS 16
 #define GGS_SOLID 1
 #define GGS_PUSHABLE 2
+#define GGS_FACES 4             /* two frames each for down, up, left and right, as the player has */
+#define GGS_NO_SOUND 255
+#define GGS_MOVES_NONE 0
+#define GGS_MOVES_WANDER 1
+#define GGS_MOVES_PATH 2
+#define GGS_MOVES_CHASE 3
+#define GGS_TOUCH_NONE 0
+#define GGS_TOUCH_COLLECT 1
+#define GGS_TOUCH_HURT 2
+#define GGS_TOUCH_UNLOCK 3
 
 typedef struct {
-  unsigned char flags;          /* GGS_SOLID, GGS_PUSHABLE */
+  unsigned char flags;          /* GGS_SOLID, GGS_PUSHABLE, GGS_FACES */
   unsigned char first_frame;    /* index into ggs_object_frames */
   unsigned char frame_count;
+  unsigned char moves;          /* one of GGS_MOVES_ */
+  unsigned char pace;           /* moves on every frame, or 1 in 2 (1), or 1 in 4 (3) */
+  unsigned char sight;          /* in tiles, for those that follow the player */
+  unsigned char touch;          /* one of GGS_TOUCH_ */
+  unsigned char counter;        /* the variable a touch changes, and by how much */
+  unsigned char amount;
+  unsigned char sound;
+  unsigned char remembered;     /* once taken or opened, it is gone for good */
+  unsigned char unused[5];      /* 16 bytes in all, which are quick to count in */
 } ggs_object_kind;
 
 typedef struct {
   unsigned char kind;           /* index into ggs_object_kinds */
   unsigned char x, y;           /* starting place in tiles */
+  unsigned char stops;          /* places it walks to before it comes back here */
+  const unsigned char *path;    /* x and y of each */
 } ggs_placed;
 
 typedef struct {
@@ -31,6 +52,10 @@ typedef struct {
   unsigned char way;            /* direction it is sliding, as for facing */
   unsigned char steps;          /* pixels left to slide */
   unsigned char hidden;
+  unsigned char stop;           /* which place on its path it is going to */
+  unsigned char doing;          /* GGS_WALKING, GGS_STILL */
+#define GGS_WALKING 1
+#define GGS_STILL 2             /* an event told it not to move */
 } ggs_object;
 
 typedef struct {
@@ -54,6 +79,8 @@ typedef struct {
   unsigned char music;          /* a song, or one of these: */
 #define GGS_SILENCE 254
 #define GGS_KEEP_MUSIC 255
+  unsigned int first_object;    /* how many objects the rooms before this one have */
+  unsigned char crowded;        /* more sprites could be in a row than the console draws */
 } ggs_room;
 
 typedef struct {
@@ -68,6 +95,20 @@ typedef struct {
   unsigned char channels;       /* PSGlib's SFX_CHANNEL bits */
 } ggs_sound;
 
+typedef struct {
+  unsigned char counter;        /* a variable */
+  unsigned char picture;        /* a tile in ggs_hud_tiles */
+} ggs_hud_item;
+
+typedef struct {
+  unsigned char room, plain;    /* the room behind the words, or a plain colour */
+  unsigned char music;
+  const char *heading[2];
+  const char *words[3];
+  const char *choices[2];
+} ggs_screen;
+#define GGS_NO_SCREEN 255
+
 /* Everything a debugger or test needs to see, in one place. */
 typedef struct {
   unsigned char ready;          /* 0xA5 once the first room is on screen */
@@ -76,6 +117,8 @@ typedef struct {
   unsigned char facing;         /* 0 down, 1 up, 2 left, 3 right */
   unsigned char paused;
   unsigned char ticks;
+  unsigned char screen;         /* 0 while playing, or 1 more than the number in ggs_screens */
+  unsigned char hurt;           /* frames for which the player cannot be hurt again */
 } ggs_state_t;
 
 extern ggs_state_t ggs_state;
@@ -92,6 +135,8 @@ extern unsigned int ggs_pressed;        /* buttons that went down this frame */
 unsigned char ggs_player_in(unsigned char x, unsigned char y, unsigned char w, unsigned char h);
 unsigned char ggs_object_in(unsigned char object, unsigned char x, unsigned char y, unsigned char w, unsigned char h);
 unsigned char ggs_player_faces(unsigned char object);
+unsigned char ggs_player_touches(unsigned char object);     /* beside a solid object, or on another one */
+unsigned char ggs_player_touches_any(unsigned char kind);    /* use the KIND_ names */
 unsigned char ggs_random(void);         /* 0 to 255 */
 
 void ggs_say(const char *words);        /* wraps, and waits for button 1 after every two lines */
@@ -100,6 +145,7 @@ void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned 
 unsigned char ggs_is_solid(unsigned char x, unsigned char y);   /* a tile that stops the player */
 void ggs_move_object(unsigned char object, unsigned char x, unsigned char y);
 void ggs_show_object(unsigned char object, unsigned char shown);
+void ggs_let_object_move(unsigned char object, unsigned char moves);
 void ggs_go_to(unsigned char room, unsigned char x, unsigned char y);
 void ggs_restart_room(void);
 
@@ -107,7 +153,13 @@ void ggs_play_music(unsigned char song);    /* use the SONG_ names; one that is 
 void ggs_stop_music(void);
 void ggs_play_sound(unsigned char sound);   /* use the SOUND_ names */
 
-/* A saved game keeps the variables and the room. It starts again where the player came in. */
+/* The screens around the game. Without a title or ending screen the game starts again; without a
+   game over screen, the player goes straight back to where they came into the room. */
+void ggs_show_title(void);
+void ggs_end_game(void);
+void ggs_show_ending(void);
+
+/* A saved game keeps the variables, what was taken or opened, and the room. It starts again where the player came in. */
 void ggs_save(void);
 unsigned char ggs_has_save(void);
 unsigned char ggs_load(void);               /* 0 if there is nothing to go back to; otherwise as ggs_go_to */

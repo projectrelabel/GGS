@@ -260,7 +260,7 @@ public class ProjectStoreTests
     [InlineData("rooms/porch.json", "\"name\"", "\"nmae\"", "GGS002")]
     [InlineData("palettes/annex.json", "\"#aa5500\"", "\"#ab5500\"", "GGS022")]
     [InlineData("tiles/annex.json", "annex.png", "../secret.png", "GGS031")]
-    [InlineData("project.json", "\"format\": 1", "\"format\": 99", "GGS011")]
+    [InlineData("project.json", "\"format\": 2", "\"format\": 99", "GGS011")]
     public void Mistakes_name_the_file(string file, string find, string replace, string code)
     {
         using var folder = new TempFolder();

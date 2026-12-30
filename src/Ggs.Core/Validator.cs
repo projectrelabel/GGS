@@ -43,6 +43,16 @@ public static class Validator
             if (!project.Sprites.TryGetValue(kind.Sprite, out var look)) { Error("GGS130", file, $"\"{kind.Name}\" uses the sprite \"{kind.Sprite}\", which does not exist."); continue; }
             if (look.FrameWidth != 16 || look.FrameHeight != 16) Error("GGS131", file, $"\"{kind.Name}\" needs a 16x16 sprite.");
             if (look.Animations.IsEmpty) Error("GGS132", $"sprites/{kind.Sprite}.json", $"The sprite for \"{kind.Name}\" needs an animation.");
+            if (kind.Moves != Movement.None && kind.Pushable) Error("GGS134", file, $"\"{kind.Name}\" moves by itself, so it cannot be pushed too.");
+            if (kind.Sight is < 1 or > 32) Error("GGS135", file, $"\"{kind.Name}\" sees {kind.Sight} tiles; it must be from 1 to 32.");
+            if (kind.Touch != TouchAction.None)
+            {
+                if (kind.Amount is < 1 or > 99) Error("GGS136", file, $"\"{kind.Name}\" has an amount of {kind.Amount}; it must be from 1 to 99.");
+                if (kind.Touch == TouchAction.Hurt) { if (project.Health is null) Error("GGS137", file, $"\"{kind.Name}\" hurts the player, but the player has no health.", "Turn on health in Screens."); }
+                else if (!project.Variables.Any(v => v.Name == kind.Counter)) Error("GGS138", file, kind.Counter.Length == 0 ? $"\"{kind.Name}\" needs a variable to count with." : $"\"{kind.Name}\" counts with the variable \"{kind.Counter}\", which does not exist.");
+                if (kind.Touch == TouchAction.Unlock && !kind.Solid) Error("GGS139", file, $"\"{kind.Name}\" is locked, but the player can walk through it.", "Tick \"Blocks the player\".");
+                if (kind.Sound is { } sound && !project.Sounds.ContainsKey(sound)) Error("GGS148", file, $"\"{kind.Name}\" makes the sound \"{sound}\", which does not exist.");
+            }
             if (sprite is not null && look.Palette != sprite.Palette)
                 Error("GGS133", file, $"\"{kind.Name}\" uses palette \"{look.Palette}\", but the player uses \"{sprite.Palette}\". All sprites share one palette.", "Give both sprites the same palette.");
         }
@@ -101,6 +111,7 @@ public static class Validator
             if (group.Count() > 1) Error("GGS161", main, $"Two variables are called \"{group.Key}\".");
         }
         if (project.Variables.Length > 255) Error("GGS162", main, "A project can have at most 255 variables.");
+        Screen.Check(project, found);
         EventCatalogue.Check(project, found);
         return found;
 
@@ -114,12 +125,34 @@ public static class Validator
                 if (!project.Objects.TryGetValue(o.Kind, out var kind)) { Error("GGS141", file, $"\"{o.Name}\" is a \"{o.Kind}\", which does not exist."); continue; }
                 if (room.Objects.Take(i).Any(p => p.Name == o.Name)) Error("GGS142", file, $"Two objects in \"{room.Name}\" are called \"{o.Name}\".", "Rename one of them.");
                 if (o.X < 0 || o.Y < 0 || o.X + 2 > room.Width || o.Y + 2 > room.Height) { Error("GGS143", file, $"\"{o.Name}\" is outside \"{room.Name}\"."); continue; }
+                if (kind.Moves == Movement.Path)
+                {
+                    if (o.Path.Length > PlacedObject.MostStops) Error("GGS149", file, $"\"{o.Name}\" has {o.Path.Length} stops; at most {PlacedObject.MostStops} fit.");
+                    if (o.Path.Any(s => s.X < 0 || s.Y < 0 || s.X + 2 > room.Width || s.Y + 2 > room.Height)) Error("GGS149", file, $"\"{o.Name}\" walks to a place outside \"{room.Name}\".");
+                    else if (Blocked(o, room, set) is { } at)
+                        found.Add(new(Severity.Warning, "GGS149", $"\"{o.Name}\" in \"{room.Name}\" has something in its way at {at.X}, {at.Y}.", file, Fix: "Move its stops so that the line between them is clear."));
+                }
+                if (kind.Moves != Movement.None && RoomArea(o).Any(c => room.IsSolid(c.X, c.Y, set)))
+                    Error("GGS144", file, $"\"{o.Name}\" is inside a solid tile in \"{room.Name}\", so it could never move.", "Move it to open floor.");
                 if (!kind.Solid) continue;
                 if (kind.Pushable && RoomArea(o).Any(c => room.IsSolid(c.X, c.Y, set)))
                     Error("GGS144", file, $"\"{o.Name}\" is inside a solid tile in \"{room.Name}\", so it could never move.", "Move it to open floor.");
                 if (room.Objects.Take(i).Any(p => project.Objects.TryGetValue(p.Kind, out var k) && k.Solid && Math.Abs(p.X - o.X) < 2 && Math.Abs(p.Y - o.Y) < 2))
                     Error("GGS145", file, $"\"{o.Name}\" overlaps another solid object in \"{room.Name}\".", "Move them apart.");
             }
+        }
+
+        // It goes across first, then up or down, as the engine does.
+        static MapPosition? Blocked(PlacedObject o, Room room, Tileset set)
+        {
+            var at = new MapPosition(o.X, o.Y);
+            foreach (var stop in o.Path.Add(at))
+                while (at != stop)
+                {
+                    at = at.X != stop.X ? at with { X = at.X + Math.Sign(stop.X - at.X) } : at with { Y = at.Y + Math.Sign(stop.Y - at.Y) };
+                    if (RoomArea(o with { X = at.X, Y = at.Y }).Any(c => room.IsSolid(c.X, c.Y, set))) return at;
+                }
+            return null;
         }
 
         static IEnumerable<(int X, int Y)> RoomArea(PlacedObject o) => [(o.X, o.Y), (o.X + 1, o.Y), (o.X, o.Y + 1), (o.X + 1, o.Y + 1)];

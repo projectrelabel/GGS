@@ -66,7 +66,7 @@ public static class ProjectEdit
         foreach (var (other, room) in rooms)
             if (room.Exits.Any(e => e.To == id)) rooms = rooms.SetItem(other, room with { Exits = [.. room.Exits.Where(e => e.To != id)] });
         // Its own events have nothing left to act on. Others that lead here are reported by the checker, since only the user knows where they should go.
-        return project with { Rooms = rooms, Events = project.Events.RemoveRange(project.Events.Where(e => e.Value.Room == id).Select(e => e.Key)) };
+        return project with { Rooms = rooms, Screens = project.Screens.SetItems(project.Screens.Where(s => s.Value.Room == id).Select(s => KeyValuePair.Create(s.Key, s.Value with { Room = null }))), Events = project.Events.RemoveRange(project.Events.Where(e => e.Value.Room == id).Select(e => e.Key)) };
     }
 
     /// <summary>
@@ -173,8 +173,91 @@ public static class ProjectEdit
     public static Project RenameVariable(Project project, string from, string to)
     {
         if (!ProjectStore.IsValidId(to) || project.Variables.Any(v => v.Name == to)) return project;
-        return RenameInEvents(project with { Variables = [.. project.Variables.Select(v => v.Name == from ? v with { Name = to } : v)] }, FieldType.Variable, null, from, to);
+        return RenameInEvents(project with
+        {
+            Variables = [.. project.Variables.Select(v => v.Name == from ? v with { Name = to } : v)],
+            Health = project.Health == from ? to : project.Health,
+            Hud = [.. project.Hud.Select(h => h.Variable == from ? h with { Variable = to } : h)],
+            Objects = project.Objects.SetItems(project.Objects.Where(o => o.Value.Counter == from).Select(o => KeyValuePair.Create(o.Key, o.Value with { Counter = to }))),
+        }, FieldType.Variable, null, from, to);
     }
+
+    // ---- Health, counts, and things that move
+
+    /// <summary>What a count is usually called, and the picture that goes with it.</summary>
+    public static readonly ImmutableArray<(string Variable, HudIcon Icon)> UsualCounts = [("coins", HudIcon.Coin), ("keys", HudIcon.Key), ("gems", HudIcon.Gem), ("stars", HudIcon.Star)];
+
+    /// <summary>Makes sure the variable exists, and shows it on screen the first time if there is space.</summary>
+    public static Project Count(Project project, string variable)
+    {
+        if (project.Variables.Any(v => v.Name == variable)) return project;
+        project = project with { Variables = project.Variables.Add(new(variable)) };
+        return project.Hud.Length >= HudItem.Most ? project
+            : project with { Hud = project.Hud.Add(new(variable, UsualCounts.Where(c => c.Variable == variable).Select(c => c.Icon).FirstOrDefault(HudIcon.None))) };
+    }
+
+    /// <summary>Gives the player three hearts, unless they have health already.</summary>
+    public static Project TurnOnHealth(Project project)
+    {
+        if (project.Health is not null) return project;
+        const string name = "health";
+        var found = project.Variables.FirstOrDefault(v => v.Name == name);
+        return project with
+        {
+            Health = name,
+            Variables = found is null ? project.Variables.Add(new(name, 3)) : found.Start == 0 ? project.Variables.Replace(found, found with { Start = 3 }) : project.Variables,
+            Hud = project.Hud.Any(h => h.Variable == name) || project.Hud.Length >= HudItem.Most ? project.Hud : project.Hud.Insert(0, new(name, HudIcon.Heart)),
+        };
+    }
+
+    /// <summary>Health goes, and with it whatever hurt the player. The variable stays, because events may use it.</summary>
+    public static Project TurnOffHealth(Project project) => project with
+    {
+        Health = null,
+        Hud = project.Hud.RemoveAll(h => h.Variable == project.Health),
+        Objects = project.Objects.SetItems(project.Objects.Where(o => o.Value.Touch == TouchAction.Hurt).Select(o => KeyValuePair.Create(o.Key, o.Value with { Touch = TouchAction.None }))),
+    };
+
+    /// <summary>Changes how a kind moves. Those that start to walk a path are each given somewhere to walk to.</summary>
+    public static Project SetMovement(Project project, string kind, Movement moves)
+    {
+        var k = project.Objects[kind];
+        project = project with { Objects = project.Objects.SetItem(kind, k with { Moves = moves, Pushable = k.Pushable && moves == Movement.None }) };
+        if (moves == Movement.Path)
+            foreach (var (id, room) in project.Rooms)
+                if (room.Objects.Any(o => o.Kind == kind && o.Path.IsEmpty))
+                    project = project with { Rooms = project.Rooms.SetItem(id, room with { Objects = [.. room.Objects.Select(o => o.Kind == kind && o.Path.IsEmpty ? AddStop(project, room, o) : o)] }) };
+        return project;
+    }
+
+    /// <summary>Adds a stop a little way on from the last one, in whichever direction is most open.</summary>
+    public static PlacedObject AddStop(Project project, Room room, PlacedObject o)
+    {
+        if (o.Path.Length >= PlacedObject.MostStops) return o;
+        var set = project.Tilesets[room.Tileset];
+        var from = o.Path.IsEmpty ? new MapPosition(o.X, o.Y) : o.Path[^1];
+        var (best, most) = (from, 0);
+        // A path of one stop goes on across, and one that already does turns the corner.
+        bool across = o.Path.IsEmpty || o.Path.Length > 1 && o.Path[^1].X == o.Path[^2].X || o.Path.Length == 1 && o.Path[0].X == o.X;
+        foreach (var (dx, dy) in across ? new[] { (1, 0), (-1, 0), (0, 1), (0, -1) } : [(0, 1), (0, -1), (1, 0), (-1, 0)])
+        {
+            int far = 0;
+            while (far < 5 && Open(from.X + dx * (far + 1), from.Y + dy * (far + 1))) far++;
+            if (far > most) (best, most) = (new(from.X + dx * far, from.Y + dy * far), far);
+        }
+        return o with { Path = o.Path.Add(best) };
+
+        bool Open(int x, int y) => x >= 0 && y >= 0 && x + 2 <= room.Width && y + 2 <= room.Height && RoomEdit.Cells(new(x, y, 2, 2)).All(c => !room.IsSolid(c.X, c.Y, set));
+    }
+
+    /// <summary>How many things count with a variable: lines of events, kinds of object, and the player's health.</summary>
+    public static int CountVariableUses(Project project, string name) =>
+        project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.If.Add(r.When).AddRange(r.Then)).Count(p => EventCatalogue.Find(p.Is)?.Fields.Any(f => f.Type == FieldType.Variable && p[f.Name] == name) == true)
+        + project.Objects.Values.Count(o => o.Touch is TouchAction.Collect or TouchAction.Unlock && o.Counter == name) + (project.Health == name ? 1 : 0);
+
+    /// <summary>True if no room holds one and no event names it.</summary>
+    public static bool IsKindUnused(Project project, string kind) =>
+        !project.Rooms.Values.Any(r => r.Objects.Any(o => o.Kind == kind)) && !project.Events.Values.SelectMany(e => e.Rules).Any(r => r.When.Is == "player-touches-any" && r.When["kind"] == kind);
 
     /// <param name="roomId">Only events of this room, or null for all of them.</param>
     private static Project RenameInEvents(Project project, FieldType type, string? roomId, string from, string to)

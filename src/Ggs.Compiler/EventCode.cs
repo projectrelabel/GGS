@@ -47,6 +47,9 @@ public static class EventCode
                     case "object-enters": Edge($"ggs_object_in({Object(when)}, {Area(when)})", true); break;
                     case "object-leaves": Edge($"ggs_object_in({Object(when)}, {Area(when)})", false); break;
                     case "object-stops": Edge($"ggs_objects[{Object(when)}].steps", false); break;
+                    case "player-touches": Edge($"ggs_player_touches({Object(when)})", true); break;
+                    case "player-touches-any": Edge($"ggs_player_touches_any({GameData.KindName(when["kind"])})", true); break;
+                    case "variable-becomes": Edge($"({Condition(when with { Is = "variable-is" })})", true); break;
                     case "player-uses": If($"(ggs_pressed & GGS_BUTTON_1) && ggs_player_faces({Object(when)})"); break;
                     case "player-searches": If($"(ggs_pressed & GGS_BUTTON_1) && ggs_player_in({Area(when)})"); break;
                     case "button": If($"ggs_pressed & GGS_BUTTON_{when["button"]}"); break;
@@ -85,6 +88,11 @@ public static class EventCode
                 "move-object" => $"  ggs_move_object({Object(p)}, {p.Number("x")}, {p.Number("y")});  /* {Comment(p["object"])} */\n",
                 "hide-object" => $"  ggs_show_object({Object(p)}, 0);  /* {Comment(p["object"])} */\n",
                 "show-object" => $"  ggs_show_object({Object(p)}, 1);  /* {Comment(p["object"])} */\n",
+                "stop-object" => $"  ggs_let_object_move({Object(p)}, 0);  /* {Comment(p["object"])} */\n",
+                "start-object" => $"  ggs_let_object_move({Object(p)}, 1);  /* {Comment(p["object"])} */\n",
+                "game-over" => "  ggs_end_game();\n",
+                "ending" => "  ggs_show_ending();\n",
+                "title" => "  ggs_show_title();\n",
                 "go-to" => $"  ggs_go_to(ROOM_{Upper(p["room"])}, {p.Number("x")}, {p.Number("y")});\n",
                 "play-sound" => $"  ggs_play_sound(SOUND_{Upper(p["sound"])});\n",
                 "play-music" => $"  ggs_play_music(SONG_{Upper(p["song"])});\n",

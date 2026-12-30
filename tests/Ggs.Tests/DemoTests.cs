@@ -16,7 +16,7 @@ internal sealed class Walker(Game game, Project project)
     public async Task<(int X, int Y, bool Hidden)> ObjectAsync(string name)
     {
         int i = project.Rooms[await RoomAsync()].Objects.TakeWhile(o => o.Name != name).Count();
-        var b = await game.Emulator.ReadRamAsync(game.Symbol("_ggs_objects") + i * 6, 6);
+        var b = await game.Emulator.ReadRamAsync(game.Symbol("_ggs_objects") + i * 8, 6);
         return (b[0], b[1], b[5] != 0);
     }
 

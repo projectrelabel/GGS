@@ -83,6 +83,6 @@ public static class SongEdit
 
     /// <summary>How many rooms and events play this.</summary>
     public static int CountUses(Project project, string id, bool song) =>
-        (song ? project.Rooms.Values.Count(r => r.Music == id) : 0)
+        (song ? project.Rooms.Values.Count(r => r.Music == id) + project.Screens.Values.Count(s => s.Music == id) : project.Objects.Values.Count(o => o.Touch != TouchAction.None && o.Sound == id))
         + project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Count(p => p.Is == (song ? "play-music" : "play-sound") && p[song ? "song" : "sound"] == id);
 }

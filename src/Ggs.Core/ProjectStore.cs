@@ -42,17 +42,21 @@ public static partial class ProjectStore
 
     // ---- File shapes. Property order here is the order in the file.
 
-    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null);
+    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null, string? Health = null, HudItem[]? OnScreen = null, Dictionary<string, ScreenDto>? Screens = null);
+    private sealed record ScreenDto(string Heading, string? Words = null, string? First = null, string? Second = null, string? Room = null, string? Music = null);
     private sealed record PlayerDto(string Sprite, string Room, int X, int Y);
     private sealed record PaletteDto(int Format, string[] GameGear, string[] MasterSystem);
     private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles);
     private sealed record TileDto(string? Name = null, bool? Solid = null);
     private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations);
-    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedObject[]? Objects = null, Trigger[]? Triggers = null, MapPosition? Map = null, ReferenceDto? Reference = null, string? Music = null);
+    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedDto[]? Objects = null, Trigger[]? Triggers = null, MapPosition? Map = null, ReferenceDto? Reference = null, string? Music = null);
     private sealed record ReferenceDto(string Image, double Opacity, double Scale, double X, double Y, double[]? Crop = null, bool Visible = true, bool Locked = false, bool Snap = false, bool Under = false);
     private sealed record ExitDto(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
 
-    private sealed record ObjectDto(int Format, string Name, string Sprite, bool Solid = true, bool Pushable = false);
+    private sealed record ObjectDto(int Format, string Name, string Sprite, bool Solid = true, bool Pushable = false, MovesDto? Moves = null, TouchDto? Touch = null);
+    private sealed record MovesDto(Movement How, Pace Pace = Pace.Normal, int Sight = 6);
+    private sealed record TouchDto(TouchAction Does, string? Counter = null, int Amount = 1, string? Sound = null, bool? Returns = null);
+    private sealed record PlacedDto(string Name, string Kind, int X, int Y, MapPosition[]? Path = null);
 
     private sealed record SongDto(int Format, string Name, int? LoopTo = null, string? Recording = null, int? Speed = null, int[]? Order = null, InstrumentDto[]? Instruments = null, string[][]? Patterns = null);
     private sealed record InstrumentDto(string Name, int[] Volume, int[]? Arpeggio = null, int Vibrato = 0, int Slide = 0);
@@ -62,6 +66,9 @@ public static partial class ProjectStore
     /// <summary>Each part is one flat object: "is" says what it does, and the rest are its values.</summary>
     private sealed record EventsDto(int Format, string Name, RuleDto[] Rules, string? Room = null);
     private sealed record RuleDto(Dictionary<string, string> When, Dictionary<string, string>[] Then, Dictionary<string, string>[]? If = null);
+
+    private static readonly (string Name, ScreenKind Kind)[] ScreenNames = [("title", ScreenKind.Title), ("game-over", ScreenKind.GameOver), ("ending", ScreenKind.Ending)];
+    private static string? NullIfEmpty(string s) => s.Length == 0 ? null : s;
 
     private static EventPart ToPart(Dictionary<string, string> d) =>
         new(d.GetValueOrDefault("is", ""), d.Where(p => p.Key != "is").ToImmutableSortedDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal));
@@ -96,7 +103,11 @@ public static partial class ProjectStore
             var tilesets = LoadAll<TilesetDto, Tileset>("tiles", "tileset", (d, f) => ToTileset(d, f, palettes));
             var sprites = LoadAll<SpriteDto, Sprite>("sprites", "sprite", (d, f) => ToSprite(d, f, palettes));
             var rooms = LoadAll<RoomDto, Room>("rooms", "room", (d, f) => ToRoom(d, f, tilesets));
-            var objects = LoadAll<ObjectDto, ObjectKind>("objects", "object", (d, _) => new(d.Name, d.Sprite, d.Solid || d.Pushable, d.Pushable));
+            var objects = LoadAll<ObjectDto, ObjectKind>("objects", "object", (d, _) => new(d.Name, d.Sprite, d.Solid || d.Pushable, d.Pushable)
+            {
+                Moves = d.Moves?.How ?? Movement.None, Pace = d.Moves?.Pace ?? Pace.Normal, Sight = d.Moves?.Sight ?? 6,
+                Touch = d.Touch?.Does ?? TouchAction.None, Counter = d.Touch?.Counter ?? "", Amount = d.Touch?.Amount ?? 1, Sound = d.Touch?.Sound, Returns = d.Touch?.Returns ?? false,
+            });
             var events = LoadAll<EventsDto, EventSheet>("events", "events", (d, _) => new(d.Name, d.Room,
                 [.. d.Rules.Select(r => new EventRule(ToPart(r.When), [.. (r.If ?? []).Select(ToPart)], [.. r.Then.Select(ToPart)]))]));
             var songs = LoadAll<SongDto, Song>("music", "song", ToSong);
@@ -114,7 +125,17 @@ public static partial class ProjectStore
                     rooms = rooms.SetItem(id, room with { Reference = null });
                 }
             return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms) { References = references, Objects = objects, Events = events, Scripts = scripts, Songs = songs, Sounds = sounds,
-                Variables = [.. (dto!.Variables ?? []).Select(v => new Variable(v.Key, v.Value))] };
+                Variables = [.. (dto!.Variables ?? []).Select(v => new Variable(v.Key, v.Value))],
+                Health = dto.Health, Hud = [.. dto.OnScreen ?? []], Screens = ToScreens(dto.Screens ?? []) };
+        }
+
+        private ImmutableSortedDictionary<ScreenKind, Screen> ToScreens(Dictionary<string, ScreenDto> all)
+        {
+            var screens = ImmutableSortedDictionary<ScreenKind, Screen>.Empty;
+            foreach (var (name, d) in all)
+                if (ScreenNames.FirstOrDefault(s => s.Name == name) is { Name: not null } known) screens = screens.SetItem(known.Kind, new(d.Heading, d.Words ?? "", d.First ?? "", d.Second ?? "") { Room = d.Room, Music = d.Music });
+                else Error("GGS006", ProjectFile, $"\"{name}\" is not a screen that games have.", "Use title, game-over or ending.");
+            return screens;
         }
 
         private ImmutableSortedDictionary<string, ImmutableArray<byte>> LoadReferences()
@@ -419,7 +440,7 @@ public static partial class ProjectStore
             {
                 Name = d.Name, Tileset = d.Tileset, Width = width, Height = height, Tiles = tiles.MoveToImmutable(), Solid = solid,
                 Exits = [.. (d.Exits ?? []).Select(e => new RoomExit(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],
-                Objects = [.. d.Objects ?? []], Triggers = [.. d.Triggers ?? []],
+                Objects = [.. (d.Objects ?? []).Select(o => new PlacedObject(o.Name, o.Kind, o.X, o.Y) { Path = [.. o.Path ?? []] })], Triggers = [.. d.Triggers ?? []],
                 Legend = legend.ToImmutable(), Position = d.Map, Music = d.Music,
                 Reference = d.Reference is not { } r ? null : new(r.Image)
                 {
@@ -474,7 +495,9 @@ public static partial class ProjectStore
         var s = project.Settings;
         Add(ProjectFile, new ProjectDto(f, s.Name, s.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             [.. s.Targets], new(s.Player.Sprite, s.Player.Room, s.Player.X, s.Player.Y), s.Author, s.Version,
-            project.Variables.IsEmpty ? null : project.Variables.ToDictionary(v => v.Name, v => v.Start)));
+            project.Variables.IsEmpty ? null : project.Variables.ToDictionary(v => v.Name, v => v.Start),
+            project.Health, project.Hud.IsEmpty ? null : [.. project.Hud],
+            project.Screens.IsEmpty ? null : project.Screens.ToDictionary(x => ScreenNames.First(n => n.Kind == x.Key).Name, x => new ScreenDto(x.Value.Heading, NullIfEmpty(x.Value.Words), NullIfEmpty(x.Value.First), NullIfEmpty(x.Value.Second), x.Value.Room, x.Value.Music))));
         foreach (var (id, p) in project.Palettes)
             Add($"palettes/{id}.json", new PaletteDto(f, [.. p.GameGear.Select(c => c.ToShortString())], [.. p.MasterSystem.Select(c => c.ToString())]));
         foreach (var (id, t) in project.Tilesets)
@@ -491,7 +514,9 @@ public static partial class ProjectStore
                 sprite.Animations.ToDictionary(a => a.Key, a => a.Value.Select(c => $"#{c.Index}{c.Suffix}").ToArray())));
             files[$"sprites/{sprite.Image}"] = DrawSheet(sprite.Frames, sprite.FrameWidth, sprite.FrameHeight, sprite.Frames.Length, project.Palettes[sprite.Palette]);
         }
-        foreach (var (id, o) in project.Objects) Add($"objects/{id}.json", new ObjectDto(f, o.Name, o.Sprite, o.Solid, o.Pushable));
+        foreach (var (id, o) in project.Objects) Add($"objects/{id}.json", new ObjectDto(f, o.Name, o.Sprite, o.Solid, o.Pushable,
+            o.Moves == Movement.None ? null : new(o.Moves, o.Pace, o.Sight),
+            o.Touch == TouchAction.None ? null : new(o.Touch, NullIfEmpty(o.Counter), o.Amount, o.Sound, o.Returns ? true : null)));
         foreach (var (id, e) in project.Events)
             Add($"events/{id}.json", new EventsDto(f, e.Name, [.. e.Rules.Select(r => new RuleDto(ToDto(r.When), [.. r.Then.Select(ToDto)], r.If.IsEmpty ? null : [.. r.If.Select(ToDto)]))], e.Room));
         foreach (var (id, song) in project.Songs)
@@ -550,7 +575,7 @@ public static partial class ProjectStore
             Rows(i => symbols[room.Tiles[i]]),
             room.Solid.IsDefaultOrEmpty || room.Solid.All(v => v is null) ? null : Rows(i => room.Solid[i] switch { true => '#', false => 'o', null => '.' }),
             room.Exits.IsEmpty ? null : [.. room.Exits.Select(e => new ExitDto(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],
-            room.Objects.IsEmpty ? null : [.. room.Objects],
+            room.Objects.IsEmpty ? null : [.. room.Objects.Select(o => new PlacedDto(o.Name, o.Kind, o.X, o.Y, o.Path.IsEmpty ? null : [.. o.Path]))],
             room.Triggers.IsEmpty ? null : [.. room.Triggers],
             room.Position,
             room.Reference is not { } r ? null : new(r.Image, r.Opacity, r.Scale, r.X, r.Y,

@@ -1,0 +1,124 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Ggs.Core;
+
+namespace Ggs.Compiler;
+
+/// <summary>Draws the title, game over and ending, and the counts during play, as the console shows them. The tests compare these with the emulator.</summary>
+public static partial class ScreenPicture
+{
+    private static readonly Lazy<byte[]> Font = new(() =>
+    {
+        // The letters come from the same file that is built into every game.
+        string source = File.ReadAllText(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "SMSlib", "SMSlib_autotext.c"));
+        return [.. HexByte().Matches(source[source.IndexOf("1bpp[768]", StringComparison.Ordinal)..]).Take(768).Select(m => byte.Parse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture))];
+    });
+    [GeneratedRegex("0x([0-9a-fA-F]{2})")] private static partial Regex HexByte();
+
+    public static (int Width, int Height) Size(Target target) => target == Target.GameGear ? (160, 144) : (256, 192);
+
+    /// <summary>One screen, over its room or a plain colour, as BGRA pixels.</summary>
+    /// <param name="saved">Whether to draw the title as it is once there is a saved game to continue.</param>
+    public static uint[] Draw(Project project, ScreenKind kind, Target target, bool saved)
+    {
+        var screen = project.Screens[kind];
+        var room = project.Rooms[screen.Room ?? project.Settings.Player.Room];
+        var palette = project.Palettes[project.Tilesets[room.Tileset].Palette];
+        var colours = Picture.Colours(palette, target);
+        var ink = GameData.Ink(palette);
+        var (w, h) = Size(target);
+        uint dark = colours[ink.Dark], light = colours[ink.Light];
+        uint[] pixels;
+        if (screen.Room is null) Array.Fill(pixels = new uint[w * h], dark);
+        else pixels = DrawRoom(project, room, target);
+
+        int middle = w / 16, top = target == Target.GameGear ? 0 : 3;
+        // More than fits is reported as a problem; here it is only left out.
+        var heading = screen.HeadingText.Take(Screen.HeadingLines).ToList();
+        var words = screen.WordsText.Take(Screen.WordsLines).ToList();
+        int first = heading.Count > 1 ? 0 : 1, end = heading.Count > 1 ? 7 : 6;
+        if (words.Count > 0) end = Screen.WordsRow + words.Count + 1;
+        Panel(1 + first, end, heading.Select(l => l.Length * 2).Concat(words.Select(l => l.Length)).DefaultIfEmpty(0).Max() + 2);
+        for (int i = 0; i < heading.Count; i++)
+            for (int n = 0; n < heading[i].Length; n++) Letter(heading[i][n], middle - heading[i].Length + n * 2, Screen.HeadingRow + i * 2 + first, 2);
+        for (int i = 0; i < words.Count; i++) Line(words[i], middle - (words[i].Length + 1) / 2, Screen.WordsRow + i);
+
+        var choices = kind == ScreenKind.Ending ? [] : screen.Choices.ToList();
+        int chosen = 0;
+        if (kind == ScreenKind.Title && choices.Count == 2) { if (saved) chosen = 1; else choices.RemoveAt(1); }
+        if (choices.Count == 0) return pixels;
+        int width = choices.Max(c => c.Length), column = middle + 1 - (width + 1) / 2;
+        Panel(Screen.ChoiceRow - 1, Screen.ChoiceRow + choices.Count * 2, width + 6);
+        for (int i = 0; i < choices.Count; i++)
+        {
+            if (i == chosen) Letter('>', column - 2, Screen.ChoiceRow + i * 2, 1);
+            Line(choices[i], column, Screen.ChoiceRow + i * 2);
+        }
+        return pixels;
+
+        void Panel(int row, int to, int wide)
+        {
+            wide = Math.Min(wide + wide % 2, w / 8);
+            for (int y = (row + top) * 8; y < Math.Min((to + top) * 8, h); y++) Array.Fill(pixels, dark, y * w + (middle - wide / 2) * 8, wide * 8);
+        }
+        void Line(string text, int at, int row) { for (int n = 0; n < text.Length; n++) Letter(text[n], at + n, row, 1); }
+        void Letter(char c, int at, int row, int size)
+        {
+            if (c is < ' ' or > '~') c = '?';
+            for (int y = 0; y < 8 * size; y++)
+                for (int x = 0; x < 8 * size; x++)
+                {
+                    int px = at * 8 + x, py = (row + top) * 8 + y;
+                    if (px >= 0 && px < w && py < h) pixels[py * w + px] = (Font.Value[(c - 32) * 8 + y / size] >> (7 - x / size) & 1) == 1 ? light : dark;
+                }
+        }
+    }
+
+    /// <summary>The start of the game, with the player's counts in the corners.</summary>
+    public static uint[] DrawPlay(Project project, Target target)
+    {
+        var start = project.Settings.Player;
+        var pixels = DrawRoom(project, project.Rooms[start.Room], target);
+        var (w, _) = Size(target);
+        var palette = project.Palettes[project.Sprites[start.Sprite].Palette];
+        var colours = Picture.Colours(palette, target);
+        for (int i = 0; i < project.Hud.Length && i < HudItem.Most; i++)
+        {
+            int Value(int n) => Math.Min(99, n < project.Hud.Length ? project.Variables.FirstOrDefault(v => v.Name == project.Hud[n].Variable)?.Start ?? 0 : 0);
+            int column = i / 2, value = Value(i); // the first two go one above the other on the left
+            bool wide = Value(column * 2) > 9 || Value(column * 2 + 1) > 9;
+            int x = column == 0 ? 4 : w - 20 - (wide ? 8 : 0), y = 4 + i % 2 * 8;
+            Put(HudArt.Icon(project.Hud[i].Icon, palette), x, y);
+            Put(HudArt.Digit(value > 9 ? value / 10 : value, palette), x + 8, y);
+            if (value > 9) Put(HudArt.Digit(value % 10, palette), x + 16, y);
+        }
+        return pixels;
+
+        void Put(byte[] tile, int x, int y)
+        {
+            for (int i = 0; i < 64; i++) if (tile[i] != 0) pixels[(y + i / 8) * w + x + i % 8] = colours[tile[i]];
+        }
+    }
+
+    private static uint[] DrawRoom(Project project, Room room, Target target)
+    {
+        var (w, h) = Size(target);
+        var pixels = new uint[w * h];
+        Array.Fill(pixels, 0xFF000000u);
+        var from = Picture.DrawRoom(project, room, target);
+        int rw = room.Width * 8, rh = room.Height * 8, left = rw < w ? (w - rw) / 2 & ~7 : 0, top = rh < h ? (h - rh) / 2 & ~7 : 0;
+        for (int y = 0; y < Math.Min(rh, h); y++) Array.Copy(from, y * rw, pixels, (y + top) * w + left, Math.Min(rw, w));
+        foreach (var o in room.Objects)
+        {
+            if (!project.Objects.TryGetValue(o.Kind, out var kind) || !project.Sprites.TryGetValue(kind.Sprite, out var sprite)) continue;
+            var cell = (sprite.Animations.GetValueOrDefault("idle") is { IsDefaultOrEmpty: false } idle ? idle : sprite.Animations.GetValueOrDefault("down") is { IsDefaultOrEmpty: false } down ? down : [default])[0];
+            var art = Picture.DrawFrame(project, sprite, cell, target);
+            for (int i = 0; i < art.Length; i++)
+            {
+                int x = left + o.X * 8 + i % sprite.FrameWidth, y = top + o.Y * 8 + i / sprite.FrameWidth;
+                if (art[i] != 0 && x < w && y < h) pixels[y * w + x] = art[i];
+            }
+        }
+        return pixels;
+    }
+}

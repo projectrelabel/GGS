@@ -24,7 +24,7 @@ public class ObjectTests
 
     private static async Task<(int X, int Y)> CrateAsync(Game game, int index = 0)
     {
-        var b = await game.Emulator.ReadRamAsync(game.Symbol("_ggs_objects") + index * 6, 2);
+        var b = await game.Emulator.ReadRamAsync(game.Symbol("_ggs_objects") + index * 8, 2);
         return (b[0], b[1]);
     }
 

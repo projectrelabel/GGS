@@ -84,7 +84,7 @@ public sealed partial class GameBuilder(Toolchain tools)
             int ram = symbols.GetValueOrDefault("l__DATA") + symbols.GetValueOrDefault("l__INITIALIZED") + symbols.GetValueOrDefault("l__BSS");
             var report = new BuildReport(target, RomWriter.Sha256(rom), rom.Length,
                 Enumerable.Range(0, Math.Min(2, image.Banks)).Sum(image.UsedIn), RomWriter.HomebrewHeaderAddress,
-                [.. banks.Select(b => (b, image.UsedIn(b)))], ram, data.BackgroundTiles, data.SpriteTiles,
+                [.. banks.Select(b => (b, image.UsedIn(b)))], ram, data.BackgroundTiles, data.AllSpriteTiles,
                 "Sega mapper, data in slot 2", project.Saves ? "8 KB of battery-backed RAM on the cartridge" : "None", RomWriter.Checksum(rom));
             return new(target, [.. problems], rom, report, symbols);
         }

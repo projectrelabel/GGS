@@ -27,7 +27,7 @@ public sealed record EventRule(EventPart When, ImmutableArray<EventPart> If, Imm
 public sealed record EventSheet(string Name, string? Room, ImmutableArray<EventRule> Rules);
 
 public enum PartRole { When, If, Then }
-public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script, Sound, Song }
+public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script, Sound, Song, Kind }
 
 public sealed record EventField(string Name, FieldType Type, string Default = "", int Least = 0, int Most = 255);
 
@@ -52,9 +52,13 @@ public static partial class EventCatalogue
         new("object-enters", PartRole.When, "An object moves onto an area", "{object} moves onto {trigger}", new EventField("object", FieldType.Object), new EventField("trigger", FieldType.Trigger)),
         new("object-leaves", PartRole.When, "An object leaves an area", "{object} leaves {trigger}", new EventField("object", FieldType.Object), new EventField("trigger", FieldType.Trigger)),
         new("object-stops", PartRole.When, "An object stops moving", "{object} stops moving", new EventField("object", FieldType.Object)),
+        new("player-touches", PartRole.When, "The player touches an object", "the player touches {object}", new EventField("object", FieldType.Object)),
+        new("player-touches-any", PartRole.When, "The player touches any of a kind", "the player touches any {kind}", new EventField("kind", FieldType.Kind)),
         new("player-uses", PartRole.When, "The player uses an object", "the player presses button 1 facing {object}", new EventField("object", FieldType.Object)),
         new("player-searches", PartRole.When, "The player uses an area", "the player presses button 1 in {trigger}", new EventField("trigger", FieldType.Trigger)),
         new("button", PartRole.When, "A button is pressed", "button {button} is pressed", new EventField("button", FieldType.Button, "2")),
+        new("variable-becomes", PartRole.When, "A variable reaches a value", "{variable} becomes {compare} {value}",
+            new EventField("variable", FieldType.Variable), new EventField("compare", FieldType.Compare, "at least"), Number("value", 1)),
         new("timer", PartRole.When, "Every few seconds", "every {seconds} seconds", Number("seconds", 2, 1, 250)),
 
         new("variable-is", PartRole.If, "A variable has a value", "{variable} is {compare} {value}",
@@ -73,6 +77,8 @@ public static partial class EventCatalogue
         new("move-object", PartRole.Then, "Put an object somewhere", "put {object} at {x}, {y}", new EventField("object", FieldType.Object), Number("x", 0, 0, 30), Number("y", 0, 0, 26)),
         new("hide-object", PartRole.Then, "Hide an object", "hide {object}", new EventField("object", FieldType.Object)),
         new("show-object", PartRole.Then, "Show an object", "show {object}", new EventField("object", FieldType.Object)),
+        new("stop-object", PartRole.Then, "Stop an object moving", "make {object} stand still", new EventField("object", FieldType.Object)),
+        new("start-object", PartRole.Then, "Let an object move again", "let {object} move again", new EventField("object", FieldType.Object)),
         new("go-to", PartRole.Then, "Go to a room", "go to {room} at {x}, {y}", new EventField("room", FieldType.Room), Number("x", 2, 0, 30), Number("y", 2, 0, 26)),
         new("play-sound", PartRole.Then, "Play a sound", "play the sound {sound}", new EventField("sound", FieldType.Sound)),
         new("play-music", PartRole.Then, "Play music", "play the music {song}", new EventField("song", FieldType.Song)),
@@ -81,6 +87,9 @@ public static partial class EventCatalogue
         new("load", PartRole.Then, "Go back to the saved game", "go back to the saved game"),
         new("erase-save", PartRole.Then, "Erase the saved game", "erase the saved game"),
         new("restart-room", PartRole.Then, "Restart the room", "restart the room"),
+        new("game-over", PartRole.Then, "End the game", "end the game"),
+        new("ending", PartRole.Then, "Show the ending", "show the ending"),
+        new("title", PartRole.Then, "Go to the title screen", "go to the title screen"),
         new("script", PartRole.Then, "Run a C script", "run {function}", new EventField("function", FieldType.Script)),
     ];
 
@@ -144,6 +153,7 @@ public static partial class EventCatalogue
                             case FieldType.Trigger: Exists(room!.Triggers.Any(t => t.Name == v), $"area in \"{room.Name}\""); break;
                             case FieldType.Object: Exists(room!.Objects.Any(o => o.Name == v), $"object in \"{room.Name}\""); break;
                             case FieldType.Room: Exists(project.Rooms.ContainsKey(v), "room"); break;
+                            case FieldType.Kind: Exists(project.Objects.ContainsKey(v), "kind of object"); break;
                             case FieldType.Sound: Exists(project.Sounds.ContainsKey(v), "sound"); break;
                             case FieldType.Song: Exists(project.Songs.ContainsKey(v), "music"); break;
                             case FieldType.Tile: Exists(project.Tilesets.TryGetValue(room!.Tileset, out var set) && ProjectStore.FindTile(set, v) is not null, $"tile in \"{room.Name}\""); break;

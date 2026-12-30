@@ -30,7 +30,7 @@ public static class Budget
         }
 
         Add("Background tiles", data.BackgroundTiles, HardwareProfile.BackgroundTiles, $"{data.BackgroundTiles} of {HardwareProfile.BackgroundTiles}", () => TileAdvice(project, data));
-        Add("Sprite tiles", data.SpriteTiles, HardwareProfile.SpriteTiles, $"{data.SpriteTiles} of {HardwareProfile.SpriteTiles}", () =>
+        Add("Sprite tiles", data.AllSpriteTiles, HardwareProfile.SpriteTiles, $"{data.AllSpriteTiles} of {HardwareProfile.SpriteTiles}", () =>
         {
             var used = GameData.KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k].Sprite).Append(project.Settings.Player.Sprite).Distinct();
             var (id, frames) = used.Select(s => (s, project.Sprites[s].Animations.Values.SelectMany(a => a).Distinct().Count())).MaxBy(x => x.Item2);
@@ -39,9 +39,9 @@ public static class Budget
 
         var (line, where) = project.Rooms.Values.Select(r => (Sprites: SpritesOnALine(project, r), Room: r)).MaxBy(x => x.Sprites);
         Add("Sprites on a line", line, HardwareProfile.SpritesPerLine, $"{line} of {HardwareProfile.SpritesPerLine}", () => line > HardwareProfile.SpritesPerLine
-            ? $"In \"{where.Name}\", {line / 2} things could end up side by side, and only {HardwareProfile.SpritesPerLine / 2} can be drawn. The rest would vanish. Take out {(line - HardwareProfile.SpritesPerLine) / 2}, or keep them apart with walls and doors to other rooms."
-            : $"\"{where.Name}\" is as full as it can be: one more thing in the same row would not be drawn.");
-        var (sprites, fullest) = project.Rooms.Values.Select(r => (2 * (r.Objects.Length + 1), r)).MaxBy(x => x.Item1);
+            ? $"In \"{where.Name}\", {line / 2} things{(OnScreen(project) > 0 ? ", with the counts on screen," : "")} could end up side by side, and only {HardwareProfile.SpritesPerLine / 2} can be drawn at once. The game would take turns, so they would flicker. Take out {(line - HardwareProfile.SpritesPerLine) / 2}, or keep them apart with walls and doors to other rooms."
+            : $"\"{where.Name}\" is as full as it can be: one more thing in the same row would make them flicker.");
+        var (sprites, fullest) = project.Rooms.Values.Select(r => (2 * (r.Objects.Length + 1) + GameData.HudTiles(project) / 2, r)).MaxBy(x => x.Item1);
         Add("Sprites in a room", sprites, HardwareProfile.Sprites, $"{sprites} of {HardwareProfile.Sprites}", () => $"\"{fullest.Name}\" has the most objects. Move some to another room.");
 
         int banks = data.Banks.Banks.Count, bytes = data.Banks.Banks.Sum(b => b.Blocks.Sum(x => x.Bytes.Length));
@@ -61,14 +61,17 @@ public static class Budget
 
     /// <summary>
     /// The most sprites that could share one line: everything that stays put in a row, everything
-    /// that can be pushed there, and the player. Each thing is two sprites wide.
+    /// that can move there, and the player. Each thing is two sprites wide.
     /// </summary>
     public static int SpritesOnALine(Project project, Room room)
     {
-        var still = room.Objects.Where(o => !project.Objects[o.Kind].Pushable && !Moves(project, room, o)).ToList();
+        var still = room.Objects.Where(o => !project.Objects[o.Kind].CanMove && !Moves(project, room, o)).ToList();
         int most = still.Count == 0 ? 0 : still.Max(a => still.Count(b => b.Y <= a.Y && b.Y + 2 > a.Y));
-        return 2 * (most + room.Objects.Length - still.Count + 1);
+        return 2 * (most + room.Objects.Length - still.Count + 1) + OnScreen(project);
     }
+
+    /// <summary>Sprites in the top rows of the picture for the counts on screen, while those are below 10.</summary>
+    private static int OnScreen(Project project) => (Math.Min(project.Hud.Length, HudItem.Most) + 1) / 2 * 2;
 
     /// <summary>Events can put an object anywhere.</summary>
     private static bool Moves(Project project, Room room, PlacedObject o) =>

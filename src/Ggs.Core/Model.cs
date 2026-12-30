@@ -24,6 +24,12 @@ public sealed record Project(
     /// <summary>True when an event can save, so the cartridge needs memory that lasts.</summary>
     public bool Saves => Events.Values.Any(e => e.Rules.Any(r => r.Then.Any(p => p.Is is "save" or "load" or "erase-save") || r.If.Any(p => p.Is == "has-save")))
         || Scripts.Values.Any(s => s.Contains("_save(", StringComparison.Ordinal) || s.Contains("ggs_load(", StringComparison.Ordinal));
+    /// <summary>The screens around the game: the title, game over and the ending. Each is optional.</summary>
+    public ImmutableSortedDictionary<ScreenKind, Screen> Screens { get; init; } = ImmutableSortedDictionary<ScreenKind, Screen>.Empty;
+    /// <summary>Variables that the player can always see, at most <see cref="HudItem.Most"/>.</summary>
+    public ImmutableArray<HudItem> Hud { get; init; } = [];
+    /// <summary>The variable that is the player's health, or null. It starts full, and the game is over when it reaches 0.</summary>
+    public string? Health { get; init; }
     /// <summary>Pictures to trace over, as PNG or JPEG files. The compiler never looks at these.</summary>
     public ImmutableSortedDictionary<string, ImmutableArray<byte>> References { get; init; } = ImmutableSortedDictionary<string, ImmutableArray<byte>>.Empty;
 }
@@ -95,10 +101,43 @@ public sealed record Room
 }
 
 /// <summary>What every copy of an object has in common. A pushable object is always solid.</summary>
-public sealed record ObjectKind(string Name, string Sprite, bool Solid = true, bool Pushable = false);
+public sealed record ObjectKind(string Name, string Sprite, bool Solid = true, bool Pushable = false)
+{
+    public Movement Moves { get; init; }
+    public Pace Pace { get; init; } = Pace.Normal;
+    /// <summary>How many tiles away it notices the player, if it follows the player.</summary>
+    public int Sight { get; init; } = 6;
+    public TouchAction Touch { get; init; }
+    /// <summary>The variable that a touch adds to, or that opening it uses up.</summary>
+    public string Counter { get; init; } = "";
+    public int Amount { get; init; } = 1;
+    /// <summary>Heard when the touch does something.</summary>
+    public string? Sound { get; init; }
+    /// <summary>It is back the next time the room is entered, instead of gone for good.</summary>
+    public bool Returns { get; init; }
+
+    /// <summary>It can be somewhere else than where it was placed.</summary>
+    public bool CanMove => Pushable || Moves != Movement.None;
+    /// <summary>The game remembers that this one was taken or opened.</summary>
+    public bool IsRemembered => Touch is TouchAction.Collect or TouchAction.Unlock && !Returns;
+    /// <summary>An animation for each way it can face, as the player has.</summary>
+    public static bool Faces(Sprite sprite) => Validator.PlayerAnimations.All(a => sprite.Animations.TryGetValue(a, out var steps) && !steps.IsDefaultOrEmpty);
+}
+
+public enum Movement { None, Wander, Path, Chase }
+public enum Pace { Slow, Normal, Fast }
+public enum TouchAction { None, Collect, Hurt, Unlock }
 
 /// <summary>One object in a room, two tiles wide and high. It returns to this place whenever the room is entered.</summary>
-public sealed record PlacedObject(string Name, string Kind, int X, int Y);
+public sealed record PlacedObject(string Name, string Kind, int X, int Y)
+{
+    /// <summary>Where it walks to, one after the other, before it goes back to its own place and starts again. Only used if its kind walks a path.</summary>
+    public ImmutableArray<MapPosition> Path { get; init; } = [];
+    public const int MostStops = 8;
+
+    public bool Equals(PlacedObject? other) => other is not null && (Name, Kind, X, Y) == (other.Name, other.Kind, other.X, other.Y) && Path.AsSpan().SequenceEqual(other.Path.AsSpan());
+    public override int GetHashCode() => HashCode.Combine(Name, Kind, X, Y, Path.Length);
+}
 
 public sealed record RoomExit(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
 

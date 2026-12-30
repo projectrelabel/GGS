@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "name": "Water wheel",
   "sprite": "wheel",
   "solid": true,

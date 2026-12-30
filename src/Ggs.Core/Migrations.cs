@@ -5,7 +5,8 @@ namespace Ggs.Core;
 /// <summary>Upgrades project files one format number at a time.</summary>
 public sealed class Migrator
 {
-    public const int CurrentFormat = 1;
+    public const int CurrentFormat = 2;
+    // Format 2 added movement, touch, health, on-screen counts and screens. Nothing that was there before changed.
     public static readonly Migrator Default = new(CurrentFormat, new Dictionary<(string, int), Action<JsonObject>>());
 
     private readonly int _current;
