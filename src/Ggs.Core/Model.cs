@@ -14,6 +14,10 @@ public sealed record Project(
 {
     /// <summary>Kinds of thing that rooms can hold, such as a crate.</summary>
     public ImmutableSortedDictionary<string, ObjectKind> Objects { get; init; } = ImmutableSortedDictionary<string, ObjectKind>.Empty;
+    public ImmutableArray<Variable> Variables { get; init; } = [];
+    public ImmutableSortedDictionary<string, EventSheet> Events { get; init; } = ImmutableSortedDictionary<string, EventSheet>.Empty;
+    /// <summary>The user's own C files. GGS reads these but never writes them.</summary>
+    public ImmutableSortedDictionary<string, string> Scripts { get; init; } = ImmutableSortedDictionary<string, string>.Empty;
     /// <summary>Pictures to trace over, as PNG or JPEG files. The compiler never looks at these.</summary>
     public ImmutableSortedDictionary<string, ImmutableArray<byte>> References { get; init; } = ImmutableSortedDictionary<string, ImmutableArray<byte>>.Empty;
 }
@@ -64,6 +68,7 @@ public sealed record Room
     public ImmutableArray<bool?> Solid { get; init; } = [];
     public ImmutableArray<RoomExit> Exits { get; init; } = [];
     public ImmutableArray<PlacedObject> Objects { get; init; } = [];
+    public ImmutableArray<Trigger> Triggers { get; init; } = [];
     /// <summary>Remembered from the file so that saving does not reshuffle its symbols.</summary>
     public ImmutableDictionary<char, Cell> Legend { get; init; } = ImmutableDictionary<char, Cell>.Empty;
 

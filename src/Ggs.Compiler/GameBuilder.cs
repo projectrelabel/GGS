@@ -50,11 +50,11 @@ public sealed partial class GameBuilder(Toolchain tools)
 
             // Everything is copied in and named relatively, so spaces or accents in the user's path cannot upset the compiler.
             var sources = CodeGenerator.Generate(data);
-            foreach (string name in new[] { "ggs_engine.c", "ggs_engine.h" })
+            foreach (string name in new[] { "ggs.h", "ggs_engine.c", "ggs_engine.h" })
                 sources[name] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "engine", name), cancel);
             foreach (string name in new[] { "SMSlib.h", "peep-rules.txt" })
                 sources[name] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "SMSlib", name), cancel);
-            foreach (string old in Directory.GetFiles(folder, "ggs_*")) File.Delete(old);
+            foreach (string old in Directory.GetFiles(folder, "ggs_*").Concat(Directory.GetFiles(folder, "script_*"))) File.Delete(old);
             foreach (var (name, text) in sources) await File.WriteAllTextAsync(Path.Combine(folder, name), text, cancel);
             File.Copy(library.StartUp, Path.Combine(folder, "crt0_sms.rel"), true);
             File.Copy(library.Library(target), Path.Combine(folder, "SMSlib.lib"), true);

@@ -2,9 +2,8 @@
    without credit. It comes with no warranty. */
 /* GGS engine: rooms, player movement, exits and pause.
    Runs unchanged on Game Gear and Master System; only the visible window differs. */
-#include "SMSlib.h"
-#include "ggs_engine.h"
-#include "ggs_data.h"
+#include <string.h>
+#include "ggs.h"
 
 /* The Game Gear shows the middle of the Master System's 256x192 frame. */
 #ifdef TARGET_GG
@@ -28,6 +27,8 @@
 #endif
 
 #define SPRITE_TILE_BASE 256
+#define LETTER_TILE (SPRITE_TILE_BASE - ggs_letter_count)
+extern const unsigned char devkitSMS_font__tiles__1bpp[768];   /* from SMSlib */
 #define PLAYER_SIZE 16
 /* Only the feet collide, so the head can overlap a wall behind it. */
 #define BODY_LEFT 3
@@ -43,6 +44,13 @@ static unsigned int room_w, room_h;          /* pixels */
 static unsigned int origin_x, origin_y;      /* centring inside the view */
 static unsigned char camera_x, camera_y;
 static unsigned char moving;
+static unsigned char solid[32 * 28];         /* a copy, so that events can change it */
+static unsigned char dark = 1;               /* the picture is off while a room loads */
+
+unsigned char ggs_leaving;
+unsigned int ggs_pressed;
+static unsigned char next_room, next_x, next_y;
+static unsigned int random_state = 0xACE1;
 
 static void load_palettes(void) {
   LOAD_BG_PALETTE(ggs_tilesets[room->tileset].palette);
@@ -108,10 +116,26 @@ static void draw_player(void) {
   unsigned char i;
   SMS_initSprites();
   /* Whatever stands lower on the screen is nearer. */
-  for (i = 0; i != room->object_count; i++) if (ggs_objects[i].y > ggs_state.y) draw_object(&ggs_objects[i]);
+  for (i = 0; i != room->object_count; i++) if (!ggs_objects[i].hidden && ggs_objects[i].y > ggs_state.y) draw_object(&ggs_objects[i]);
   SMS_addSprite(x, y, tile);
   SMS_addSprite(x + 8, y, tile + 2);
-  for (i = 0; i != room->object_count; i++) if (ggs_objects[i].y <= ggs_state.y) draw_object(&ggs_objects[i]);
+  for (i = 0; i != room->object_count; i++) if (!ggs_objects[i].hidden && ggs_objects[i].y <= ggs_state.y) draw_object(&ggs_objects[i]);
+}
+
+/* One frame of the game: everything that must happen while the screen is not being drawn. */
+static void frame(void) {
+  SMS_waitForVBlank();
+  SMS_copySpritestoSAT();
+  apply_scroll();
+  if (dark) {
+    SMS_displayOn();
+    dark = 0;
+    ggs_state.ready = 0xA5;
+  }
+  ggs_state.ticks++;
+  ggs_pressed = SMS_getKeysPressed();
+  if (ggs_pressed) random_state ^= ggs_state.ticks | 0x100;   /* nobody presses on the same frame twice */
+  if (!random_state) random_state = 0xACE1;
 }
 
 static void enter_room(unsigned char index, unsigned char tile_x, unsigned char tile_y) {
@@ -134,13 +158,20 @@ static void enter_room(unsigned char index, unsigned char tile_x, unsigned char 
     ggs_objects[y].x = room->objects[y].x << 3;
     ggs_objects[y].y = room->objects[y].y << 3;
     ggs_objects[y].steps = 0;
+    ggs_objects[y].hidden = 0;
   }
 
   SMS_displayOff();
+  dark = 1;
   SMS_mapROMBank(set->bank);
   SMS_loadTiles(set->tiles, 0, set->tile_bytes);
+#if ggs_letter_count
+  for (y = 0; y != ggs_letter_count; y++)
+    SMS_load1bppTiles(devkitSMS_font__tiles__1bpp + ((unsigned int)(ggs_letters[y] - 32) << 3), LETTER_TILE + y, 8, set->dark, set->light);
+#endif
   SMS_VRAMmemsetW(SMS_PNTAddress, 0, 32 * 28 * 2);
-  SMS_mapROMBank(room->bank);                 /* stays mapped for collision */
+  SMS_mapROMBank(room->bank);
+  memcpy(solid, room->solid, (unsigned int)room->width * room->height);
   row = room->map;
   for (y = 0; y != room->height; y++) {
     SMS_loadTileMap(0, y, row, room->width << 1);
@@ -149,14 +180,11 @@ static void enter_room(unsigned char index, unsigned char tile_x, unsigned char 
   load_palettes();
   place_camera();
   draw_player();
-  SMS_waitForVBlank();
-  SMS_copySpritestoSAT();
-  apply_scroll();
-  SMS_displayOn();
+  ggs_events_enter();
 }
 
 static unsigned char solid_at(unsigned char px, unsigned char py) {
-  return room->solid[(unsigned int)(py >> 3) * room->width + (px >> 3)];
+  return solid[(unsigned int)(py >> 3) * room->width + (px >> 3)];
 }
 
 static unsigned char wall(unsigned char x, unsigned char y) {
@@ -174,7 +202,7 @@ static unsigned char object_fits(unsigned char self, unsigned char x, unsigned c
   for (i = room->exit_count; i; i--, e++)     /* an object in a doorway could trap the player */
     if (tx < e->x + e->w && tx + 2 > e->x && ty < e->y + e->h && ty + 2 > e->y) return 0;
   for (i = 0; i != room->object_count; i++, o++)
-    if (i != self && (ggs_object_kinds[o->kind].flags & GGS_SOLID)
+    if (i != self && !o->hidden && (ggs_object_kinds[o->kind].flags & GGS_SOLID)
         && x < o->x + 16u && x + 16u > o->x && y < o->y + 16u && y + 16u > o->y) return 0;
   return 1;
 }
@@ -216,7 +244,7 @@ static unsigned char blocked(unsigned char x, unsigned char y) {
   const ggs_object *o = ggs_objects;
   if (wall(x, y)) return 1;
   for (i = 0; i != room->object_count; i++, o++)
-    if ((ggs_object_kinds[o->kind].flags & GGS_SOLID)
+    if (!o->hidden && (ggs_object_kinds[o->kind].flags & GGS_SOLID)
         && x + BODY_LEFT < o->x + 16u && x + BODY_RIGHT >= o->x && y + BODY_TOP < o->y + 16u && y + BODY_BOTTOM >= o->y) {
       push(i, ggs_state.facing);
       return 1;
@@ -242,16 +270,171 @@ static void move_player(unsigned int keys) {
   }
 }
 
+/* ---- For events and scripts */
+
+/* The middle of the feet decides where the player is, but it can never reach the first
+   column or row, so being pressed against the left or top edge counts as being there. */
+static unsigned char foot_x(void) { return ggs_state.x ? (ggs_state.x + PLAYER_SIZE / 2) >> 3 : 0; }
+static unsigned char foot_y(void) { return ggs_state.y ? (ggs_state.y + 12) >> 3 : 0; }
+
+static unsigned char inside(unsigned char at_x, unsigned char at_y, unsigned char x, unsigned char y, unsigned char w, unsigned char h) {
+  return at_x >= x && at_x < x + w && at_y >= y && at_y < y + h;
+}
+
+unsigned char ggs_player_in(unsigned char x, unsigned char y, unsigned char w, unsigned char h) {
+  return inside(foot_x(), foot_y(), x, y, w, h);
+}
+
+/* An object is on an area when its middle is. */
+unsigned char ggs_object_in(unsigned char object, unsigned char x, unsigned char y, unsigned char w, unsigned char h) {
+  const ggs_object *o = &ggs_objects[object];
+  if (o->hidden) return 0;
+  return inside((o->x + 8u) >> 3, (o->y + 8u) >> 3, x, y, w, h)
+      || inside((o->x + 7u) >> 3, (o->y + 7u) >> 3, x, y, w, h);
+}
+
+unsigned char ggs_player_faces(unsigned char object) {
+  const ggs_object *o = &ggs_objects[object];
+  int x = (int)ggs_state.x + PLAYER_SIZE / 2, y = (int)ggs_state.y + 12;
+  if (o->hidden) return 0;
+  switch (ggs_state.facing) {
+    case 0: y += 12; break;
+    case 1: y -= 12; break;
+    case 2: x -= 12; break;
+    default: x += 12; break;
+  }
+  return x >= o->x && x < o->x + 16 && y >= o->y && y < o->y + 16;
+}
+
+unsigned char ggs_random(void) {
+  random_state ^= random_state << 7;
+  random_state ^= random_state >> 9;
+  random_state ^= random_state << 8;
+  return (unsigned char)random_state;
+}
+
+void ggs_go_to(unsigned char to, unsigned char x, unsigned char y) {
+  next_room = to;
+  next_x = x;
+  next_y = y;
+  ggs_leaving = 1;
+}
+
+/* The arrival place is still in next_x and next_y from when the player came in. */
+void ggs_restart_room(void) { ggs_leaving = 1; }
+
+void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned char is_solid) {
+  if (x >= room->width || y >= room->height) return;
+  SMS_setTileatXY(x, y, tile);
+  solid[(unsigned int)y * room->width + x] = is_solid;
+}
+
+void ggs_move_object(unsigned char object, unsigned char x, unsigned char y) {
+  ggs_objects[object].x = x << 3;
+  ggs_objects[object].y = y << 3;
+  ggs_objects[object].steps = 0;
+}
+
+void ggs_show_object(unsigned char object, unsigned char shown) { ggs_objects[object].hidden = !shown; }
+
+/* Objects finish sliding, but the player stands still. */
+static void idle_frame(void) {
+  moving = 0;
+  move_objects();
+  place_camera();
+  draw_player();
+  frame();
+}
+
+void ggs_wait(unsigned int frames) {
+  for (; frames; frames--) idle_frame();
+  ggs_pressed = 0;
+}
+
+#if ggs_letter_count
+/* The words box: 20 by 4 tiles at the bottom of the picture, with two lines of 18 letters.
+   It is drawn into the screen map in front of all sprites, then the map is put back. */
+#define BOX_W 20
+#define BOX_H 4
+#define LINE_LENGTH 18
+static unsigned int under_box[BOX_W * BOX_H];
+static unsigned char box_x, box_y;
+
+static unsigned int letter_tile(char c) {
+  unsigned char i;
+  for (i = 0; i != ggs_letter_count; i++) if (ggs_letters[i] == (unsigned char)c) return (LETTER_TILE + i) | TILE_PRIORITY;
+  return LETTER_TILE | TILE_PRIORITY;         /* the first letter is always the space */
+}
+
+static void put_letter(unsigned char column, unsigned char line, char c) {
+  unsigned char y = box_y + 1 + line;
+  if (y >= 28) y -= 28;
+  SMS_setTileatXY((box_x + 1 + column) & 31, y, letter_tile(c));
+}
+
+static void box(unsigned char open) {
+  unsigned char row, column, x, y = box_y;
+  unsigned int *cell = under_box;
+  const unsigned int space = LETTER_TILE | TILE_PRIORITY;
+  for (row = 0; row != BOX_H; row++) {
+    for (column = 0; column != BOX_W; column++, cell++) {
+      x = (box_x + column) & 31;
+      if (open) {
+        SMS_saveTileMapArea(x, y, cell, 1, 1);
+        SMS_setTileatXY(x, y, space);
+      } else SMS_setTileatXY(x, y, *cell);
+    }
+    if (++y == 28) y = 0;
+  }
+}
+
+static void wait_for_button(void) {
+  do idle_frame(); while (!(ggs_pressed & GGS_BUTTON_1));
+}
+
+void ggs_say(const char *words) {
+  unsigned char column = 0, line = 0, length;
+  const char *c;
+  idle_frame();                               /* settle the camera before measuring where the box goes */
+  box_x = ((camera_x + 256 - origin_x + (VIEW_W - BOX_W * 8) / 2 + 7) >> 3) & 31;
+  box_y = (unsigned char)(((camera_y + 224 - origin_y + VIEW_H - BOX_H * 8) >> 3) % 28);
+  box(1);
+  while (*words) {
+    for (length = 0, c = words; *c && *c != ' ' && *c != '\n'; c++) length++;
+    if (*words == '\n' || (column && length <= LINE_LENGTH && column + length > LINE_LENGTH) || column == LINE_LENGTH) {
+      column = 0;
+      line++;
+      if (*words == '\n' || *words == ' ') words++;
+      if (line == 2) {
+        wait_for_button();
+        for (line = 0; line != 2; line++) for (column = 0; column != LINE_LENGTH; column++) put_letter(column, line, ' ');
+        line = 0;
+        column = 0;
+      }
+      continue;
+    }
+    if (*words == ' ') {
+      if (column) column++;
+      words++;
+      continue;
+    }
+    for (; length && column != LINE_LENGTH; length--) {
+      put_letter(column++, line, *words++);
+      idle_frame();
+    }
+  }
+  wait_for_button();
+  box(0);
+  ggs_pressed = 0;                            /* the press that closed the box means nothing else */
+}
+#endif
+
 static void check_exits(void) {
-  /* The middle of the feet decides, but it can never reach the first column or
-     row, so being pressed against the left or top edge counts as being there. */
-  unsigned char tx = ggs_state.x ? (ggs_state.x + PLAYER_SIZE / 2) >> 3 : 0;
-  unsigned char ty = ggs_state.y ? (ggs_state.y + 12) >> 3 : 0;
   unsigned char i;
   const ggs_exit *e = room->exits;
   for (i = room->exit_count; i; i--, e++) {
-    if (tx >= e->x && tx < e->x + e->w && ty >= e->y && ty < e->y + e->h) {
-      enter_room(e->room, e->to_x, e->to_y);
+    if (ggs_player_in(e->x, e->y, e->w, e->h)) {
+      ggs_go_to(e->room, e->to_x, e->to_y);
       return;
     }
   }
@@ -261,7 +444,7 @@ static void check_exits(void) {
    the console that interrupts the CPU, and SMSlib records that it happened. */
 static unsigned char pause_pressed(void) {
 #ifdef TARGET_GG
-  return (SMS_getKeysPressed() & GG_KEY_START) != 0;
+  return (ggs_pressed & GG_KEY_START) != 0;
 #else
   if (!SMS_queryPauseRequested()) return 0;
   SMS_resetPauseRequest();
@@ -276,14 +459,18 @@ void main(void) {
   SMS_displayOff();
   SMS_mapROMBank(ggs_sprite_bank);
   SMS_loadTiles(ggs_sprite_tiles, SPRITE_TILE_BASE, ggs_sprite_tile_bytes);
-  enter_room(ggs_start_room, ggs_start_x, ggs_start_y);
-  ggs_state.ready = 0xA5;
+  memcpy(ggs_vars, ggs_var_starts, ggs_var_count);
+  ggs_go_to(ggs_start_room, ggs_start_x, ggs_start_y);
 
   for (;;) {
-    SMS_waitForVBlank();
-    SMS_copySpritestoSAT();
-    apply_scroll();
-    ggs_state.ticks++;
+    if (ggs_leaving) {
+      ggs_leaving = 0;
+      enter_room(next_room, next_x, next_y);
+      if (ggs_leaving) continue;              /* its events sent the player straight on */
+      place_camera();
+      draw_player();
+    }
+    frame();
 
     if (pause_pressed()) {
       ggs_state.paused ^= 1;
@@ -299,6 +486,8 @@ void main(void) {
     move_objects();
     move_player(SMS_getKeysStatus());
     check_exits();
+    if (!ggs_leaving) ggs_events_frame();
+    if (ggs_leaving) continue;
     place_camera();
     draw_player();
   }

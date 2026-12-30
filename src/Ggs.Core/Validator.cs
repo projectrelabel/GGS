@@ -50,6 +50,11 @@ public static class Validator
             string file = $"rooms/{id}.json";
             if (room.Exits.Length > 255) Error("GGS120", file, "A room can have at most 255 exits.");
             CheckObjects(file, room);
+            foreach (var t in room.Triggers)
+            {
+                if (t.X < 0 || t.Y < 0 || t.Width < 1 || t.Height < 1 || t.X + t.Width > room.Width || t.Y + t.Height > room.Height) Error("GGS146", file, $"The area \"{t.Name}\" reaches outside \"{room.Name}\".");
+                if (room.Triggers.First(o => o.Name == t.Name) != t) Error("GGS147", file, $"Two areas in \"{room.Name}\" are called \"{t.Name}\".", "Rename one of them.");
+            }
             foreach (var e in room.Exits)
             {
                 if (e.X < 0 || e.Y < 0 || e.Width < 1 || e.Height < 1 || e.X + e.Width > room.Width || e.Y + e.Height > room.Height)
@@ -63,6 +68,13 @@ public static class Validator
             }
         }
         if (project.Rooms.Count > 255) Error("GGS123", main, "A project can have at most 255 rooms.");
+        foreach (var group in project.Variables.GroupBy(v => v.Name))
+        {
+            if (!ProjectStore.IsValidId(group.Key)) Error("GGS160", main, $"\"{group.Key}\" is not a usable variable name.", "Use lower-case letters, digits and hyphens, starting with a letter.");
+            if (group.Count() > 1) Error("GGS161", main, $"Two variables are called \"{group.Key}\".");
+        }
+        if (project.Variables.Length > 255) Error("GGS162", main, "A project can have at most 255 variables.");
+        EventCatalogue.Check(project, found);
         return found;
 
         void CheckObjects(string file, Room room)
@@ -85,15 +97,18 @@ public static class Validator
 
         static IEnumerable<(int X, int Y)> RoomArea(PlacedObject o) => [(o.X, o.Y), (o.X + 1, o.Y), (o.X, o.Y + 1), (o.X + 1, o.Y + 1)];
 
-        // The player covers 2x2 tiles, and only the lower row collides.
-        void CheckArrival(string file, string what, Room room, int x, int y)
-        {
-            if (x < 0 || y < 0 || x + 2 > room.Width || y + 2 > room.Height)
-                Error("GGS114", file, $"{what} outside \"{room.Name}\".", $"Use 0 to {room.Width - 2} across and 0 to {room.Height - 2} down.");
-            else if (project.Tilesets.TryGetValue(room.Tileset, out var set) && (room.IsSolid(x, y + 1, set) || room.IsSolid(x + 1, y + 1, set)))
-                Error("GGS115", file, $"{what} inside a solid tile in \"{room.Name}\", at {x}, {y}.", "Move it to open floor.");
-            else if (room.Objects.FirstOrDefault(o => project.Objects.TryGetValue(o.Kind, out var k) && k.Solid && Math.Abs(o.X - x) < 2 && o.Y <= y + 1 && o.Y + 1 >= y + 1) is { } inTheWay)
-                Error("GGS116", file, $"{what} inside \"{inTheWay.Name}\" in \"{room.Name}\", at {x}, {y}.", "Move one of them.");
-        }
+        void CheckArrival(string file, string what, Room room, int x, int y) => Validator.CheckArrival(project, found, file, what, room, x, y);
+    }
+
+    /// <summary>The player covers 2x2 tiles, and only the lower row collides.</summary>
+    internal static void CheckArrival(Project project, List<Diagnostic> found, string file, string what, Room room, int x, int y)
+    {
+        void Error(string code, string file, string message, string? fix = null) => found.Add(new(Severity.Error, code, message, file, Fix: fix));
+        if (x < 0 || y < 0 || x + 2 > room.Width || y + 2 > room.Height)
+            Error("GGS114", file, $"{what} outside \"{room.Name}\".", $"Use 0 to {room.Width - 2} across and 0 to {room.Height - 2} down.");
+        else if (project.Tilesets.TryGetValue(room.Tileset, out var set) && (room.IsSolid(x, y + 1, set) || room.IsSolid(x + 1, y + 1, set)))
+            Error("GGS115", file, $"{what} inside a solid tile in \"{room.Name}\", at {x}, {y}.", "Move it to open floor.");
+        else if (room.Objects.FirstOrDefault(o => project.Objects.TryGetValue(o.Kind, out var k) && k.Solid && Math.Abs(o.X - x) < 2 && o.Y <= y + 1 && o.Y + 1 >= y + 1) is { } inTheWay)
+            Error("GGS116", file, $"{what} inside \"{inTheWay.Name}\" in \"{room.Name}\", at {x}, {y}.", "Move one of them.");
     }
 }

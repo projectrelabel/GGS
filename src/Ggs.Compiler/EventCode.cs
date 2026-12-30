@@ -1,0 +1,120 @@
+using System.Text;
+using Ggs.Core;
+
+namespace Ggs.Compiler;
+
+/// <summary>Turns events into C that reads like the event: one function for each rule, with its sentences as comments.</summary>
+internal static class EventCode
+{
+    public static string Generate(GameData d)
+    {
+        var project = d.Project;
+        var functions = new StringBuilder();
+        var enter = new StringBuilder();
+        var frame = new StringBuilder();
+        int edges = 0, timers = 0;
+
+        foreach (var (id, sheet) in project.Events)
+        {
+            var room = sheet.Room is null ? null : project.Rooms[sheet.Room];
+            var enterHere = new StringBuilder();
+            var frameHere = new StringBuilder();
+            string pad = room is null ? "  " : "    ";
+            for (int i = 0; i < sheet.Rules.Length; i++)
+            {
+                var rule = sheet.Rules[i];
+                string name = $"{GameData.C(id)}_rule_{i + 1}";
+                functions.Append($"\n/* {Comment(sheet.Name)}, rule {i + 1}: when {Comment(EventCatalogue.Describe(rule.When))} */\nstatic void {name}(void) {{\n");
+                foreach (var part in rule.If) functions.Append($"  if (!({Condition(part)})) return;  /* if {Comment(EventCatalogue.Describe(part))} */\n");
+                foreach (var part in rule.Then) functions.Append(Action(part));
+                functions.Append("}\n");
+
+                var when = rule.When;
+                void Edge(string now, bool rising)
+                {
+                    frameHere.Append($"{pad}now = {now};\n{pad}if (now != was[{edges}]) {{\n{pad}  was[{edges++}] = now;\n");
+                    frameHere.Append($"{pad}  if ({(rising ? "now" : "!now")}) {name}();\n{pad}  if (ggs_leaving) return;\n{pad}}}\n");
+                }
+                void If(string test) => frameHere.Append($"{pad}if ({test}) {{\n{pad}  {name}();\n{pad}  if (ggs_leaving) return;\n{pad}}}\n");
+                switch (when.Is)
+                {
+                    case "room-starts": enterHere.Append($"{pad}{name}();\n{pad}if (ggs_leaving) return;\n"); break;
+                    case "player-enters": Edge($"ggs_player_in({Area(when)})", true); break;
+                    case "player-leaves": Edge($"ggs_player_in({Area(when)})", false); break;
+                    case "object-enters": Edge($"ggs_object_in({Object(when)}, {Area(when)})", true); break;
+                    case "object-leaves": Edge($"ggs_object_in({Object(when)}, {Area(when)})", false); break;
+                    case "player-uses": If($"(ggs_pressed & GGS_BUTTON_1) && ggs_player_faces({Object(when)})"); break;
+                    case "player-searches": If($"(ggs_pressed & GGS_BUTTON_1) && ggs_player_in({Area(when)})"); break;
+                    case "button": If($"ggs_pressed & GGS_BUTTON_{when["button"]}"); break;
+                    case "timer":
+                        frameHere.Append($"{pad}if (++timer[{timers}] == {when.Number("seconds") * 60}) {{\n{pad}  timer[{timers++}] = 0;\n{pad}  {name}();\n{pad}  if (ggs_leaving) return;\n{pad}}}\n");
+                        break;
+                    default: throw new InvalidOperationException($"No code for the event \"{when.Is}\".");
+                }
+            }
+            foreach (var (all, here) in new[] { (enter, enterHere), (frame, frameHere) })
+            {
+                if (here.Length == 0) continue;
+                all.Append(room is null ? $"  /* {Comment(sheet.Name)} */\n{here}" : $"  if (ggs_state.room == ROOM_{Upper(sheet.Room!)}) {{  /* {Comment(sheet.Name)} */\n{here}  }}\n");
+            }
+
+            string Object(EventPart p) => Index(room!.Objects.Select(o => o.Name), p["object"]);
+            string Area(EventPart p) => room!.Triggers.First(t => t.Name == p["trigger"]) is var t ? $"{t.X}, {t.Y}, {t.Width}, {t.Height}" : "";
+            string Condition(EventPart p) => p.Is switch
+            {
+                "variable-is" => $"{Variable(p)} {EventCatalogue.Comparisons.First(c => c.Words == p["compare"]).C} {p.Number("value")}",
+                "player-in" => $"ggs_player_in({Area(p)})",
+                "object-in" => $"ggs_object_in({Object(p)}, {Area(p)})",
+                "chance" => $"ggs_random() < {(p.Number("percent") * 256 + 50) / 100}",
+                _ => throw new InvalidOperationException($"No code for the condition \"{p.Is}\"."),
+            };
+            string Action(EventPart p) => p.Is switch
+            {
+                "set" => $"  {Variable(p)} = {p.Number("value")};\n",
+                // Variables stop at 0 and 255 instead of wrapping round, which nobody expects.
+                "add" => $"  {Variable(p)} = {Variable(p)} > {255 - p.Number("value")} ? 255 : {Variable(p)} + {p.Number("value")};\n",
+                "subtract" => $"  {Variable(p)} = {Variable(p)} < {p.Number("value")} ? 0 : {Variable(p)} - {p.Number("value")};\n",
+                "say" => $"  ggs_say({CodeGenerator.Text(p["text"])});\n",
+                "wait" => $"  ggs_wait({p.Number("tenths") * 6});\n",
+                "set-tile" => SetTile(p),
+                "move-object" => $"  ggs_move_object({Object(p)}, {p.Number("x")}, {p.Number("y")});  /* {Comment(p["object"])} */\n",
+                "hide-object" => $"  ggs_show_object({Object(p)}, 0);  /* {Comment(p["object"])} */\n",
+                "show-object" => $"  ggs_show_object({Object(p)}, 1);  /* {Comment(p["object"])} */\n",
+                "go-to" => $"  ggs_go_to(ROOM_{Upper(p["room"])}, {p.Number("x")}, {p.Number("y")});\n",
+                "restart-room" => "  ggs_restart_room();\n",
+                "script" => $"  {p["function"]}();\n",
+                _ => throw new InvalidOperationException($"No code for the action \"{p.Is}\"."),
+            };
+            string SetTile(EventPart p)
+            {
+                var set = project.Tilesets[room!.Tileset];
+                var asked = ProjectStore.FindTile(set, p["tile"])!.Value;
+                var tile = d.Mapped[room.Tileset][asked.Index];
+                ushort entry = TileConverter.MapEntry(new(tile.Index, tile.FlipX ^ asked.FlipX, tile.FlipY ^ asked.FlipY));
+                return $"  ggs_set_tile({p.Number("x")}, {p.Number("y")}, 0x{entry:X4}, {(set.Tiles[asked.Index].Solid ? 1 : 0)});  /* {Comment(p["tile"])} */\n";
+            }
+        }
+
+        var s = new StringBuilder(CodeGenerator.Banner);
+        s.Append("#include \"ggs.h\"\n\nunsigned char ggs_vars[ggs_var_count];\n");
+        if (edges > 0) s.Append($"static unsigned char was[{edges}];     /* what was true last frame */\n");
+        if (timers > 0) s.Append($"static unsigned int timer[{timers}];    /* frames so far */\n");
+        foreach (string f in project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is == "script").Select(p => p["function"]).Distinct().Order(StringComparer.Ordinal))
+            s.Append($"void {f}(void);\n");
+        s.Append(functions);
+        s.Append("\nvoid ggs_events_enter(void) {\n");
+        if (edges > 0 || timers > 0) s.Append("  unsigned char i;\n");
+        if (edges > 0) s.Append($"  for (i = 0; i != {edges}; i++) was[i] = 0;\n");
+        if (timers > 0) s.Append($"  for (i = 0; i != {timers}; i++) timer[i] = 0;\n");
+        s.Append(enter).Append("}\n\nvoid ggs_events_frame(void) {\n");
+        if (edges > 0) s.Append("  unsigned char now;\n");
+        return s.Append(frame).Append("}\n").ToString();
+
+        string Variable(EventPart p) => $"VAR_{Upper(p["variable"])}";
+    }
+
+    private static string Upper(string id) => GameData.C(id).ToUpperInvariant();
+    private static string Index(IEnumerable<string> names, string name) => names.ToList().IndexOf(name).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Text that cannot end a comment early or spread it over lines.</summary>
+    private static string Comment(string text) => text.Replace("*/", "* /").Replace("/*", "/ *").Replace('\n', ' ').Replace('\r', ' ').Replace('\\', '/').Replace("??", "? ?");
+}

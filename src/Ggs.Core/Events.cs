@@ -1,0 +1,155 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace Ggs.Core;
+
+/// <summary>A number from 0 to 255 that events can read and change.</summary>
+public sealed record Variable(string Name, byte Start = 0);
+
+/// <summary>A named area of a room, in tiles.</summary>
+public sealed record Trigger(string Name, int X, int Y, int Width, int Height);
+
+/// <summary>One line of an event: what it is, and a value for each of its fields.</summary>
+public sealed record EventPart(string Is, ImmutableSortedDictionary<string, string> Values)
+{
+    public static EventPart Of(string kind, params (string Field, string Value)[] values) =>
+        new(kind, values.ToImmutableSortedDictionary(v => v.Field, v => v.Value, StringComparer.Ordinal));
+    public string this[string field] => Values.GetValueOrDefault(field, "");
+    public int Number(string field) => int.TryParse(this[field], NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0;
+    public EventPart With(string field, string value) => this with { Values = Values.SetItem(field, value) };
+}
+
+/// <summary>When something happens, if all of these are true, then do these in order.</summary>
+public sealed record EventRule(EventPart When, ImmutableArray<EventPart> If, ImmutableArray<EventPart> Then);
+
+/// <param name="Room">The room these rules belong to, or null for every room.</param>
+public sealed record EventSheet(string Name, string? Room, ImmutableArray<EventRule> Rules);
+
+public enum PartRole { When, If, Then }
+public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script }
+
+public sealed record EventField(string Name, FieldType Type, string Default = "", int Least = 0, int Most = 255);
+
+/// <param name="Sentence">Plain words, with each field's name in braces where its value goes.</param>
+public sealed record PartKind(string Id, PartRole Role, string Label, string Sentence, params EventField[] Fields)
+{
+    /// <summary>Triggers, objects and tiles belong to one room, so these parts cannot be used for every room.</summary>
+    public bool NeedsRoom => Fields.Any(f => f.Type is FieldType.Trigger or FieldType.Object or FieldType.Tile);
+    public EventPart Create() => EventPart.Of(Id, [.. Fields.Select(f => (f.Name, f.Default))]);
+}
+
+/// <summary>Everything an event can say. The checker, the C generator and the editor all work from this list.</summary>
+public static partial class EventCatalogue
+{
+    private static EventField Number(string name, int start, int least = 0, int most = 255) => new(name, FieldType.Number, start.ToString(CultureInfo.InvariantCulture), least, most);
+
+    public static readonly ImmutableArray<PartKind> Kinds =
+    [
+        new("room-starts", PartRole.When, "The room starts", "the room starts"),
+        new("player-enters", PartRole.When, "The player walks into an area", "the player walks into {trigger}", new EventField("trigger", FieldType.Trigger)),
+        new("player-leaves", PartRole.When, "The player leaves an area", "the player leaves {trigger}", new EventField("trigger", FieldType.Trigger)),
+        new("object-enters", PartRole.When, "An object moves onto an area", "{object} moves onto {trigger}", new EventField("object", FieldType.Object), new EventField("trigger", FieldType.Trigger)),
+        new("object-leaves", PartRole.When, "An object leaves an area", "{object} leaves {trigger}", new EventField("object", FieldType.Object), new EventField("trigger", FieldType.Trigger)),
+        new("player-uses", PartRole.When, "The player uses an object", "the player presses button 1 facing {object}", new EventField("object", FieldType.Object)),
+        new("player-searches", PartRole.When, "The player uses an area", "the player presses button 1 in {trigger}", new EventField("trigger", FieldType.Trigger)),
+        new("button", PartRole.When, "A button is pressed", "button {button} is pressed", new EventField("button", FieldType.Button, "2")),
+        new("timer", PartRole.When, "Every few seconds", "every {seconds} seconds", Number("seconds", 2, 1, 250)),
+
+        new("variable-is", PartRole.If, "A variable has a value", "{variable} is {compare} {value}",
+            new EventField("variable", FieldType.Variable), new EventField("compare", FieldType.Compare, "equal to"), Number("value", 1)),
+        new("player-in", PartRole.If, "The player is in an area", "the player is in {trigger}", new EventField("trigger", FieldType.Trigger)),
+        new("object-in", PartRole.If, "An object is on an area", "{object} is on {trigger}", new EventField("object", FieldType.Object), new EventField("trigger", FieldType.Trigger)),
+        new("chance", PartRole.If, "By chance", "by chance, {percent}% of the time", Number("percent", 50, 1, 99)),
+
+        new("set", PartRole.Then, "Set a variable", "set {variable} to {value}", new EventField("variable", FieldType.Variable), Number("value", 1)),
+        new("add", PartRole.Then, "Add to a variable", "add {value} to {variable}", new EventField("variable", FieldType.Variable), Number("value", 1)),
+        new("subtract", PartRole.Then, "Subtract from a variable", "subtract {value} from {variable}", new EventField("variable", FieldType.Variable), Number("value", 1)),
+        new("say", PartRole.Then, "Show words", "say \"{text}\"", new EventField("text", FieldType.Text, "Hello.", 1, 400)),
+        new("wait", PartRole.Then, "Wait", "wait {tenths} tenths of a second", Number("tenths", 10, 1, 250)),
+        new("set-tile", PartRole.Then, "Change a tile", "change the tile at {x}, {y} to {tile}", Number("x", 0, 0, 31), Number("y", 0, 0, 27), new EventField("tile", FieldType.Tile)),
+        new("move-object", PartRole.Then, "Put an object somewhere", "put {object} at {x}, {y}", new EventField("object", FieldType.Object), Number("x", 0, 0, 30), Number("y", 0, 0, 26)),
+        new("hide-object", PartRole.Then, "Hide an object", "hide {object}", new EventField("object", FieldType.Object)),
+        new("show-object", PartRole.Then, "Show an object", "show {object}", new EventField("object", FieldType.Object)),
+        new("go-to", PartRole.Then, "Go to a room", "go to {room} at {x}, {y}", new EventField("room", FieldType.Room), Number("x", 2, 0, 30), Number("y", 2, 0, 26)),
+        new("restart-room", PartRole.Then, "Restart the room", "restart the room"),
+        new("script", PartRole.Then, "Run a C script", "run {function}", new EventField("function", FieldType.Script)),
+    ];
+
+    private static readonly Dictionary<string, PartKind> ById = Kinds.ToDictionary(k => k.Id);
+    public static PartKind? Find(string id) => ById.GetValueOrDefault(id);
+
+    public static readonly ImmutableArray<(string Words, string C)> Comparisons =
+        [("equal to", "=="), ("not equal to", "!="), ("less than", "<"), ("more than", ">"), ("at least", ">="), ("at most", "<=")];
+
+    /// <summary>The part in plain words.</summary>
+    public static string Describe(EventPart part) => Find(part.Is) is not { } kind ? part.Is
+        : FieldName().Replace(kind.Sentence, m => part[m.Groups[1].Value] is { Length: > 0 } v ? v : "...");
+
+    [GeneratedRegex(@"\{(\w+)\}")]
+    private static partial Regex FieldName();
+    /// <summary>A function that takes nothing and returns nothing, at the start of a line.</summary>
+    [GeneratedRegex(@"^void[ \t]+([A-Za-z_]\w*)[ \t]*\([ \t]*(?:void)?[ \t]*\)\s*\{", RegexOptions.Multiline)]
+    private static partial Regex ScriptFunction();
+    public static ImmutableArray<string> FunctionsIn(Project project) =>
+        [.. project.Scripts.Values.SelectMany(s => ScriptFunction().Matches(s).Select(m => m.Groups[1].Value)).Distinct().Order(StringComparer.Ordinal)];
+
+    internal static void Check(Project project, List<Diagnostic> found)
+    {
+        var functions = FunctionsIn(project);
+        foreach (var (id, sheet) in project.Events)
+        {
+            string file = $"events/{id}.json";
+            Room? room = null;
+            if (sheet.Room is not null && !project.Rooms.TryGetValue(sheet.Room, out room))
+            {
+                found.Add(new(Severity.Error, "GGS150", $"\"{sheet.Name}\" belongs to the room \"{sheet.Room}\", which does not exist.", file));
+                continue;
+            }
+            for (int r = 0; r < sheet.Rules.Length; r++)
+            {
+                var rule = sheet.Rules[r];
+                CheckPart(rule.When, PartRole.When);
+                foreach (var p in rule.If) CheckPart(p, PartRole.If);
+                foreach (var p in rule.Then) CheckPart(p, PartRole.Then);
+
+                void CheckPart(EventPart part, PartRole role)
+                {
+                    void Error(string code, string message, string? fix = null) =>
+                        found.Add(new(Severity.Error, code, $"\"{sheet.Name}\", rule {r + 1}: {message}", file, Fix: fix));
+                    if (Find(part.Is) is not { } kind || kind.Role != role) { Error("GGS151", $"\"{part.Is}\" is not something an event can use there."); return; }
+                    if (room is null && kind.NeedsRoom) { Error("GGS152", $"\"{kind.Label}\" only works in an event that belongs to one room.", "Choose a room for this event."); return; }
+                    foreach (var f in kind.Fields)
+                    {
+                        string v = part[f.Name];
+                        if (v.Length == 0) { Error("GGS153", $"\"{kind.Label}\" still needs its {f.Name}."); continue; }
+                        switch (f.Type)
+                        {
+                            case FieldType.Number:
+                                if (!int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n < f.Least || n > f.Most) Error("GGS154", $"{f.Name} is {v}; it must be a whole number from {f.Least} to {f.Most}.");
+                                break;
+                            case FieldType.Text:
+                                if (v.Length > f.Most) Error("GGS155", $"The words are {v.Length} characters long; at most {f.Most} fit.");
+                                if (v.FirstOrDefault(c => c is (< ' ' or > '~') and not '\n') is var odd and not '\0') Error("GGS156", $"The game's letters do not include \"{odd}\".", "Use plain English letters, digits and punctuation.");
+                                break;
+                            case FieldType.Variable: Exists(project.Variables.Any(x => x.Name == v), "variable"); break;
+                            case FieldType.Trigger: Exists(room!.Triggers.Any(t => t.Name == v), $"area in \"{room.Name}\""); break;
+                            case FieldType.Object: Exists(room!.Objects.Any(o => o.Name == v), $"object in \"{room.Name}\""); break;
+                            case FieldType.Room: Exists(project.Rooms.ContainsKey(v), "room"); break;
+                            case FieldType.Tile: Exists(project.Tilesets.TryGetValue(room!.Tileset, out var set) && ProjectStore.FindTile(set, v) is not null, $"tile in \"{room.Name}\""); break;
+                            case FieldType.Compare: if (!Comparisons.Any(c => c.Words == v)) Error("GGS158", $"\"{v}\" is not a way to compare."); break;
+                            case FieldType.Button: if (v is not ("1" or "2")) Error("GGS158", $"There is no button \"{v}\", only 1 and 2."); break;
+                            case FieldType.Script: Exists(functions.Contains(v), "script function", $"Add \"void {v}(void) {{ }}\" to a file in the scripts folder."); break;
+                        }
+                        void Exists(bool yes, string what, string? fix = null) { if (!yes) Error("GGS157", $"There is no {what} called \"{v}\".", fix); }
+                    }
+                    if (part.Is == "set-tile" && room is not null && (part.Number("x") >= room.Width || part.Number("y") >= room.Height))
+                        Error("GGS159", $"The tile at {part["x"]}, {part["y"]} is outside \"{room.Name}\".");
+                    if (part.Is == "move-object" && room is not null && (part.Number("x") + 2 > room.Width || part.Number("y") + 2 > room.Height))
+                        Error("GGS159", $"{part["x"]}, {part["y"]} is outside \"{room.Name}\".");
+                    if (part.Is == "go-to" && project.Rooms.TryGetValue(part["room"], out var to)) Validator.CheckArrival(project, found, file, $"\"{sheet.Name}\", rule {r + 1} puts the player", to, part.Number("x"), part.Number("y"));
+                }
+            }
+        }
+    }
+}

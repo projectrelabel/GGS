@@ -100,7 +100,7 @@ public class CodeGenerationTests
         var project = Support.LoadSample("first-steps");
         var files = CodeGenerator.Generate(GameData.Convert(project, Target.GameGear));
         Assert.Equal(files, CodeGenerator.Generate(GameData.Convert(project, Target.GameGear)));
-        Assert.Equal(["ggs_bank2.c", "ggs_data.c", "ggs_data.h"], files.Keys);
+        Assert.Equal(["ggs_bank2.c", "ggs_data.c", "ggs_data.h", "ggs_events.c"], files.Keys);
         Assert.Contains("#define ROOM_PUMP_HALL 1", files["ggs_data.h"]);
         Assert.Contains("/* Room \"pump-hall\" */", files["ggs_data.c"]);
         Assert.Contains("{ 19, 10, 1, 2, ROOM_PUMP_HALL, 2, 12 }", files["ggs_data.c"]);

@@ -30,6 +30,7 @@ typedef struct {
   unsigned char kind;
   unsigned char way;            /* direction it is sliding, as for facing */
   unsigned char steps;          /* pixels left to slide */
+  unsigned char hidden;
 } ggs_object;
 
 typedef struct {
@@ -37,6 +38,7 @@ typedef struct {
   const unsigned char *tiles;
   unsigned int tile_bytes;
   const void *palette;
+  unsigned char dark, light;    /* palette entries for the words box */
 } ggs_tileset;
 
 typedef struct {
@@ -63,5 +65,30 @@ typedef struct {
 
 extern ggs_state_t ggs_state;
 extern ggs_object ggs_objects[GGS_MAX_OBJECTS];   /* those of the current room, in the order it lists them */
+
+/* ---- What events and your own scripts can use. Places are in tiles. */
+
+extern unsigned char ggs_vars[];        /* use the VAR_ names from ggs_data.h */
+extern unsigned char ggs_leaving;       /* set once a room change is due; it happens after the event ends */
+extern unsigned int ggs_pressed;        /* buttons that went down this frame */
+#define GGS_BUTTON_1 PORT_A_KEY_1
+#define GGS_BUTTON_2 PORT_A_KEY_2
+
+unsigned char ggs_player_in(unsigned char x, unsigned char y, unsigned char w, unsigned char h);
+unsigned char ggs_object_in(unsigned char object, unsigned char x, unsigned char y, unsigned char w, unsigned char h);
+unsigned char ggs_player_faces(unsigned char object);
+unsigned char ggs_random(void);         /* 0 to 255 */
+
+void ggs_say(const char *words);        /* wraps, and waits for button 1 after every two lines */
+void ggs_wait(unsigned int frames);     /* 60 frames are a second */
+void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned char solid);
+void ggs_move_object(unsigned char object, unsigned char x, unsigned char y);
+void ggs_show_object(unsigned char object, unsigned char shown);
+void ggs_go_to(unsigned char room, unsigned char x, unsigned char y);
+void ggs_restart_room(void);
+
+/* Made from the project's events. */
+void ggs_events_enter(void);
+void ggs_events_frame(void);
 
 #endif
