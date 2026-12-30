@@ -16,6 +16,7 @@
           <Button HorizontalAlignment="Stretch" Click="NewSet">New set</Button>
         </StackPanel>
         <Button HorizontalAlignment="Stretch" Click="Import">Import a picture</Button>
+        <Button HorizontalAlignment="Stretch" Click="Port">Port a screenshot</Button>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

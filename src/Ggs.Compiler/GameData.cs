@@ -136,7 +136,8 @@ public sealed record GameData(
         public static Tune Of(SoundEffect sound) => Known.GetValue(sound, _ => { var s = sound.Play(); return new(PsgCode.Encode(s, s.Channels), s.Channels); });
     }
 
-    private static string LettersFor(Project project)
+    /// <summary>Every letter that the game's words need, each of which takes up a background tile.</summary>
+    public static string LettersFor(Project project)
     {
         // A script can say anything, so it gets every letter.
         if (project.Scripts.Values.Any(s => s.Contains("ggs_say", StringComparison.Ordinal))) return new([.. Enumerable.Range(' ', 95).Select(c => (char)c)]);

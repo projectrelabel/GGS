@@ -97,6 +97,22 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.4.0: done
+
+Works, checked by tests with made-up pictures, by tests that use the real window, and by running ported title screens in an emulator on both consoles and comparing every dot:
+- Port a screenshot: finds the size of the game's pixels, also when it is not a whole number or the picture is blurred, evens out the light, finds the colours, and shares similar tiles to stay within the limit.
+- The result becomes a title screen, a room, tiles or a sprite. More screenshots can share one set of tiles.
+- A screen with no heading and words shows all of its room.
+
+Limits by design, for now:
+- It ports pictures, not games. How a game plays still has to be made with objects and events.
+- A photo from an angle, or of a curved screen, is not straightened.
+- One screenshot at a time. It does not join several into one large map, or find the frames of an animation.
+- All of a picture shares 16 colours.
+
+Known limits:
+- Dropping a file on the window, and pasting from the Windows clipboard, have been built but not tried on a real desktop.
+
 ## Version 0.3.1: done
 
 Works, checked by automated tests:

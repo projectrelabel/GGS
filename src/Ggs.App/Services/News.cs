@@ -8,6 +8,11 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.4.0",
+        [
+            ("Port a screenshot", "Turn a screenshot of a game into a title screen, a room, tiles or a sprite. GGS finds the game's own pixels, even in a video or a photo of a screen, and fits them to the console. It is in the project menu, or press Ctrl+P."),
+            ("Pictures as title screens", "Clear the heading and words of a screen to show all of the room behind it."),
+        ]),
         new("0.3.1",
         [
             ("A second example game", "Clockwork Fair uses everything GGS can do, in six rooms. Open it from the welcome screen, then look at how each part is made."),

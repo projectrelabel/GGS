@@ -12,6 +12,7 @@ public interface IShell
     Task<Answer> AskAsync(string title, string message, string yes, string? no = null, bool danger = false);
     Task ShowDialogAsync(object model);
     void ShowGuide();
+    void ShowPortWindow();
     /// <summary>Closes the main window, which first asks about unsaved work.</summary>
     void Close();
     void Notify(string message, bool isError = false);

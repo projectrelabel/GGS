@@ -1,0 +1,101 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:Ggs.App.Models" xmlns:c="using:Ggs.App.Controls" xmlns:u="https://irihi.tech/ursa"
+        x:Class="Ggs.App.Views.PortWindow" x:DataType="m:PortTool"
+        Title="Port a screenshot" Width="1180" Height="720" MinWidth="760" MinHeight="480">
+  <LayoutTransformControl Name="Zoom">
+    <Grid ColumnDefinitions="*,8,*,8,316" Margin="8">
+      <Border Classes="panel">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Border Classes="bar">
+            <Grid ColumnDefinitions="Auto,8,Auto">
+              <Button Name="OpenButton" Command="{Binding OpenCommand}" ToolTip.Tip="Open a screenshot">Open</Button>
+              <Button Grid.Column="2" Command="{Binding PasteCommand}" ToolTip.Tip="Paste a screenshot (Ctrl+V)">Paste</Button>
+            </Grid>
+          </Border>
+          <c:PartPicker Name="Picker" Grid.Row="1" MinHeight="120" AutomationProperties.Name="Your screenshot, with a frame around the part that is used" />
+          <StackPanel Grid.Row="1" Spacing="4" MaxWidth="280" Margin="16" VerticalAlignment="Center" IsVisible="{Binding !HasPicture}" IsHitTestVisible="False">
+            <TextBlock Classes="title" TextAlignment="Center" Text="Drop a screenshot here" />
+            <TextBlock Classes="body muted" TextAlignment="Center" TextWrapping="Wrap" Text="From an emulator, a video or a photo of a screen. Take it straight from the front, as sharp as you can." />
+          </StackPanel>
+          <Border Grid.Row="2" Padding="12 8">
+            <StackPanel Spacing="4" IsVisible="{Binding HasPicture}">
+              <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Drag over the part to use, or drag the edges of the frame." />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="muted number" VerticalAlignment="Center" Text="{Binding PartText}" />
+                <Button Name="AllButton" Grid.Column="1" Classes="quiet" Command="{Binding WholePictureCommand}">Mark all of it</Button>
+              </Grid>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+
+      <Border Grid.Column="2" Classes="panel">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Border Classes="bar">
+            <Grid ColumnDefinitions="*,144">
+              <TextBlock Classes="title" VerticalAlignment="Center" Margin="4 0" Text="Result" />
+              <ComboBox Grid.Column="1" ItemsSource="{Binding Consoles}" SelectedIndex="{Binding Console}" AutomationProperties.Name="Console to show it on" />
+            </Grid>
+          </Border>
+          <Border Grid.Row="1" Classes="canvas"><c:PixelImage Name="Result" Margin="8" AutomationProperties.Name="The result on the console" /></Border>
+          <StackPanel Grid.Row="2" Margin="12 8" Spacing="4" MinHeight="96" IsVisible="{Binding HasPicture}">
+            <TextBlock Name="FoundText" Classes="body number" TextWrapping="Wrap" Text="{Binding Found}" />
+            <TextBlock Name="FitText" Classes="body number" TextWrapping="Wrap" Text="{Binding Fit}" />
+            <TextBlock Classes="body warning" TextWrapping="Wrap" Text="{Binding Warning}" IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border Grid.Column="4" Classes="panel">
+        <Grid RowDefinitions="*,Auto">
+          <ScrollViewer>
+            <StackPanel Margin="16" Spacing="12" IsEnabled="{Binding HasPicture}">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="muted" Text="Use it as" />
+                <ComboBox Name="UseBox" ItemsSource="{Binding Uses}" SelectedIndex="{Binding Use}" AutomationProperties.Name="Use it as" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="muted" Text="Name" />
+                <TextBox Name="NameBox" Text="{Binding Name}" MaxLength="40" AutomationProperties.Name="Name" />
+              </StackPanel>
+              <StackPanel Spacing="12" IsVisible="{Binding IsBackground}">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="muted" Text="Size" />
+                  <ComboBox Name="SizeBox" ItemsSource="{Binding Sizes}" SelectedIndex="{Binding Size}" AutomationProperties.Name="Size" />
+                </StackPanel>
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="muted" Text="Put its tiles in" />
+                  <ComboBox Name="SetBox" ItemsSource="{Binding Sets}" SelectedIndex="{Binding Set}" AutomationProperties.Name="Put its tiles in" />
+                  <TextBlock Classes="body muted" TextWrapping="Wrap" Text="For more screenshots of the same game, use the set you made from the first." />
+                </StackPanel>
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="muted" Text="Most tiles in the set" />
+                  <u:NumericIntUpDown Name="MostBox" Value="{Binding MostTiles}" Minimum="16" Maximum="256" Step="8" AutomationProperties.Name="Most tiles in the set" />
+                </StackPanel>
+              </StackPanel>
+              <CheckBox Name="OneFrameBox" IsVisible="{Binding IsSprite}" IsChecked="{Binding OneFrame}">Shrink it to one 16 x 16 frame</CheckBox>
+              <Border Classes="divider" />
+              <StackPanel Spacing="4">
+                <CheckBox Name="FindBox" IsChecked="{Binding FindPixels}">Find the size of its pixels</CheckBox>
+                <u:NumericDoubleUpDown Name="PixelBox" Value="{Binding PixelSize}" Minimum="1" Maximum="64" Step="0.01" FormatString="0.###" IsEnabled="{Binding !FindPixels}" InnerLeftContent="Pixel size" AutomationProperties.Name="Size of one of the game's pixels" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="muted" Text="Colours" />
+                <ComboBox Name="ColoursBox" ItemsSource="{Binding ColourCounts}" SelectedIndex="{Binding Colours}" AutomationProperties.Name="Colours" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="muted" Text="Uneven light" />
+                <ComboBox Name="LightBox" ItemsSource="{Binding Lights}" SelectedIndex="{Binding Light}" AutomationProperties.Name="Uneven light" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+          <StackPanel Grid.Row="1" Margin="16 8 16 16" Spacing="8">
+            <TextBlock Name="MessageText" Classes="body" Classes.error="{Binding IsError}" Classes.success="{Binding !IsError}" TextWrapping="Wrap" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
+            <Button Name="AddButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding AddCommand}">Add to the project</Button>
+            <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Use your own game, or one you have permission to adapt. This artwork becomes part of yours." />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </LayoutTransformControl>
+</Window>

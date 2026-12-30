@@ -38,7 +38,7 @@ public static partial class ScreenPicture
         var words = screen.WordsText.Take(Screen.WordsLines).ToList();
         int first = heading.Count > 1 ? 0 : 1, end = heading.Count > 1 ? 7 : 6;
         if (words.Count > 0) end = Screen.WordsRow + words.Count + 1;
-        Panel(1 + first, end, heading.Select(l => l.Length * 2).Concat(words.Select(l => l.Length)).DefaultIfEmpty(0).Max() + 2);
+        if (heading.Count + words.Count > 0) Panel(1 + first, end, heading.Select(l => l.Length * 2).Concat(words.Select(l => l.Length)).DefaultIfEmpty(0).Max() + 2);
         for (int i = 0; i < heading.Count; i++)
             for (int n = 0; n < heading[i].Length; n++) Letter(heading[i][n], middle - heading[i].Length + n * 2, Screen.HeadingRow + i * 2 + first, 2);
         for (int i = 0; i < words.Count; i++) Line(words[i], middle - (words[i].Length + 1) / 2, Screen.WordsRow + i);

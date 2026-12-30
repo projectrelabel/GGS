@@ -542,6 +542,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
             }, null, new(Key.O, ctrl)),
             OpenFair = new("Open the example game Clockwork Fair", "Play", () => ShowExampleAsync(Fair)),
             OpenAnnex = new("Open the example game Tidewick Annex", "Play", () => ShowExampleAsync(Annex)),
+            Port = new("Port a screenshot", "Image", () => Shell.ShowPortWindow(), Ready, new(Key.P, ctrl)),
             Guide = new("User guide", "Info", () => Shell.ShowGuide(), null, new(Key.F1)),
             Search = new("Search everything", "Search", () => Shell.ShowDialogAsync(new SearchDialog(this)), null, new(Key.K, ctrl)),
             Preferences = new("Preferences", "Settings", async () => { await Shell.ShowDialogAsync(new PreferencesDialog(this)); Settings.Save(); }, null, new(Key.OemComma, ctrl)),
@@ -600,6 +601,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command OpenFair { get; private set; } = null!;
     public Command OpenAnnex { get; private set; } = null!;
     public Command Guide { get; private set; } = null!;
+    public Command Port { get; private set; } = null!;
     public Command Search { get; private set; } = null!;
     public Command Preferences { get; private set; } = null!;
     public Command CheckForUpdates { get; private set; } = null!;

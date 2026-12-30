@@ -129,6 +129,7 @@ internal sealed class Picker(IShell real) : IShell
     public Task ShowDialogAsync(object model) => real.ShowDialogAsync(model);
     public void Notify(string message, bool isError = false) { Told.Add(message); real.Notify(message, isError); }
     public void ShowGuide() => real.ShowGuide();
+    public void ShowPortWindow() => real.ShowPortWindow();
     public void Close() { }
     public void ShowPlayWindow(IReadOnlyList<PlaySession> sessions) => real.ShowPlayWindow(sessions);
 }

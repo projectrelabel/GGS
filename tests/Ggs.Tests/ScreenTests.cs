@@ -47,7 +47,7 @@ public class ScreenTests
     }
 
     /// <summary>The preview in the editor and the emulator agree on every pixel, except where the player stands.</summary>
-    private static async Task LooksLikeAsync(Game game, uint[] preview, (int X, int Y)? player = null)
+    internal static async Task LooksLikeAsync(Game game, uint[] preview, (int X, int Y)? player = null)
     {
         var f = await game.Emulator.GetFrameAsync();
         Assert.Equal(f.Width * f.Height, preview.Length);

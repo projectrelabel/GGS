@@ -1052,7 +1052,7 @@ static void run_screen(unsigned char index) {
     end = 10 + i;
     if ((n = strlen(s->words[i])) > width) width = n;
   }
-  put_panel(1 + !s->heading[1], end, width + 2);
+  if (width) put_panel(1 + !s->heading[1], end, width + 2);   /* with no words, all of the room shows */
   for (i = 0; i != 2; i++) if (s->heading[i]) put_heading(s->heading[i], 2 + i * 2 + !s->heading[1], set);
   for (i = 0; i != 3; i++) if (s->words[i]) put_words(s->words[i], 8 + i);
   while (count != 2 && s->choices[count]) count++;

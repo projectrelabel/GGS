@@ -97,6 +97,25 @@ The two consoles have different colours: 4096 on the Game Gear and 64 on the Mas
 
 **Import a picture** turns a PNG into tiles or a sprite. You see the result before anything changes.
 
+## Port a screenshot
+
+**Port a screenshot** in the project menu (Ctrl+P) brings the artwork of a game to the Game Gear or Master System. Use your own game, or one you have permission to adapt, because the artwork becomes part of yours.
+
+1. Open, paste or drop a screenshot. One from an emulator is best. A frame of a video works too, and so does a photo taken straight from the front.
+2. Drag a frame around the game, without the borders of the window or the screen.
+3. Choose what to use it as: the title screen, a room, tiles or a sprite.
+4. Look at the result. It is exactly what the console will show.
+5. Press **Add to the project**. The window stays open for the next one, and Undo takes it out again.
+
+GGS finds how large the game's pixels are in the screenshot and gets back the ones that were drawn. If the result looks smeared or doubled, clear **Find the size of its pixels** and set the size yourself.
+
+- **Size** shrinks the picture to one screen, fills the screen and cuts off the sides, or keeps its own size in a room that scrolls.
+- **Put its tiles in** can name a set that you have. Screenshots of the same game then share tiles and colours.
+- **Most tiles in the set**: the console holds 256 tiles, and letters need some of them. If a picture needs more, tiles that look alike are shared. The text under the result says how many places changed.
+- **Colours** and **Uneven light** can be set by hand if the result has too many or too few shades.
+
+A title screen made this way has no heading or words, so all of the picture shows. The choices, such as "New game", are still drawn over its lower part.
+
 ## Events
 
 An event is a list of rules. Each rule says when something happens, what must be true, and what to do then. The panel on the right reads each rule back in plain words.

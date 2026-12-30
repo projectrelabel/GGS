@@ -191,6 +191,18 @@ public sealed partial class MainWindow : Window, IShell
         _guide.Activate();
     }
 
+    public PortWindow? PortWindow { get; private set; }
+    public void ShowPortWindow()
+    {
+        if (PortWindow is null)
+        {
+            PortWindow = new(new PortTool(Studio), Studio.Settings.Scale / 100.0);
+            PortWindow.Closed += (_, _) => PortWindow = null;
+            PortWindow.Show(this);
+        }
+        PortWindow.Activate();
+    }
+
     public void ShowPlayWindow(IReadOnlyList<PlaySession> sessions)
     {
         PlayWindow?.Close();
