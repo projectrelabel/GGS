@@ -51,7 +51,22 @@ typedef struct {
   const ggs_exit *exits;
   unsigned char object_count;
   const ggs_placed *objects;
+  unsigned char music;          /* a song, or one of these: */
+#define GGS_SILENCE 254
+#define GGS_KEEP_MUSIC 255
 } ggs_room;
+
+typedef struct {
+  unsigned char bank;
+  const unsigned char *tune;    /* in PSGlib's format */
+  unsigned char repeats;
+} ggs_song;
+
+typedef struct {
+  unsigned char bank;
+  const unsigned char *tune;
+  unsigned char channels;       /* PSGlib's SFX_CHANNEL bits */
+} ggs_sound;
 
 /* Everything a debugger or test needs to see, in one place. */
 typedef struct {
@@ -86,6 +101,16 @@ void ggs_move_object(unsigned char object, unsigned char x, unsigned char y);
 void ggs_show_object(unsigned char object, unsigned char shown);
 void ggs_go_to(unsigned char room, unsigned char x, unsigned char y);
 void ggs_restart_room(void);
+
+void ggs_play_music(unsigned char song);    /* use the SONG_ names; one that is already playing carries on */
+void ggs_stop_music(void);
+void ggs_play_sound(unsigned char sound);   /* use the SOUND_ names */
+
+/* A saved game keeps the variables and the room. It starts again where the player came in. */
+void ggs_save(void);
+unsigned char ggs_has_save(void);
+unsigned char ggs_load(void);               /* 0 if there is nothing to go back to; otherwise as ggs_go_to */
+void ggs_erase_save(void);
 
 /* Made from the project's events. */
 void ggs_events_enter(void);

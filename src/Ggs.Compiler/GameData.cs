@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
 using System.Text;
 using Ggs.Core;
+using Ggs.Core.Sound;
 
 namespace Ggs.Compiler;
 
+public sealed record SoundData(string Id, int Channels);
 public sealed record ObjectFrames(string Kind, ImmutableArray<int> Frames);
 
 /// <summary>A project converted for one console: everything the generated C needs, before it is written as text.</summary>
@@ -14,6 +16,8 @@ public sealed record GameData(
 {
     /// <summary>Where each tileset's tiles ended up, for events that change a tile.</summary>
     public required IReadOnlyDictionary<string, Cell[]> Mapped { get; init; }
+    public ImmutableArray<string> SongIds { get; init; } = [];
+    public ImmutableArray<SoundData> Sounds { get; init; } = [];
     /// <summary>The characters the words box needs, starting with the space. Empty if nothing speaks.</summary>
     public string Letters { get; init; } = "";
     public int BackgroundTiles => TilesetBytes.Count == 0 ? 0 : TilesetBytes.Values.Max() / HardwareProfile.BytesPerTile + Letters.Length;
@@ -70,7 +74,27 @@ public sealed record GameData(
         // Only kinds that a room uses are worth their space.
         var (spriteBytes, frames, objects) = ConvertSprites(measureOnly, project, project.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind).Distinct().Order(StringComparer.Ordinal));
         blocks.Add(new("sprites", "Sprites", spriteBytes, [("ggs_sprite_tiles", "unsigned char", 0)]));
-        return new(target, project, BankAllocator.Plan(blocks), roomIds, tilesetIds, sizes, spriteBytes.Length / HardwareProfile.BytesPerTile, frames, objects) { Mapped = mapped, Letters = letters };
+        var songs = Used(project, "SONG_", project.Songs.Keys, "play-music", "song", project.Rooms.Values.Select(r => r.Music));
+        var sounds = Used(project, "SOUND_", project.Sounds.Keys, "play-sound", "sound", []);
+        foreach (string id in songs) blocks.Add(new($"song_{C(id)}", $"Music \"{id}\"", Tune.Of(project.Songs[id]).Bytes, [($"song_{C(id)}", "unsigned char", 0)]));
+        foreach (string id in sounds) blocks.Add(new($"sound_{C(id)}", $"Sound \"{id}\"", Tune.Of(project.Sounds[id]).Bytes, [($"sound_{C(id)}", "unsigned char", 0)]));
+        return new(target, project, BankAllocator.Plan(blocks), roomIds, tilesetIds, sizes, spriteBytes.Length / HardwareProfile.BytesPerTile, frames, objects) { Mapped = mapped, Letters = letters, SongIds = songs, Sounds = [.. sounds.Select(s => new SoundData(s, Tune.Of(project.Sounds[s]).Channels))] };
+    }
+
+    /// <summary>The music and sounds that a room, an event or a script plays. Others take no space.</summary>
+    private static ImmutableArray<string> Used(Project project, string prefix, IEnumerable<string> ids, string action, string field, IEnumerable<string?> more)
+    {
+        var named = project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is == action).Select(p => p[field]).Concat(more).ToHashSet();
+        string scripts = string.Join('\n', project.Scripts.Values);
+        return [.. ids.Where(id => named.Contains(id) || scripts.Contains(prefix + C(id).ToUpperInvariant(), StringComparison.Ordinal))];
+    }
+
+    /// <summary>Kept for as long as the song is, because it takes a moment and is needed after every edit.</summary>
+    private sealed record Tune(byte[] Bytes, int Channels)
+    {
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Tune> Known = [];
+        public static Tune Of(Song song) => Known.GetValue(song, _ => new(PsgCode.Encode(song.Play()), 15));
+        public static Tune Of(SoundEffect sound) => Known.GetValue(sound, _ => { var s = sound.Play(); return new(PsgCode.Encode(s, s.Channels), s.Channels); });
     }
 
     private static string LettersFor(Project project)
@@ -151,6 +175,13 @@ public static class CodeGenerator
         for (int i = 0; i < d.Project.Variables.Length; i++) s.Append($"#define VAR_{GameData.C(d.Project.Variables[i].Name).ToUpperInvariant()} ggs_vars[{i}]\n");
         s.Append($"#define ggs_var_count {Math.Max(1, d.Project.Variables.Length)}\nextern const unsigned char ggs_var_starts[];\n\n");
         foreach (var (name, index) in ObjectNames(d)) s.Append($"#define {name} {index}\n");
+        for (int i = 0; i < d.SongIds.Length; i++) s.Append($"#define SONG_{GameData.C(d.SongIds[i]).ToUpperInvariant()} {i}\n");
+        for (int i = 0; i < d.Sounds.Length; i++) s.Append($"#define SOUND_{GameData.C(d.Sounds[i].Id).ToUpperInvariant()} {i}\n");
+        s.Append($"#define ggs_has_sound {(d.SongIds.IsEmpty && d.Sounds.IsEmpty ? 0 : 1)}\nextern const ggs_song ggs_songs[];\nextern const ggs_sound ggs_sounds[];\n");
+        if (d.SongIds.IsEmpty && d.Sounds.IsEmpty) s.Append("#define ggs_stop_music()\n");
+        // A save only fits the game it was made by: the same rooms and variables, in the same order.
+        string shape = string.Join(',', d.RoomIds) + '|' + string.Join(',', d.Project.Variables.Select(v => v.Name));
+        s.Append($"#define ggs_saves {(d.Project.Saves ? 1 : 0)}\n#define ggs_save_mark 0x{shape.Aggregate(0x1505u, (h, c) => h * 33 + c) & 0xFFFF | 1:X4}\n");
         s.Append($"\n#define ggs_letter_count {d.Letters.Length}\nextern const unsigned char ggs_letters[];\n");
         s.Append("extern const ggs_room ggs_rooms[];\nextern const ggs_tileset ggs_tilesets[];\n");
         s.Append("extern const unsigned char ggs_sprite_tiles[];\nextern const ggs_object_kind ggs_object_kinds[];\nextern const unsigned char ggs_object_frames[];\nextern const unsigned char ggs_player_frames[8];\nextern const unsigned char ggs_player_palette[];\n\n#endif\n");
@@ -232,12 +263,23 @@ public static class CodeGenerator
             foreach (var e in room.Exits) s.Append($"  {{ {e.X}, {e.Y}, {e.Width}, {e.Height}, ROOM_{GameData.C(e.To).ToUpperInvariant()}, {e.ToX}, {e.ToY} }},\n");
             s.Append("};\n");
         }
+        s.Append('\n');
+        foreach (string id in d.SongIds) s.Append($"extern const unsigned char song_{GameData.C(id)}[];\n");
+        foreach (var e in d.Sounds) s.Append($"extern const unsigned char sound_{GameData.C(e.Id)}[];\n");
+        s.Append("const ggs_song ggs_songs[] = {\n");
+        foreach (string id in d.SongIds) s.Append($"  {{ {d.Banks.BankOf[$"song_{GameData.C(id)}"]}, song_{GameData.C(id)}, {(d.Project.Songs[id].LoopTo is null ? 0 : 1)} }}, /* {id} */\n");
+        if (d.SongIds.IsEmpty) s.Append("  { 0, 0, 0 }\n");
+        s.Append("};\nconst ggs_sound ggs_sounds[] = {\n");
+        // PSGlib numbers the channels in its own order.
+        foreach (var e in d.Sounds) s.Append($"  {{ {d.Banks.BankOf[$"sound_{GameData.C(e.Id)}"]}, sound_{GameData.C(e.Id)}, 0x{(e.Channels << 2 | e.Channels >> 2) & 15:X2} }}, /* {e.Id} */\n");
+        if (d.Sounds.IsEmpty) s.Append("  { 0, 0, 0 }\n");
+        s.Append("};\n");
         s.Append("\nconst ggs_room ggs_rooms[] = {\n");
         foreach (string id in d.RoomIds)
         {
             string c = GameData.C(id);
             var room = d.Project.Rooms[id];
-            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")} }}, /* {id} */\n");
+            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")}, {(room.Music is null ? "GGS_KEEP_MUSIC" : room.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(room.Music).ToUpperInvariant()}")} }}, /* {id} */\n");
         }
         return s.Append("};\n").ToString();
     }

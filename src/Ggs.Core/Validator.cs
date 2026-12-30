@@ -1,3 +1,5 @@
+using Ggs.Core.Sound;
+
 namespace Ggs.Core;
 
 /// <summary>Checks that need the whole project: references between files and things the player would get stuck on.</summary>
@@ -66,6 +68,31 @@ public static class Validator
                 if (to.Exits.Any(o => cellX >= o.X && cellX < o.X + o.Width && cellY >= o.Y && cellY < o.Y + o.Height))
                     Error("GGS124", file, $"The exit at {e.X}, {e.Y} puts the player on another exit in \"{to.Name}\".", "Move the arrival point away from that exit.");
             }
+        }
+        foreach (var (id, room) in project.Rooms)
+            if (room.Music is { } music && music != Room.Silence && !project.Songs.ContainsKey(music)) Error("GGS125", $"rooms/{id}.json", $"\"{room.Name}\" plays the music \"{music}\", which does not exist.");
+        if (project.Songs.ContainsKey(Room.Silence)) Error("GGS126", $"music/{Room.Silence}.json", $"No music can be called \"{Room.Silence}\", because rooms use that word for silence.");
+        foreach (var (id, song) in project.Songs) CheckSong($"music/{id}.json", song);
+        foreach (var (id, e) in project.Sounds)
+        {
+            string file = $"sounds/{id}.json";
+            if (e.IsRecording) continue;
+            if (e.Length < 1 || e.Times < 1 || e.Length * e.Times > SoundEffect.Longest) Error("GGS170", file, $"\"{e.Name}\" must last between 1 and {SoundEffect.Longest} frames in all.");
+            if (e.Volume is < 0 or > 15 || e.Rise < 0 || e.Fade < 0 || Math.Abs(e.Jump) > 48 || e.Vibrato is < 0 or > 50
+                || e.From is < NoteCell.Lowest or > NoteCell.Highest || e.To is < NoteCell.Lowest or > NoteCell.Highest)
+                Error("GGS171", file, $"\"{e.Name}\" has a setting outside what the sound chip can do.");
+        }
+        void CheckSong(string file, Song song)
+        {
+            if (song.IsRecording) return;
+            if (song.Speed is < 1 or > 60) Error("GGS172", file, $"\"{song.Name}\" has a speed of {song.Speed}; it must be from 1 to 60.");
+            if (song.Order.IsEmpty || song.Order.Length > 128 || song.Order.Any(o => o < 0 || o >= song.Patterns.Length)) Error("GGS173", file, $"\"{song.Name}\" plays patterns that do not exist, or none at all.");
+            else if (song.LoopTo is { } to && (to < 0 || to >= song.Order.Length)) Error("GGS173", file, $"\"{song.Name}\" goes back to a place that does not exist.");
+            if (song.Patterns.Any(p => p.Rows is < 1 or > 64)) Error("GGS174", file, $"A pattern in \"{song.Name}\" is longer than 64 rows, or empty.");
+            if (song.Instruments.Length is < 1 or > 16) Error("GGS175", file, $"\"{song.Name}\" needs from 1 to 16 instruments.");
+            foreach (var i in song.Instruments)
+                if (i.Volume.Length > 64 || i.Volume.Any(v => v is < 0 or > 15) || i.Arpeggio.Length > 16 || i.Arpeggio.Any(a => Math.Abs(a) > 48) || i.Vibrato is < 0 or > 50 || Math.Abs(i.Slide) > 100)
+                    Error("GGS176", file, $"The instrument \"{i.Name}\" has a setting outside what the sound chip can do.");
         }
         if (project.Rooms.Count > 255) Error("GGS123", main, "A project can have at most 255 rooms.");
         foreach (var group in project.Variables.GroupBy(v => v.Name))

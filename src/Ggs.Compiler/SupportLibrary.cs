@@ -5,13 +5,15 @@ using Ggs.Core;
 namespace Ggs.Compiler;
 
 /// <summary>
-/// SMSlib and the start-up code, compiled once per user with the pinned compiler. The ready-made
+/// SMSlib, PSGlib and the start-up code, compiled once per user with the pinned compiler. The ready-made
 /// library that devkitSMS ships was built with other options and makes the linker complain.
 /// </summary>
 public sealed record SupportLibrary(string Folder)
 {
     public static string SourceFolder => Path.Combine(AppContext.BaseDirectory, "support");
     private static string SmsLib => Path.Combine(SourceFolder, "devkitSMS", "SMSlib");
+
+    private static string PsgLib => Path.Combine(SourceFolder, "devkitSMS", "PSGlib");
 
     public string StartUp => Path.Combine(Folder, "crt0_sms.rel");
     public string Library(Target target) => Path.Combine(Folder, target == Target.GameGear ? "gg" : "sms", "SMSlib.lib");
@@ -37,12 +39,14 @@ public sealed record SupportLibrary(string Folder)
             string work = $"{folder}.{Environment.ProcessId}.tmp";
             if (Directory.Exists(work)) Directory.Delete(work, true);
             Directory.CreateDirectory(work);
-            foreach (string file in Directory.GetFiles(SmsLib)) File.Copy(file, Path.Combine(work, Path.GetFileName(file)));
+            foreach (string file in Directory.GetFiles(SmsLib).Concat(Directory.GetFiles(PsgLib))) File.Copy(file, Path.Combine(work, Path.GetFileName(file)));
             File.Copy(Path.Combine(SourceFolder, "devkitSMS", "crt0", "crt0_sms.s"), Path.Combine(work, "crt0_sms.s"));
             await Require(tools.Assembler, ["-g", "-o", "crt0_sms.rel", "crt0_sms.s"], work, cancel);
 
             var sources = Directory.GetFiles(work, "SMSlib*.c").Select(f => Path.GetFileNameWithoutExtension(f)!)
                 .Where(n => !Skip.Contains(n)).Order(StringComparer.Ordinal).ToArray();
+            // PSGlib is the same for both consoles.
+            var player = Directory.GetFiles(work, "PSG*.c").Select(f => Path.GetFileNameWithoutExtension(f)!).Order(StringComparer.Ordinal).ToArray();
             var jobs = from target in new[] { "gg", "sms" } from name in sources select (target, name);
             foreach (string target in new[] { "gg", "sms" }) Directory.CreateDirectory(Path.Combine(work, target));
             await Parallel.ForEachAsync(jobs, cancel, async (job, token) =>
@@ -52,8 +56,11 @@ public sealed record SupportLibrary(string Folder)
                 if (job.target == "gg") args.Add("-DTARGET_GG");
                 await Require(tools.Sdcc, [.. args, $"{job.name}.c", "-o", $"{job.target}/{job.name}.rel"], work, token);
             });
+            // Its hot parts are assembly already, so the slowest optimiser setting would only cost time.
+            await Parallel.ForEachAsync(player, cancel, async (name, token) =>
+                await Require(tools.Sdcc, ["-c", "-mz80", "--max-allocs-per-node", "10000", $"{name}.c", "-o", $"{name}.rel"], work, token));
             foreach (string target in new[] { "gg", "sms" })
-                await Require(tools.Archiver, ["-rc", $"{target}/SMSlib.lib", .. sources.Select(s => $"{target}/{s}.rel")], work, cancel);
+                await Require(tools.Archiver, ["-rc", $"{target}/SMSlib.lib", .. player.Select(p => $"{p}.rel"), .. sources.Select(s => $"{target}/{s}.rel")], work, cancel);
             await File.WriteAllTextAsync(Path.Combine(work, "complete"), "", cancel);
             try { Directory.Move(work, folder); }
             catch (IOException) when (File.Exists(Path.Combine(folder, "complete"))) { Directory.Delete(work, true); }
@@ -72,7 +79,7 @@ public sealed record SupportLibrary(string Folder)
     private static string Fingerprint()
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(Encoding.UTF8.GetBytes($"2|{Toolchain.SdccVersion}"));
+        hash.AppendData(Encoding.UTF8.GetBytes($"4|{Toolchain.SdccVersion}"));
         foreach (string file in Directory.GetFiles(Path.Combine(SourceFolder, "devkitSMS"), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             hash.AppendData(Encoding.UTF8.GetBytes(Path.GetFileName(file)));

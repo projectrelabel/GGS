@@ -56,7 +56,7 @@ public sealed class EmulatorSession : IAsyncDisposable
         var session = new EmulatorSession(process);
         try
         {
-            if (await session.SendAsync("hello", null, cancel) is not ("ok ggs-emuhost 1", _)) throw new EmulatorException("The emulator helper is a different version.");
+            if (await session.SendAsync("hello", null, cancel) is not ("ok ggs-emuhost 2", _)) throw new EmulatorException("The emulator helper is a different version.");
             await session.SendAsync($"rom {HardwareProfile.For(target).Extension[1..]} {rom.Length}", rom, cancel);
             return session;
         }
@@ -68,7 +68,18 @@ public sealed class EmulatorSession : IAsyncDisposable
     }
 
     public Task HoldAsync(Keys keys, CancellationToken cancel = default) => SendAsync($"keys {(int)keys:x}", null, cancel);
-    public Task RunAsync(int frames, CancellationToken cancel = default) => SendAsync($"run {frames}", null, cancel);
+    /// <returns>The address of the breakpoint it stopped at, or null if it ran every frame.</returns>
+    public async Task<int?> RunAsync(int frames, CancellationToken cancel = default) =>
+        (await SendAsync($"run {frames}", null, cancel)).Reply is var reply && reply.StartsWith("ok break ", StringComparison.Ordinal)
+            ? int.Parse(reply.AsSpan(9), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture) : null;
+    public Task BreakAtAsync(IEnumerable<int> addresses, CancellationToken cancel = default) => SendAsync(string.Join(' ', ["break", .. addresses.Select(a => a.ToString("x", CultureInfo.InvariantCulture))]), null, cancel);
+    public Task WriteRamAsync(int address, byte value, CancellationToken cancel = default) => SendAsync($"write {address:x} {value:x}", null, cancel);
+    /// <summary>The cartridge's save memory.</summary>
+    public async Task<byte[]> ReadSaveAsync(CancellationToken cancel = default) => (await SendAsync("saved", null, cancel)).Data;
+    public Task RestoreSaveAsync(byte[] saved, CancellationToken cancel = default) => SendAsync($"restore {saved.Length}", saved, cancel);
+    /// <summary>What was heard since the last call, left and right in turn at 44100 Hz. At most the last second.</summary>
+    public async Task<short[]> GetSoundAsync(CancellationToken cancel = default) =>
+        System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>((await SendAsync("sound", null, cancel)).Data).ToArray();
     public Task ResetAsync(CancellationToken cancel = default) => SendAsync("reset", null, cancel);
     public async Task<byte[]> ReadRamAsync(int address, int count, CancellationToken cancel = default) =>
         (await SendAsync($"read {address:x} {count}", null, cancel)).Data;

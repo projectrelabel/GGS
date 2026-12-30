@@ -9,11 +9,17 @@
 // Replies start with "ok", "data <bytes>", "frame <w> <h> <bytes>" or "error <why>".
 //   rom <gg|sms> <bytes>   followed by the raw ROM
 //   keys <hex mask>        Gearsystem key bits held until changed
-//   run <frames>
+//   run <frames>           replies "ok break <hex address>" if it stopped at a breakpoint
+//   break <hex address>... where to stop, before the instruction there; none removes them all
+//   sound                  the samples since the last time, 16-bit stereo at 44100 Hz; at most the last second
+//   write <hex address> <hex value>     one byte of work RAM
+//   saved                  the cartridge's save memory
+//   restore <bytes>        followed by save memory to put back
 //   read <hex address> <count>     work RAM only
 //   frame                  RGBA picture of the last frame
 //   reset | quit
 
+#include <algorithm>
 #include <cstdio>
 #include <iostream>
 #include <memory>
@@ -29,6 +35,7 @@
 bool g_mcp_stdio_mode = true; // keeps the core's log out of our replies
 
 namespace {
+constexpr size_t kSaveSize = 8 * 1024, kSecond = 44100 * 2;
 constexpr size_t kMaxRom = 4 * 1024 * 1024;
 constexpr GS_Keys kKeys[] = { Key_Up, Key_Down, Key_Left, Key_Right, Key_1, Key_2, Key_Start };
 
@@ -53,7 +60,8 @@ int main()
     auto core = std::make_unique<GearsystemCore>();
     core->Init(GS_PIXEL_RGBA8888);
     std::vector<u8> picture(GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN * 4);
-    std::vector<s16> samples(GS_AUDIO_BUFFER_SIZE);
+    std::vector<s16> samples(GS_AUDIO_BUFFER_SIZE), heard;
+    bool stops = false;
     bool loaded = false;
     unsigned held = 0;
 
@@ -71,7 +79,7 @@ int main()
         }
         if (command == "hello")
         {
-            Reply("ok ggs-emuhost 1");
+            Reply("ok ggs-emuhost 2");
             continue;
         }
         if (command == "rom")
@@ -114,11 +122,60 @@ int main()
             int frames = 0;
             in >> frames;
             if (!in || frames < 1 || frames > 100000) { Reply("error bad run command"); continue; }
-            for (int i = 0; i < frames; i++)
+            GearsystemCore::GS_Debug_Run debug = {};
+            debug.stop_on_breakpoint = true;
+            bool stopped = false;
+            for (int i = 0; i < frames && !stopped; i++)
             {
                 int count = 0;
-                core->RunToVBlank(picture.data(), samples.data(), &count);
+                stopped = core->RunToVBlank(picture.data(), samples.data(), &count, stops ? &debug : nullptr) && stops;
+                heard.insert(heard.end(), samples.begin(), samples.begin() + count);
+                if (heard.size() > kSecond) heard.erase(heard.begin(), heard.end() - kSecond);
             }
+            if (stopped)
+            {
+                char where[32];
+                snprintf(where, sizeof where, "ok break %x", static_cast<unsigned>(core->GetProcessor()->GetState()->PC->GetValue()));
+                Reply(where);
+            }
+            else Reply("ok");
+        }
+        else if (command == "break")
+        {
+            core->GetProcessor()->ResetBreakpoints();
+            stops = false;
+            for (unsigned address; in >> std::hex >> address;)
+                stops = core->GetProcessor()->AddBreakpoint(static_cast<u16>(address)) || stops;
+            Reply("ok");
+        }
+        else if (command == "sound")
+        {
+            ReplyBytes("data", reinterpret_cast<const u8*>(heard.data()), heard.size() * sizeof(s16));
+            heard.clear();
+        }
+        else if (command == "write")
+        {
+            unsigned address = 0, value = 0;
+            in >> std::hex >> address >> value;
+            if (!in || address < 0xC000 || address >= 0xE000 || value > 255) { Reply("error bad write command"); continue; }
+            core->GetMemory()->GetMemoryMap()[address] = static_cast<u8>(value);
+            core->GetMemory()->GetMemoryMap()[address + 0x2000] = static_cast<u8>(value);
+            Reply("ok");
+        }
+        else if (command == "saved")
+        {
+            MemoryRule* rule = core->GetMemory()->GetCurrentRule();
+            ReplyBytes("data", rule->GetCartRam(), std::min<size_t>(rule->GetCartRamSize(), kSaveSize));
+        }
+        else if (command == "restore")
+        {
+            size_t size = 0;
+            in >> size;
+            if (!in || size > kSaveSize) { Reply("error bad restore command"); return 1; }
+            std::vector<char> saved(size);
+            if (!std::cin.read(saved.data(), static_cast<std::streamsize>(size))) return 1;
+            MemoryRule* rule = core->GetMemory()->GetCurrentRule();
+            std::copy_n(saved.begin(), std::min(size, rule->GetCartRamSize()), rule->GetCartRam());
             Reply("ok");
         }
         else if (command == "read")

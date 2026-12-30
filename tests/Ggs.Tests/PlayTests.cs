@@ -5,28 +5,37 @@ using Ggs.Emulation;
 namespace Ggs.Tests;
 
 /// <summary>A game running in the emulator, with the engine's own state read back from RAM.</summary>
-internal sealed class Game(EmulatorSession emulator, IReadOnlyDictionary<string, int> symbols) : IAsyncDisposable
+internal sealed class Game(EmulatorSession emulator, BuildResult build) : IAsyncDisposable
 {
     public EmulatorSession Emulator => emulator;
-    public int Symbol(string name) => symbols[name];
+    public BuildResult Build => build;
+    public int Symbol(string name) => build.Symbols[name];
 
     /// <summary>Matches ggs_state_t in engine/ggs_engine.h.</summary>
     public sealed record State(int Ready, int Room, int X, int Y, int Facing, int Paused, int Ticks);
 
     public async Task<State> StateAsync()
     {
-        var b = await emulator.ReadRamAsync(symbols["_ggs_state"], 7);
+        var b = await emulator.ReadRamAsync(build.Symbols["_ggs_state"], 7);
         return new(b[0], b[1], b[2], b[3], b[4], b[5], b[6]);
     }
 
-    public static async Task<Game> StartAsync(Project project, Target target)
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Project, Dictionary<Target, BuildResult>> Built = [];
+
+    /// <param name="saved">What the cartridge's save memory holds when the console is switched on.</param>
+    public static async Task<Game> StartAsync(Project project, Target target, byte[]? saved = null)
     {
         Support.RequireEmulator();
         var tools = await Support.RequireToolsAsync();
-        using var folder = new TempFolder();
-        var result = await new GameBuilder(tools).BuildAsync(project, target, folder.Path);
+        var known = Built.GetOrCreateValue(project);
+        if (!known.TryGetValue(target, out var result))
+        {
+            using var folder = new TempFolder();
+            known[target] = result = await new GameBuilder(tools).BuildAsync(project, target, folder.Path);
+        }
         Assert.Empty(result.Diagnostics);
-        var game = new Game(await EmulatorSession.StartAsync(result.Rom!, target), result.Symbols);
+        var game = new Game(await EmulatorSession.StartAsync(result.Rom!, target), result);
+        if (saved is not null) await game.Emulator.RestoreSaveAsync(saved);
         await game.Emulator.RunAsync(60);
         Assert.Equal(0xA5, (await game.StateAsync()).Ready);
         return game;

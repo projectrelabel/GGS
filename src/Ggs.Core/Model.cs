@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Ggs.Core.Sound;
 
 namespace Ggs.Core;
 
@@ -18,6 +19,11 @@ public sealed record Project(
     public ImmutableSortedDictionary<string, EventSheet> Events { get; init; } = ImmutableSortedDictionary<string, EventSheet>.Empty;
     /// <summary>The user's own C files. GGS reads these but never writes them.</summary>
     public ImmutableSortedDictionary<string, string> Scripts { get; init; } = ImmutableSortedDictionary<string, string>.Empty;
+    public ImmutableSortedDictionary<string, Song> Songs { get; init; } = ImmutableSortedDictionary<string, Song>.Empty;
+    public ImmutableSortedDictionary<string, SoundEffect> Sounds { get; init; } = ImmutableSortedDictionary<string, SoundEffect>.Empty;
+    /// <summary>True when an event can save, so the cartridge needs memory that lasts.</summary>
+    public bool Saves => Events.Values.Any(e => e.Rules.Any(r => r.Then.Any(p => p.Is is "save" or "load" or "erase-save") || r.If.Any(p => p.Is == "has-save")))
+        || Scripts.Values.Any(s => s.Contains("_save(", StringComparison.Ordinal) || s.Contains("ggs_load(", StringComparison.Ordinal));
     /// <summary>Pictures to trace over, as PNG or JPEG files. The compiler never looks at these.</summary>
     public ImmutableSortedDictionary<string, ImmutableArray<byte>> References { get; init; } = ImmutableSortedDictionary<string, ImmutableArray<byte>>.Empty;
 }
@@ -69,6 +75,9 @@ public sealed record Room
     public ImmutableArray<RoomExit> Exits { get; init; } = [];
     public ImmutableArray<PlacedObject> Objects { get; init; } = [];
     public ImmutableArray<Trigger> Triggers { get; init; } = [];
+    /// <summary>The song that plays here, <see cref="Silence"/> for none, or null to leave whatever is playing alone.</summary>
+    public string? Music { get; init; }
+    public const string Silence = "none";
     /// <summary>Remembered from the file so that saving does not reshuffle its symbols.</summary>
     public ImmutableDictionary<char, Cell> Legend { get; init; } = ImmutableDictionary<char, Cell>.Empty;
 

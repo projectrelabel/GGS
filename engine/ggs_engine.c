@@ -4,6 +4,7 @@
    Runs unchanged on Game Gear and Master System; only the visible window differs. */
 #include <string.h>
 #include "ggs.h"
+#include "PSGlib.h"
 
 /* The Game Gear shows the middle of the Master System's 256x192 frame. */
 #ifdef TARGET_GG
@@ -51,6 +52,132 @@ unsigned char ggs_leaving;
 unsigned int ggs_pressed;
 static unsigned char next_room, next_x, next_y;
 static unsigned int random_state = 0xACE1;
+
+/* ---- Sound */
+
+static unsigned char sound_off;              /* the interrupt leaves the third memory slot alone */
+
+#if ggs_has_sound
+static unsigned char song_bank, sound_bank, song_now = GGS_SILENCE;
+
+/* Called by the interrupt, so that music keeps time while a room loads or words are on screen. */
+static void sound_frame(void) {
+  if (sound_off) return;
+  SMS_saveROMBank();
+  SMS_mapROMBank(song_bank);
+  PSGFrame();
+  SMS_mapROMBank(sound_bank);
+  PSGSFXFrame();
+  SMS_restoreROMBank();
+}
+
+void ggs_play_music(unsigned char song) {
+  const ggs_song *s = &ggs_songs[song];
+  if (song == song_now && PSGGetStatus() == PSG_PLAYING) return;
+  sound_off = 1;
+  song_now = song;
+  song_bank = s->bank;
+  if (s->repeats) PSGPlay((void *)s->tune);
+  else PSGPlayNoRepeat((void *)s->tune);
+  sound_off = 0;
+}
+
+void ggs_stop_music(void) {
+  sound_off = 1;
+  song_now = GGS_SILENCE;
+  PSGStop();
+  sound_off = 0;
+}
+
+void ggs_play_sound(unsigned char sound) {
+  const ggs_sound *s = &ggs_sounds[sound];
+  sound_off = 1;
+  sound_bank = s->bank;
+  PSGSFXPlay((void *)s->tune, s->channels);
+  sound_off = 0;
+}
+#endif
+
+/* ---- Saving */
+
+#if ggs_saves
+/* Two copies in the cartridge's own memory. Each save replaces the older one and marks it as
+   good last of all, so switching off half way through leaves the newer one to go back to. */
+typedef struct {
+  unsigned int mark;
+  unsigned int sum;
+  unsigned char turn;                        /* counts up with every save */
+  unsigned char room, x, y;
+  unsigned char vars[ggs_var_count];
+} save_slot;
+#define SLOT(n) ((save_slot *)(SMS_SRAM + ((n) ? 512 : 0)))
+#define NO_SLOT 2
+static unsigned char entry_x, entry_y;       /* where the player came into this room */
+
+static unsigned int sum_of(const save_slot *s) {
+  const unsigned char *p = &s->turn;
+  unsigned int n = sizeof(save_slot) - 4, a = 0x5A, b = 0;
+  for (; n; n--) { a += *p++; b += a; }
+  return a ^ (b << 7) ^ b;
+}
+
+/* While this memory is switched in, the music's data is not, so the sound waits. */
+static void open_saves(void) { sound_off = 1; SMS_enableSRAM(); }
+static void close_saves(void) { SMS_disableSRAM(); sound_off = ggs_state.paused; }
+
+static unsigned char good(unsigned char n) { return SLOT(n)->mark == ggs_save_mark && SLOT(n)->sum == sum_of(SLOT(n)); }
+
+static unsigned char newest(void) {
+  unsigned char first = good(0), second = good(1);
+  if (first && second) return (unsigned char)(SLOT(1)->turn - SLOT(0)->turn) == 1;
+  return first ? 0 : second ? 1 : NO_SLOT;
+}
+
+void ggs_save(void) {
+  unsigned char last, turn = 0;
+  save_slot *s;
+  open_saves();
+  last = newest();
+  if (last != NO_SLOT) turn = SLOT(last)->turn + 1;
+  s = SLOT(last == 0);
+  s->mark = 0;
+  s->turn = turn;
+  s->room = ggs_state.room;
+  s->x = entry_x;
+  s->y = entry_y;
+  memcpy(s->vars, ggs_vars, ggs_var_count);
+  s->sum = sum_of(s);
+  s->mark = ggs_save_mark;
+  close_saves();
+}
+
+unsigned char ggs_has_save(void) {
+  unsigned char n;
+  open_saves();
+  n = newest();
+  close_saves();
+  return n != NO_SLOT;
+}
+
+unsigned char ggs_load(void) {
+  unsigned char n;
+  open_saves();
+  n = newest();
+  if (n != NO_SLOT) {
+    memcpy(ggs_vars, SLOT(n)->vars, ggs_var_count);
+    ggs_go_to(SLOT(n)->room, SLOT(n)->x, SLOT(n)->y);
+  }
+  close_saves();
+  return n != NO_SLOT;
+}
+
+void ggs_erase_save(void) {
+  open_saves();
+  SLOT(0)->mark = 0;
+  SLOT(1)->mark = 0;
+  close_saves();
+}
+#endif
 
 static void load_palettes(void) {
   LOAD_BG_PALETTE(ggs_tilesets[room->tileset].palette);
@@ -153,6 +280,14 @@ static void enter_room(unsigned char index, unsigned char tile_x, unsigned char 
   ggs_state.x = tile_x << 3;
   ggs_state.y = tile_y << 3;
   moving = 0;
+#if ggs_saves
+  entry_x = tile_x;
+  entry_y = tile_y;
+#endif
+#if ggs_has_sound
+  if (room->music == GGS_SILENCE) ggs_stop_music();
+  else if (room->music != GGS_KEEP_MUSIC) ggs_play_music(room->music);
+#endif
   for (y = 0; y != room->object_count; y++) {
     ggs_objects[y].kind = room->objects[y].kind;
     ggs_objects[y].x = room->objects[y].x << 3;
@@ -460,6 +595,9 @@ void main(void) {
   SMS_mapROMBank(ggs_sprite_bank);
   SMS_loadTiles(ggs_sprite_tiles, SPRITE_TILE_BASE, ggs_sprite_tile_bytes);
   memcpy(ggs_vars, ggs_var_starts, ggs_var_count);
+#if ggs_has_sound
+  SMS_setFrameInterruptHandler(sound_frame);
+#endif
   ggs_go_to(ggs_start_room, ggs_start_x, ggs_start_y);
 
   for (;;) {
@@ -477,8 +615,16 @@ void main(void) {
       if (ggs_state.paused) {
         DIM_BG_PALETTE(ggs_tilesets[room->tileset].palette);
         DIM_SPRITE_PALETTE(ggs_player_palette);
+#if ggs_has_sound
+        sound_off = 1;
+        PSGSilenceChannels();
+#endif
       } else {
         load_palettes();
+#if ggs_has_sound
+        PSGRestoreVolumes();
+        sound_off = 0;
+#endif
       }
     }
     if (ggs_state.paused) continue;

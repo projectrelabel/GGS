@@ -54,6 +54,7 @@ public sealed partial class GameBuilder(Toolchain tools)
                 sources[name] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "engine", name), cancel);
             foreach (string name in new[] { "SMSlib.h", "peep-rules.txt" })
                 sources[name] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "SMSlib", name), cancel);
+            sources["PSGlib.h"] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "PSGlib", "PSGlib.h"), cancel);
             foreach (string old in Directory.GetFiles(folder, "ggs_*").Concat(Directory.GetFiles(folder, "script_*"))) File.Delete(old);
             foreach (var (name, text) in sources) await File.WriteAllTextAsync(Path.Combine(folder, name), text, cancel);
             File.Copy(library.StartUp, Path.Combine(folder, "crt0_sms.rel"), true);
@@ -84,7 +85,7 @@ public sealed partial class GameBuilder(Toolchain tools)
             var report = new BuildReport(target, RomWriter.Sha256(rom), rom.Length,
                 Enumerable.Range(0, Math.Min(2, image.Banks)).Sum(image.UsedIn), RomWriter.HomebrewHeaderAddress,
                 [.. banks.Select(b => (b, image.UsedIn(b)))], ram, data.BackgroundTiles, data.SpriteTiles,
-                "Sega mapper, data in slot 2", "None", RomWriter.Checksum(rom));
+                "Sega mapper, data in slot 2", project.Saves ? "8 KB of battery-backed RAM on the cartridge" : "None", RomWriter.Checksum(rom));
             return new(target, [.. problems], rom, report, symbols);
         }
         catch (ProjectException e)

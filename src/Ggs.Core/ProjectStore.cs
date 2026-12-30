@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Ggs.Core.Sound;
 
 namespace Ggs.Core;
 
@@ -47,11 +48,16 @@ public static partial class ProjectStore
     private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles);
     private sealed record TileDto(string? Name = null, bool? Solid = null);
     private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations);
-    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedObject[]? Objects = null, Trigger[]? Triggers = null, MapPosition? Map = null, ReferenceDto? Reference = null);
+    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedObject[]? Objects = null, Trigger[]? Triggers = null, MapPosition? Map = null, ReferenceDto? Reference = null, string? Music = null);
     private sealed record ReferenceDto(string Image, double Opacity, double Scale, double X, double Y, double[]? Crop = null, bool Visible = true, bool Locked = false, bool Snap = false, bool Under = false);
     private sealed record ExitDto(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
 
     private sealed record ObjectDto(int Format, string Name, string Sprite, bool Solid = true, bool Pushable = false);
+
+    private sealed record SongDto(int Format, string Name, int? LoopTo = null, string? Recording = null, int? Speed = null, int[]? Order = null, InstrumentDto[]? Instruments = null, string[][]? Patterns = null);
+    private sealed record InstrumentDto(string Name, int[] Volume, int[]? Arpeggio = null, int Vibrato = 0, int Slide = 0);
+    private sealed record SoundDto(int Format, string Name, string? Recording = null, SoundSettingsDto? Settings = null);
+    private sealed record SoundSettingsDto(SoundKind Kind, int Length, int Volume, int From, int To, int Rise = 0, int Fade = 0, int Vibrato = 0, int Jump = 0, int Times = 1);
 
     /// <summary>Each part is one flat object: "is" says what it does, and the rest are its values.</summary>
     private sealed record EventsDto(int Format, string Name, RuleDto[] Rules, string? Room = null);
@@ -93,6 +99,8 @@ public static partial class ProjectStore
             var objects = LoadAll<ObjectDto, ObjectKind>("objects", "object", (d, _) => new(d.Name, d.Sprite, d.Solid || d.Pushable, d.Pushable));
             var events = LoadAll<EventsDto, EventSheet>("events", "events", (d, _) => new(d.Name, d.Room,
                 [.. d.Rules.Select(r => new EventRule(ToPart(r.When), [.. (r.If ?? []).Select(ToPart)], [.. r.Then.Select(ToPart)]))]));
+            var songs = LoadAll<SongDto, Song>("music", "song", ToSong);
+            var sounds = LoadAll<SoundDto, SoundEffect>("sounds", "sound", ToSound);
             var scripts = ImmutableSortedDictionary<string, string>.Empty;
             try { scripts = ReadScripts(folder); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error("GGS003", "scripts", e.Message); }
@@ -105,7 +113,7 @@ public static partial class ProjectStore
                     Problems.Add(new(Severity.Warning, "GGS060", $"The reference image \"{r.Image}\" is missing.", $"rooms/{id}.json"));
                     rooms = rooms.SetItem(id, room with { Reference = null });
                 }
-            return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms) { References = references, Objects = objects, Events = events, Scripts = scripts,
+            return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms) { References = references, Objects = objects, Events = events, Scripts = scripts, Songs = songs, Sounds = sounds,
                 Variables = [.. (dto!.Variables ?? []).Select(v => new Variable(v.Key, v.Value))] };
         }
 
@@ -301,6 +309,63 @@ public static partial class ProjectStore
             return new(d.Image, d.Palette, d.FrameWidth, d.FrameHeight, frames, animations.ToImmutable());
         }
 
+        /// <summary>An imported tune beside its JSON file, checked so that nothing later can trip over it.</summary>
+        private ImmutableArray<byte>? ReadRecording(string file, string name)
+        {
+            string path = $"{Path.GetDirectoryName(file)}/{name}";
+            if (Path.GetFileName(name) != name || !name.EndsWith(".psg", StringComparison.OrdinalIgnoreCase))
+            {
+                Error("GGS070", file, $"\"{name}\" should be the name of a PSG file in the same folder.");
+                return null;
+            }
+            try
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(folder, path));
+                PsgCode.Decode(bytes);
+                return [.. bytes];
+            }
+            catch (InvalidDataException e) { Error("GGS071", path, e.Message); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error("GGS003", path, e.Message); }
+            return null;
+        }
+
+        private Song? ToSong(SongDto d, string file)
+        {
+            if (d.Recording is not null) return ReadRecording(file, d.Recording) is { } tune ? new(d.Name) { Recording = tune, LoopTo = d.LoopTo } : null;
+            var patterns = ImmutableArray.CreateBuilder<Pattern>();
+            foreach (var rows in d.Patterns ?? [])
+            {
+                var cells = ImmutableArray.CreateBuilder<NoteCell>(rows.Length * Pattern.Channels);
+                for (int r = 0; r < rows.Length; r++)
+                {
+                    var parts = rows[r].Split('|');
+                    for (int c = 0; c < Pattern.Channels; c++)
+                    {
+                        var cell = parts.Length == Pattern.Channels ? NoteCell.Parse(parts[c], c) : null;
+                        if (cell is null)
+                        {
+                            Error("GGS072", file, $"Pattern {patterns.Count}, row {r} is \"{rows[r]}\", which is not four notes.", "Write each note like \"C-4 0 F\", with \"|\" between them.");
+                            return null;
+                        }
+                        cells.Add(cell.Value);
+                    }
+                }
+                patterns.Add(new(cells.ToImmutable()));
+            }
+            return new(d.Name)
+            {
+                Speed = d.Speed ?? 8, LoopTo = d.LoopTo, Order = [.. d.Order ?? []], Patterns = patterns.ToImmutable(),
+                Instruments = [.. (d.Instruments ?? []).Select(i => new Instrument(i.Name, [.. i.Volume]) { Arpeggio = [.. i.Arpeggio ?? []], Vibrato = i.Vibrato, Slide = i.Slide })],
+            };
+        }
+
+        private SoundEffect? ToSound(SoundDto d, string file)
+        {
+            if (d.Recording is not null) return ReadRecording(file, d.Recording) is { } tune ? new(d.Name) { Recording = tune } : null;
+            if (d.Settings is not { } s) { Error("GGS073", file, "The sound has neither settings nor a recording."); return null; }
+            return new(d.Name) { Kind = s.Kind, Length = s.Length, Volume = s.Volume, From = s.From, To = s.To, Rise = s.Rise, Fade = s.Fade, Vibrato = s.Vibrato, Jump = s.Jump, Times = s.Times };
+        }
+
         private Room? ToRoom(RoomDto d, string file, ImmutableSortedDictionary<string, Tileset> tilesets)
         {
             if (!tilesets.TryGetValue(d.Tileset, out var tileset))
@@ -355,7 +420,7 @@ public static partial class ProjectStore
                 Name = d.Name, Tileset = d.Tileset, Width = width, Height = height, Tiles = tiles.MoveToImmutable(), Solid = solid,
                 Exits = [.. (d.Exits ?? []).Select(e => new RoomExit(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],
                 Objects = [.. d.Objects ?? []], Triggers = [.. d.Triggers ?? []],
-                Legend = legend.ToImmutable(), Position = d.Map,
+                Legend = legend.ToImmutable(), Position = d.Map, Music = d.Music,
                 Reference = d.Reference is not { } r ? null : new(r.Image)
                 {
                     Opacity = Math.Clamp(r.Opacity, 0, 100), Scale = Math.Clamp(r.Scale, 1, 1000), X = r.X, Y = r.Y,
@@ -429,6 +494,21 @@ public static partial class ProjectStore
         foreach (var (id, o) in project.Objects) Add($"objects/{id}.json", new ObjectDto(f, o.Name, o.Sprite, o.Solid, o.Pushable));
         foreach (var (id, e) in project.Events)
             Add($"events/{id}.json", new EventsDto(f, e.Name, [.. e.Rules.Select(r => new RuleDto(ToDto(r.When), [.. r.Then.Select(ToDto)], r.If.IsEmpty ? null : [.. r.If.Select(ToDto)]))], e.Room));
+        foreach (var (id, song) in project.Songs)
+        {
+            string? file = song.IsRecording ? $"{id}.psg" : null;
+            if (file is not null) files[$"music/{file}"] = [.. song.Recording];
+            Add($"music/{id}.json", file is not null ? new SongDto(f, song.Name, song.LoopTo, file)
+                : new SongDto(f, song.Name, song.LoopTo, null, song.Speed, [.. song.Order],
+                    [.. song.Instruments.Select(i => new InstrumentDto(i.Name, [.. i.Volume], i.Arpeggio.IsEmpty ? null : [.. i.Arpeggio], i.Vibrato, i.Slide))],
+                    [.. song.Patterns.Select(p => Enumerable.Range(0, p.Rows).Select(r => string.Join(" | ", Enumerable.Range(0, Pattern.Channels).Select(c => p[r, c].ToString()))).ToArray())]));
+        }
+        foreach (var (id, e) in project.Sounds)
+        {
+            string? file = e.IsRecording ? $"{id}.psg" : null;
+            if (file is not null) files[$"sounds/{file}"] = [.. e.Recording];
+            Add($"sounds/{id}.json", new SoundDto(f, e.Name, file, file is not null ? null : new(e.Kind, e.Length, e.Volume, e.From, e.To, e.Rise, e.Fade, e.Vibrato, e.Jump, e.Times)));
+        }
         foreach (var (id, room) in project.Rooms) Add($"rooms/{id}.json", ToDto(room, project.Tilesets[room.Tileset]));
         // A picture that no room shows any more is not worth keeping in the project.
         foreach (string name in project.Rooms.Values.Select(r => r.Reference?.Image).OfType<string>().Distinct())
@@ -475,7 +555,7 @@ public static partial class ProjectStore
             room.Position,
             room.Reference is not { } r ? null : new(r.Image, r.Opacity, r.Scale, r.X, r.Y,
                 r is { CropLeft: 0, CropTop: 0, CropRight: 0, CropBottom: 0 } ? null : [r.CropLeft, r.CropTop, r.CropRight, r.CropBottom],
-                r.Visible, r.Locked, r.Snap, r.Under));
+                r.Visible, r.Locked, r.Snap, r.Under), room.Music);
     }
 
     /// <summary>Writes only the files that changed, each one complete before it replaces the old copy.</summary>

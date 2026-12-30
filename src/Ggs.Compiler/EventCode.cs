@@ -4,8 +4,11 @@ using Ggs.Core;
 namespace Ggs.Compiler;
 
 /// <summary>Turns events into C that reads like the event: one function for each rule, with its sentences as comments.</summary>
-internal static class EventCode
+public static class EventCode
 {
+    /// <summary>The C function for one rule. Breakpoints find it by this name.</summary>
+    public static string RuleName(string sheet, int rule) => $"event_{GameData.C(sheet)}_rule_{rule + 1}";
+
     public static string Generate(GameData d)
     {
         var project = d.Project;
@@ -23,8 +26,8 @@ internal static class EventCode
             for (int i = 0; i < sheet.Rules.Length; i++)
             {
                 var rule = sheet.Rules[i];
-                string name = $"{GameData.C(id)}_rule_{i + 1}";
-                functions.Append($"\n/* {Comment(sheet.Name)}, rule {i + 1}: when {Comment(EventCatalogue.Describe(rule.When))} */\nstatic void {name}(void) {{\n");
+                string name = RuleName(id, i);
+                functions.Append($"\n/* {Comment(sheet.Name)}, rule {i + 1}: when {Comment(EventCatalogue.Describe(rule.When))} */\nvoid {name}(void) {{\n");
                 foreach (var part in rule.If) functions.Append($"  if (!({Condition(part)})) return;  /* if {Comment(EventCatalogue.Describe(part))} */\n");
                 foreach (var part in rule.Then) functions.Append(Action(part));
                 functions.Append("}\n");
@@ -65,6 +68,7 @@ internal static class EventCode
                 "variable-is" => $"{Variable(p)} {EventCatalogue.Comparisons.First(c => c.Words == p["compare"]).C} {p.Number("value")}",
                 "player-in" => $"ggs_player_in({Area(p)})",
                 "object-in" => $"ggs_object_in({Object(p)}, {Area(p)})",
+                "has-save" => "ggs_has_save()",
                 "chance" => $"ggs_random() < {(p.Number("percent") * 256 + 50) / 100}",
                 _ => throw new InvalidOperationException($"No code for the condition \"{p.Is}\"."),
             };
@@ -81,6 +85,12 @@ internal static class EventCode
                 "hide-object" => $"  ggs_show_object({Object(p)}, 0);  /* {Comment(p["object"])} */\n",
                 "show-object" => $"  ggs_show_object({Object(p)}, 1);  /* {Comment(p["object"])} */\n",
                 "go-to" => $"  ggs_go_to(ROOM_{Upper(p["room"])}, {p.Number("x")}, {p.Number("y")});\n",
+                "play-sound" => $"  ggs_play_sound(SOUND_{Upper(p["sound"])});\n",
+                "play-music" => $"  ggs_play_music(SONG_{Upper(p["song"])});\n",
+                "stop-music" => "  ggs_stop_music();\n",
+                "save" => "  ggs_save();\n",
+                "load" => "  if (ggs_load()) return;\n",
+                "erase-save" => "  ggs_erase_save();\n",
                 "restart-room" => "  ggs_restart_room();\n",
                 "script" => $"  {p["function"]}();\n",
                 _ => throw new InvalidOperationException($"No code for the action \"{p.Is}\"."),
