@@ -28,12 +28,12 @@ internal sealed class Desk : IAsyncDisposable
     /// <summary>The loudest sample of every piece of sound sent out.</summary>
     public System.Collections.Concurrent.ConcurrentQueue<int> Heard { get; private init; } = [];
 
-    public static async Task<Desk> OpenAsync(Action<AppSettings>? settings = null, bool project = true, IUpdates? updates = null)
+    public static async Task<Desk> OpenAsync(Action<AppSettings>? settings = null, bool project = true, IUpdates? updates = null, Func<IPads?>? pads = null)
     {
         var s = new AppSettings();
         settings?.Invoke(s);
         var heard = new System.Collections.Concurrent.ConcurrentQueue<int>();
-        var desk = new Desk { Heard = heard, Window = new MainWindow(new Studio(s, () => new Ear(heard), updates)) };
+        var desk = new Desk { Heard = heard, Window = new MainWindow(new Studio(s, () => new Ear(heard), updates, pads ?? (() => null))) };
         desk.Window.Show();
         if (project) Assert.Null(await desk.Studio.CreateAsync("Tide house", desk._folder, [Target.GameGear, Target.MasterSystem]));
         desk.Settle();

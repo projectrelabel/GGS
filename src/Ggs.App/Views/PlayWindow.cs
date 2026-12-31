@@ -17,7 +17,7 @@ namespace Ggs.App.Views;
 
 /// <summary>
 /// The running game, on one console or on both side by side with the same buttons held.
-/// Arrow keys move, Z and X are the two buttons, Enter is Start or Pause.
+/// Arrow keys move, Z and X are the two buttons, Enter is Start or Pause. Game controllers work too.
 /// </summary>
 public sealed class PlayWindow : Window
 {
@@ -34,8 +34,10 @@ public sealed class PlayWindow : Window
     private readonly TextBlock _where = new() { Classes = { "number" } };
     private readonly List<NumericIntUpDown> _values = [];
     private readonly Border _inside;
-    private readonly string _keys;
-    private Keys _held;
+    private readonly string _keyboard;
+    private string _keys;
+    private readonly IPads? _pads;
+    private Keys _held, _padHeld;
     private bool _showing;
 
     /// <summary>One console's picture.</summary>
@@ -66,9 +68,9 @@ public sealed class PlayWindow : Window
     }
 
     /// <param name="stops">The names of the places to stop at. The window changes this, so that they last until the next play.</param>
-    public PlayWindow(IReadOnlyList<PlaySession> sessions, HashSet<string> stops)
+    public PlayWindow(IReadOnlyList<PlaySession> sessions, HashSet<string> stops, IPads? pads = null)
     {
-        (_sessions, _stops) = (sessions, stops);
+        (_sessions, _stops, _pads) = (sessions, stops, pads);
         bool both = sessions.Count > 1;
         var screens = new Grid { ColumnDefinitions = new(string.Join(',', sessions.Select(s => $"{HardwareProfile.For(s.Target).ViewWidth}*"))) };
         double wide = 0, high = 0;
@@ -105,7 +107,7 @@ public sealed class PlayWindow : Window
         Title = both ? $"{sessions[0].Title} and {HardwareProfile.For(sessions[1].Target).DisplayName}" : sessions[0].Title;
         (Width, Height) = (wide + 16, high + (both ? 100 : 76));
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _hint.Text = _keys = $"Arrows move, Z is 1, X is 2, Enter is {(both ? "Start or Pause" : sessions[0].Target == Target.GameGear ? "Start" : "Pause")}";
+        _hint.Text = _keys = _keyboard = $"Arrows move, Z is 1, X is 2, Enter is {(both ? "Start or Pause" : sessions[0].Target == Target.GameGear ? "Start" : "Pause")}";
 
         _freeze.IsCheckedChanged += (_, _) => Freeze(_freeze.IsChecked == true);
         ToolTip.SetTip(_freeze, "F8");
@@ -121,9 +123,18 @@ public sealed class PlayWindow : Window
         DockPanel.SetDock(_inside, Avalonia.Controls.Dock.Right);
         look.IsCheckedChanged += (_, _) => { _inside.IsVisible = look.IsChecked == true; Width += _inside.IsVisible ? PanelWidth : -PanelWidth; };
         Content = new DockPanel { Children = { bar, _inside, new Border { Classes = { "canvas" }, Child = screens } } };
-        sessions[0].Looked += inside => Dispatcher.UIThread.Post(() => Show(inside), DispatcherPriority.Background);
-        Deactivated += (_, _) => { _held = Keys.None; Hold(); }; // a key let go elsewhere is never reported here
+        sessions[0].Looked += inside => Dispatcher.UIThread.Post(() => { Show(inside); Looked?.Invoke(inside); }, DispatcherPriority.Background);
+        Deactivated += (_, _) => { _held = _padHeld = Keys.None; Hold(); }; // a key let go elsewhere is never reported here
         foreach (var s in sessions) s.StopAt(s.StopPoints.Where(p => stops.Contains(p.Symbol)));
+        if (pads is null) return;
+        pads.Held += keys => Dispatcher.UIThread.Post(() => { _padHeld = IsActive ? keys : Keys.None; Hold(); }, DispatcherPriority.Input);
+        pads.Found += about => Dispatcher.UIThread.Post(() =>
+        {
+            bool showing = _hint.Text == _keys;
+            _keys = about ?? _keyboard;
+            if (showing) _hint.Text = _keys;
+            ToolTip.SetTip(_hint, about is null ? null : $"{about}. Its stick or arrows move, and Start is {(both ? "Start or Pause" : sessions[0].Target == Target.GameGear ? "Start" : "Pause")}. {_keyboard}");
+        });
     }
 
     private static Button Quiet(string words, string tip, Action run)
@@ -138,6 +149,8 @@ public sealed class PlayWindow : Window
     internal int Frames { get; private set; }
     internal bool IsFrozen => _freeze.IsChecked == true;
     internal string Hint => _hint.Text ?? "";
+    /// <summary>Raised on the user interface thread each time the first game was looked into.</summary>
+    internal event Action<Inside>? Looked;
 
     // ---- Looking inside
 
@@ -206,9 +219,9 @@ public sealed class PlayWindow : Window
         foreach (var s in _sessions) s.Step();
     }
 
-    private void Hold() { foreach (var s in _sessions) s.Hold(_held); }
+    private void Hold() { foreach (var s in _sessions) s.Hold(_held | _padHeld); }
 
-    protected override void OnOpened(EventArgs e) { base.OnOpened(e); foreach (var s in _sessions) s.Start(); }
+    protected override void OnOpened(EventArgs e) { base.OnOpened(e); foreach (var s in _sessions) s.Start(); _pads?.Start(); }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -237,6 +250,7 @@ public sealed class PlayWindow : Window
     protected override async void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        _pads?.Dispose();
         foreach (var s in _sessions) await s.DisposeAsync();
     }
 }

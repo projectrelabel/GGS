@@ -13,6 +13,7 @@
           <RadioButton Classes="tool" GroupName="ArtTool" IsChecked="{Binding IsErase}" ToolTip.Tip="Back to entry 0 (E)">Erase</RadioButton>
         </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+          <ToggleButton Name="PreviousButton" Classes="quiet" IsChecked="{Binding SeesPrevious}" ToolTip.Tip="Show the picture before this one, faintly, to draw the next step of a movement (O)">Previous picture</ToggleButton>
           <Button Classes="icon quiet" Click="FlipAcross" ToolTip.Tip="Flip across (X)" AutomationProperties.Name="Flip across"><c:Icon Kind="FlipX" /></Button>
           <Button Classes="icon quiet" Click="FlipDown" ToolTip.Tip="Flip down (Y)" AutomationProperties.Name="Flip down"><c:Icon Kind="FlipY" /></Button>
           <Button Classes="icon quiet" Click="Clear" ToolTip.Tip="Clear the picture" AutomationProperties.Name="Clear the picture"><c:Icon Kind="Erase" /></Button>

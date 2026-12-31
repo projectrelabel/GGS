@@ -23,6 +23,8 @@ public sealed class AppSettings
     public string? LastVersion { get; set; }
     /// <summary>There were no settings yet, so nothing can be news.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool IsFirstRun { get; init; }
+    /// <summary>Show the picture before this one, faintly, while drawing.</summary>
+    public bool SeePrevious { get; set; }
     public bool ReferenceNoteSeen { get; set; }
     public List<string> Recent { get; set; } = [];
     public string? Layout { get; set; }

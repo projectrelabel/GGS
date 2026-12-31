@@ -20,10 +20,14 @@ public sealed partial class Studio : ObservableObject, IDisposable
     private Task _recoveryWrite = Task.CompletedTask;
     private CancellationTokenSource? _build;
     private readonly Func<ISoundStream?> _sound;
+    /// <summary>Listens to game controllers while a game is played.</summary>
+    public Func<IPads?> OpenPads { get; }
 
     /// <param name="sound">Where previews and games are heard. The computer's own sound output unless a test gives another.</param>
-    public Studio(AppSettings settings, Func<ISoundStream?>? sound = null, IUpdates? updates = null)
+    /// <param name="pads">Which game controllers to listen to. Those of this computer unless a test gives another.</param>
+    public Studio(AppSettings settings, Func<ISoundStream?>? sound = null, IUpdates? updates = null, Func<IPads?>? pads = null)
     {
+        OpenPads = pads ?? (() => new Pads());
         Settings = settings;
         _sound = sound ?? SoundOut.Open;
         Rooms = new RoomEditor(this);

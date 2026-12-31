@@ -206,7 +206,7 @@ public sealed partial class MainWindow : Window, IShell
     public void ShowPlayWindow(IReadOnlyList<PlaySession> sessions)
     {
         PlayWindow?.Close();
-        PlayWindow = new PlayWindow(sessions, Studio.StopPoints);
+        PlayWindow = new PlayWindow(sessions, Studio.StopPoints, Studio.OpenPads());
         PlayWindow.Closed += (sender, _) => { if (PlayWindow == sender) PlayWindow = null; };
         PlayWindow.Show(this);
     }

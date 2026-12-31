@@ -70,7 +70,44 @@ public sealed class ArtEditor(Studio studio) : ObservableObject
     public int Height => IsTiles ? 8 : Sprite?.FrameHeight ?? 16;
     public ImmutableArray<byte> Pixels => PixelsOf(_index);
     public ImmutableArray<byte> PixelsOf(int index) => Sprite is { } s ? s.Frames[index] : Set is { } t ? t.Tiles[index].Pixels : [.. new byte[Width * Height]];
-    public string CountText => IsTiles ? $"Tile {_index} of {Count}" : $"Frame {_index + 1} of {Count}";
+    public string CountText => (IsTiles ? $"Tile {_index} of {Count}" : $"Frame {_index + 1} of {Count}") + PreviousText;
+
+    // ---- The picture before this one
+
+    /// <summary>Whether the picture that comes before this one shows through, to draw the next step of a movement.</summary>
+    public bool SeesPrevious
+    {
+        get => studio.Settings.SeePrevious;
+        set { if (value == SeesPrevious) return; studio.Settings.SeePrevious = value; studio.Settings.Save(); Refresh(); }
+    }
+
+    /// <summary>
+    /// What the player sees just before this picture: the step before it in the animation, the last one before the first.
+    /// A frame that is in no step of the chosen animation follows the frame before it. Null when nothing comes before.
+    /// </summary>
+    public Cell? Previous
+    {
+        get
+        {
+            if (Set is { } set)
+            {
+                int first = Enumerable.Range(0, set.Tiles.Length).FirstOrDefault(i => set.Tiles[i].Frames > 1 && _index >= i && _index < i + set.Tiles[i].Frames, -1);
+                return first < 0 ? null : new(_index > first ? _index - 1 : first + set.Tiles[first].Frames - 1);
+            }
+            if (Sprite is null) return null;
+            var steps = Steps;
+            int at = _step < steps.Length && steps[_step].Index == _index ? _step : steps.IndexOf(steps.FirstOrDefault(c => c.Index == _index, new(-1)));
+            for (int back = 1; at >= 0 && back < steps.Length; back++)
+            {
+                // The canvas shows a mirrored step as it was drawn, so the one before it is turned the same way.
+                var (now, before) = (steps[at], steps[(at - back + steps.Length) % steps.Length]);
+                if (before.Index != _index) return new(before.Index, now.FlipX != before.FlipX, now.FlipY != before.FlipY);
+            }
+            return at < 0 && _index > 0 ? new(_index - 1) : null;
+        }
+    }
+    public ImmutableArray<byte> PreviousPixels => Previous is { } c ? c is { FlipX: false, FlipY: false } ? PixelsOf(c.Index) : TileConverter.Flip(PixelsOf(c.Index), Width, c.FlipX, c.FlipY) : [];
+    private string PreviousText => !SeesPrevious ? "" : Previous is { } c ? $", with {(IsTiles ? $"tile {c.Index}" : $"frame {c.Index + 1}")} behind it" : ", with nothing before it";
 
     // ---- Drawing
 

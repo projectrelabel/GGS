@@ -57,7 +57,9 @@ public sealed class ArtCanvas : ArtControl
     private (int X, int Y) _cursor, _anchor, _last;
     private bool _drawing, _inside, _keys, _boxFromKeys;
     private byte _colour;
-    private WriteableBitmap? _picture;
+    private WriteableBitmap? _picture, _previous;
+    /// <summary>How much of the picture before this one shows: under a sprite, or over a tile, which has no see-through parts.</summary>
+    private const double UnderSprite = 0.5, OverTile = 0.35;
 
     static ArtCanvas() => FocusableProperty.OverrideDefaultValue<ArtCanvas>(true);
     public ArtCanvas() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
@@ -88,7 +90,15 @@ public sealed class ArtCanvas : ArtControl
         if ((_drawing || _boxFromKeys) && IsShape) pixels = ArtEdit.Draw(pixels, w, Shape(editor.Tool, _anchor, _cursor), _colour);
         if (_picture?.PixelSize != new PixelSize(w, h)) _picture = Pictures.Create(w, h);
         Pictures.Fill(_picture!, Paint(editor, pixels.AsSpan()));
+        var before = editor.SeesPrevious ? editor.PreviousPixels : [];
+        if (before.Length > 0)
+        {
+            if (_previous?.PixelSize != new PixelSize(w, h)) _previous = Pictures.Create(w, h);
+            Pictures.Fill(_previous!, Paint(editor, before.AsSpan()));
+            if (editor.IsSprite) using (context.PushOpacity(UnderSprite)) DrawSharp(context, _previous!, area);
+        }
         DrawSharp(context, _picture!, area);
+        if (before.Length > 0 && editor.IsTiles) using (context.PushOpacity(OverTile)) DrawSharp(context, _previous!, area);
         if (Zoom >= 8)
         {
             var pen = new Pen(this.Token("Line"), 1);
@@ -200,6 +210,7 @@ public sealed class ArtCanvas : ArtControl
             case Key.E: editor.Tool = ArtTool.Erase; break;
             case Key.X: editor.Flip(across: true); break;
             case Key.Y: editor.Flip(across: false); break;
+            case Key.O: editor.SeesPrevious = !editor.SeesPrevious; break;
             case Key.OemOpenBrackets: editor.Colour = (byte)((editor.Colour + 15) % 16); break;
             case Key.OemCloseBrackets: editor.Colour = (byte)((editor.Colour + 1) % 16); break;
             case Key.OemComma: editor.Index--; break;
