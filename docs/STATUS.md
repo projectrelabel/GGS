@@ -104,15 +104,23 @@ Works, checked by tests that use the real window, and by tests that play the gam
 - Objects take hits, are pushed back, leave something behind, and come back or stay beaten, also in a saved game.
 - Followers find their way round walls and solid objects. Guards go back to their path. Shooters fire only with a clear line.
 - Three new parts for events: an object is beaten, any of a kind is beaten, and none of a kind are left.
+- Tiles that move through up to eight pictures, up to 16 in a set, at three speeds.
+- Scenes: events walk and turn the player and objects, and look at another part of a large room.
+- Eleven ready-made events. Each was added three times to a game that was not prepared for it, and built without a warning.
+- The engine spends less time in each frame on drawing, doorways and counts. Every room of both example games now runs at 97 of 100 frames or better on both consoles. Before, only the Game Gear was checked, and the Midway of Clockwork Fair ran at 89 on the Master System.
 - What events say is stored outside the space for code. That freed 2.4 KB in Clockwork Fair.
-- Clockwork Fair has a new ride, the Tin gallery, which uses all of these. It can still be finished on both consoles.
+- Clockwork Fair has a new ride, the Tin gallery, which uses all of these. Water and lamps now move, and the Midway has two scenes. It can still be finished on both consoles.
 
 Good to know:
-- Eight followers or guards run at full speed. With every ability at once, six do, seven lose under 5% and eight lose 15 to 18%.
+- Eight guards with every ability at once run at close to full speed.
 - At most two enemy shots fly at once, and one thing thrown by the player.
 - There is one attack in a game, not one for each weapon.
 - Enemies in games made before now find their way round walls too, once the games are built again.
 - The first build after a change to objects or settings takes longer than before: about 17 seconds in place of 12 for Clockwork Fair on the test machine. Changing words does not cause this.
+- Tiles that move stand still in the room editor and as decoration on a screen.
+- Walks in a scene go straight, also through walls.
+- Looking at a place does nothing where the whole room fits on the screen, as most rooms do on the Master System.
+- The kinds of object change their pictures one after another, a frame apart, and no longer all at once.
 - A project that uses the new settings does not open in an older GGS.
 - Not tried on a real console. The new sounds have not been judged by ear.
 

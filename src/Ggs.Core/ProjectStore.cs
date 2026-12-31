@@ -51,7 +51,7 @@ public static partial class ProjectStore
     private sealed record PlayerDto(string Sprite, string Room, int X, int Y);
     private sealed record PaletteDto(int Format, string[] GameGear, string[] MasterSystem);
     private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles);
-    private sealed record TileDto(string? Name = null, bool? Solid = null);
+    private sealed record TileDto(string? Name = null, bool? Solid = null, int? Pictures = null, Pace? Pace = null);
     private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations);
     private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedDto[]? Objects = null, Trigger[]? Triggers = null, MapPosition? Map = null, ReferenceDto? Reference = null, string? Music = null);
     private sealed record ReferenceDto(string Image, double Opacity, double Scale, double X, double Y, double[]? Crop = null, bool Visible = true, bool Locked = false, bool Snap = false, bool Under = false);
@@ -342,7 +342,7 @@ public static partial class ProjectStore
             int count = pictures.Length;
             while (count > Math.Max(1, d.Tiles.Length) && pictures[count - 1].All(v => v == 0)) count--;
             return new(d.Image, d.Palette, png.Width / 8,
-                [.. pictures.Take(count).Select((p, i) => new Tile(d.Tiles.ElementAtOrDefault(i)?.Name, d.Tiles.ElementAtOrDefault(i)?.Solid ?? false, p))]);
+                [.. pictures.Take(count).Select((p, i) => new Tile(d.Tiles.ElementAtOrDefault(i)?.Name, d.Tiles.ElementAtOrDefault(i)?.Solid ?? false, p) { Frames = d.Tiles.ElementAtOrDefault(i)?.Pictures ?? 1, Pace = d.Tiles.ElementAtOrDefault(i)?.Pace ?? Pace.Normal })]);
         }
 
         private Sprite? ToSprite(SpriteDto d, string file, ImmutableSortedDictionary<string, Palette> palettes)
@@ -548,9 +548,9 @@ public static partial class ProjectStore
         foreach (var (id, t) in project.Tilesets)
         {
             int described = t.Tiles.Length;
-            if (!t.Tiles[^1].Pixels.All(v => v == 0)) while (described > 0 && t.Tiles[described - 1] is { Name: null, Solid: false }) described--;
+            if (!t.Tiles[^1].Pixels.All(v => v == 0)) while (described > 0 && t.Tiles[described - 1] is { Name: null, Solid: false, Frames: 1 }) described--;
             Add($"tiles/{id}.json", new TilesetDto(f, t.Image, t.Palette,
-                [.. t.Tiles.Take(described).Select(x => new TileDto(x.Name, x.Solid ? true : null))]));
+                [.. t.Tiles.Take(described).Select(x => new TileDto(x.Name, x.Solid ? true : null, x.Frames > 1 ? x.Frames : null, x.Frames > 1 && x.Pace != Pace.Normal ? x.Pace : null))]));
             files[$"tiles/{t.Image}"] = DrawSheet([.. t.Tiles.Select(x => x.Pixels)], 8, 8, t.Columns, project.Palettes[t.Palette]);
         }
         foreach (var (id, sprite) in project.Sprites)

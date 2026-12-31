@@ -72,6 +72,13 @@ public sealed class TilePool(bool matchFlips)
         return cell;
     }
 
+    /// <summary>A place that nothing else shares, for a tile whose picture changes during the game.</summary>
+    public Cell AddApart(ImmutableArray<byte> pixels)
+    {
+        _tiles.Add(pixels);
+        return new(_tiles.Count - 1);
+    }
+
     public byte[] ToBytes() => [.. _tiles.SelectMany(t => TileConverter.ToPlanar(t.AsSpan()))];
 
     private static string Key(ImmutableArray<byte> pixels) => string.Create(pixels.Length, pixels, (s, p) =>

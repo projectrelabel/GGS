@@ -231,7 +231,7 @@ public sealed record ReadyKind(string Name, string About, ObjectKind Kind, strin
         return (project with { Objects = project.Objects.Add(id, kind) }, id);
     }
 
-    private static (Project, string) WithSound(Project project, string name)
+    internal static (Project Project, string Id) WithSound(Project project, string name)
     {
         string id = ProjectEdit.NewId(name, _ => false, "sound");
         return (project.Sounds.ContainsKey(id) ? project : project with { Sounds = project.Sounds.Add(id, SoundEffect.Starters.First(s => s.Name == name)) }, id);

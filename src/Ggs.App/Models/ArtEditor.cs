@@ -135,6 +135,30 @@ public sealed class ArtEditor(Studio studio) : ObservableObject
     }
     public bool TileSolid { get => Set?.Tiles[_index].Solid == true; set { int i = _index; if (Set is not null && value != TileSolid) studio.Edit("Change what blocks the player", p => p.EditTile(_set!, i, t => t with { Solid = value })); } }
 
+    // ---- Tiles that move
+
+    /// <summary>How many pictures the tile moves through, and where the one on the canvas comes from when it is one of them.</summary>
+    public int PictureCount => Set?.Tiles[_index].Frames ?? 1;
+    public bool IsMoving => PictureCount > 1;
+    public bool CanAddPicture => Set is { } set && PictureCount < Tile.MostFrames && (IsMoving || set.Tiles.Count(t => t.Frames > 1) < Tile.MostMoving);
+    public string MovingText => !IsMoving ? "Add a picture to make this tile move, as water or a lamp does."
+        : $"Moves through {PictureCount} pictures: tiles {_index} to {_index + PictureCount - 1}. Choose each one to draw it. Rooms use tile {_index}, and it moves everywhere at once.";
+    public static IReadOnlyList<string> PaceNames { get; } = ["Slow", "Normal", "Fast"];
+    public int TilePace { get => (int)(Set?.Tiles[_index].Pace ?? Pace.Normal); set { int i = _index; if (Set is not null && value is >= 0 and <= 2 && value != TilePace) studio.Edit("Change how fast the tile moves", p => p.EditTile(_set!, i, t => t with { Pace = (Pace)value })); } }
+    public void AddPicture()
+    {
+        if (!CanAddPicture) return;
+        int i = _index;
+        studio.Edit("Add a picture to the tile", p => ArtEdit.AddPicture(p, _set!, i));
+    }
+    public void RemovePicture()
+    {
+        if (!IsMoving) return;
+        int i = _index, last = _index + PictureCount - 1;
+        // Rooms may also use that picture as a tile of its own, and then it stays.
+        studio.Edit("Remove a picture from the tile", p => ArtEdit.CountUses(p, _set!, last) == 0 && p.Tilesets[_set!].Tiles[last].Name is null ? ArtEdit.RemoveTile(p, _set!, last) : p.EditTile(_set!, i, t => t with { Frames = t.Frames - 1 }));
+    }
+
     // ---- Animations
 
     private string[] AnimationIds => Sprite is { } s ? [.. UsualAnimations.Union(s.Animations.Keys)] : [];

@@ -340,7 +340,7 @@ public sealed class ArtPreview : ArtControl
     public ArtPreview()
     {
         (Width, Height) = (96, 96);
-        _timer = new(TimeSpan.FromMilliseconds(16 * 16), DispatcherPriority.Background, (_, _) => { _tick++; if (IsEffectivelyVisible && Editor is { IsSprite: true, Steps.Length: > 1 }) InvalidateVisual(); });
+        _timer = new(TimeSpan.FromMilliseconds(16 * 16), DispatcherPriority.Background, (_, _) => { _tick++; if (IsEffectivelyVisible && Editor is { IsSprite: true, Steps.Length: > 1 } or { IsMoving: true }) InvalidateVisual(); });
         _timer.Stop();
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); _timer.Start(); }
@@ -353,7 +353,8 @@ public sealed class ArtPreview : ArtControl
         using var clip = context.PushClip(new RoundedRect(area, 6));
         if (editor.IsTiles)
         {
-            var tile = Pictures.From(Paint(editor, editor.Pixels.AsSpan()), 8, 8);
+            int step = editor.TilePace switch { 0 => _tick / 2, 1 => _tick, _ => _tick * 2 } % editor.PictureCount;
+            var tile = Pictures.From(Paint(editor, editor.PixelsOf(Math.Min(editor.Index + step, editor.Count - 1)).AsSpan()), 8, 8);
             for (int i = 0; i < 16; i++) DrawSharp(context, tile, new(i % 4 * 24, i / 4 * 24, 24, 24));
             return;
         }

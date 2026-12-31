@@ -64,6 +64,28 @@ public sealed class EventEditor(Studio studio) : ObservableObject
 
     public void Add(string? room) => Create("New event", room, new(EventCatalogue.Find("room-starts")!.Create(), [], [EventCatalogue.Find("say")!.Create()]));
 
+    /// <summary>What a ready-made event put into the room, until something else is opened.</summary>
+    public string AddedNote { get; private set; } = "";
+    private string? _addedTo;
+
+    /// <summary>Adds an event that works at once, to the room that is open in Rooms.</summary>
+    public void AddReady(ReadyEvent ready)
+    {
+        string room = studio.Rooms.RoomId, id = "";
+        ImmutableArray<string> added = [];
+        if (!ready.Fits(studio.Project, room))
+        {
+            (AddedNote, _addedTo) = ($"\"{studio.Project.Rooms[room].Name}\" is full: a room holds at most {Validator.ObjectsPerRoom} objects. Take one out, or choose another room in Rooms.", SheetId);
+            Refresh();
+            return;
+        }
+        studio.Edit("Add a ready-made event", p => { (p, id, added) = ready.AddTo(p, room); return p; });
+        string things = string.Join(" and ", added.Select(a => $"\"{a}\""));
+        (AddedNote, _addedTo) = (added.IsEmpty ? "" : $"This added {things} to \"{studio.Project.Rooms[room].Name}\". Drag {(added.Length == 1 ? "it" : "them")} to the right place in Rooms.", id);
+        Open(id);
+    }
+    public bool ShowsAddedNote => AddedNote.Length > 0 && SheetId == _addedTo;
+
     /// <summary>An event that already says when it happens, made from something chosen in a room.</summary>
     public void AddFor(string room, string? thing, string? area)
     {
@@ -311,6 +333,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
             FieldType.Screen => [.. p.Cards.Select(c => (c.Key, c.Value.Title))],
             FieldType.Song => [.. p.Songs.Select(s => (s.Key, s.Value.Name))],
             FieldType.Button => [Same("1"), Same("2")],
+            FieldType.Way => [.. EventCatalogue.Ways.Select(Same)],
             FieldType.Speaker => [("", "nobody"), .. p.Speakers.Select(s => (s.Key, s.Value.Name)), (SomeoneNew, "someone new")],
             FieldType.Script => [.. EventCatalogue.FunctionsIn(p).Select(Same)],
             _ => [],
@@ -328,7 +351,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
             string Say(EventPart p) => EventCatalogue.Describe(
                 p["who"].Length > 0 && studio.Project.Speakers.TryGetValue(p["who"], out var who) ? p.With("who", who.Name)
                 : p.Is == "go-to" && studio.Project.Rooms.TryGetValue(p["room"], out var to) ? p.With("room", to.Name)
-                : p.Is == "player-touches-any" && studio.Project.Objects.TryGetValue(p["kind"], out var kind) ? p.With("kind", kind.Name)
+                : p["kind"].Length > 0 && studio.Project.Objects.TryGetValue(p["kind"], out var kind) ? p.With("kind", kind.Name)
                 : p.Is == "play-music" && studio.Project.Songs.TryGetValue(p["song"], out var song) ? p.With("song", song.Name)
                 : p.Is == "show-screen" && studio.Project.Cards.TryGetValue(p["screen"], out var card) ? p.With("screen", card.Title)
                 : p.Is == "play-sound" && studio.Project.Sounds.TryGetValue(p["sound"], out var sound) ? p.With("sound", sound.Name) : p);

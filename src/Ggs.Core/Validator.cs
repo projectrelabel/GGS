@@ -37,6 +37,15 @@ public static class Validator
         if (!project.Rooms.TryGetValue(s.Player.Room, out var start)) Error("GGS113", main, $"There is no room called \"{s.Player.Room}\" to start in.");
         else CheckArrival(main, "The player starts", start, s.Player.X, s.Player.Y);
 
+        foreach (var (id, set) in project.Tilesets)
+        {
+            for (int i = 0; i < set.Tiles.Length; i++)
+                if (set.Tiles[i].Frames is < 1 or > Tile.MostFrames || i + set.Tiles[i].Frames > set.Tiles.Length)
+                    Error("GGS177", $"tiles/{id}.json", $"{(set.Tiles[i].Name is { } called ? $"\"{called}\"" : $"Tile {i}")} moves through {set.Tiles[i].Frames} pictures; it must be from 1 to {Tile.MostFrames}, and that many tiles must come after it.", "Remove pictures from it in Sprites and tiles.");
+            if (set.Tiles.Count(t => t.Frames > 1) is > Tile.MostMoving and var moving)
+                Error("GGS178", $"tiles/{id}.json", $"{moving} tiles of \"{id}\" move; at most {Tile.MostMoving} can.", "Let some of them keep still.");
+        }
+
         foreach (var (id, kind) in project.Objects)
         {
             string file = $"objects/{id}.json";

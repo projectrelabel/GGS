@@ -434,6 +434,7 @@ public class DemoTests
         Assert.Contains(p.Speakers.Values, s => s is { Sprite: not null, Voice: not null });
         Assert.NotEqual(WordPace.Quick, p.WordPace);
         Assert.True(p.Fades);
+        Assert.Contains(p.Tilesets.Values.SelectMany(t => t.Tiles), t => t is { Frames: > 2 });
         Assert.NotEmpty(p.Scripts);
         Assert.Contains(p.Events.Values, e => e.Room is null);
         Assert.Empty(Enum.GetValues<Ggs.Core.Sound.SoundKind>().Except(p.Sounds.Values.Select(s => s.Kind)));
@@ -541,25 +542,56 @@ public class DemoTests
         await ScreenTests.LooksLikeAsync(game, ScreenPicture.Draw(p, "~2-arrival", target, false));
     }
 
+    /// <summary>With three springs, the picture goes to the shutter as it opens. The dancer crosses her stage the first time.</summary>
+    [Fact]
+    public async Task Clockwork_Fair_has_two_scenes()
+    {
+        var p = Support.LoadSample("clockwork-fair");
+        p = p with { Screens = p.Screens.Clear(), Variables = [.. p.Variables.Select(v => v.Name == "springs" ? v with { Start = 3 } : v.Name == "met-gate" ? v with { Start = 1 } : v)], Settings = p.Settings with { Player = p.Settings.Player with { Room = "midway", X = 14, Y = 10 } } };
+        await using var game = await Game.StartAsync(p, Target.GameGear);
+        async Task<byte> VariableAsync(string name) => (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_vars") + p.Variables.ToList().FindIndex(v => v.Name == name), 1))[0];
+        await game.Emulator.RunAsync(75);
+        await game.Emulator.RunAsync(110);
+        Assert.Equal(1, await VariableAsync("wheel-seen"));
+        for (int i = 0; i < 20; i++) { await game.Emulator.PressAsync(Keys.One, 3); await game.Emulator.RunAsync(20); }
+       
+        Assert.Equal((112, 80), ((await game.StateAsync()).X, (await game.StateAsync()).Y)); // back at the player, who has not moved
+
+        await game.Emulator.PressAsync(Keys.Up, 26);
+       
+        Assert.Equal(1, await VariableAsync("stage"));
+        await game.Emulator.RunAsync(80);
+        await game.Emulator.RunAsync(60);
+        int dancer = game.Symbol("_ggs_objects") + p.Rooms["midway"].Objects.ToList().FindIndex(o => o.Name == "Dancer") * 8;
+        Assert.Equal([120, 40], await game.Emulator.ReadRamAsync(dancer, 2));
+        Assert.Equal((120, 56, 1), ((await game.StateAsync()).X, (await game.StateAsync()).Y, (await game.StateAsync()).Facing)); // in front of the stage, looking up
+        int before = (await game.StateAsync()).Y;
+        await game.Emulator.PressAsync(Keys.Down, 8);
+        Assert.InRange((await game.StateAsync()).Y, before + 6, before + 8); // and the game goes on
+    }
+
     /// <summary>A frame that takes too long halves the speed of the game, and swallows quick presses.</summary>
     [Theory]
-    [InlineData("tidewick-annex")]
-    [InlineData("clockwork-fair")]
-    public async Task Every_room_keeps_up(string sample)
+    [InlineData("tidewick-annex", Target.GameGear)]
+    [InlineData("tidewick-annex", Target.MasterSystem)]
+    [InlineData("clockwork-fair", Target.GameGear)]
+    [InlineData("clockwork-fair", Target.MasterSystem)]
+    public async Task Every_room_keeps_up(string sample, Target target)
     {
         var project = Support.LoadSample(sample);
         project = project with { Screens = project.Screens.Clear() };
-        await Task.WhenAll(project.Rooms.Keys.Select(async room =>
+        var slow = await Task.WhenAll(project.Rooms.Keys.Select(async room =>
         {
             var at = project.Rooms.Values.SelectMany(r => r.Exits).FirstOrDefault(e => e.To == room);
             var player = project.Settings.Player;
             if (at is not null) player = player with { Room = room, X = at.ToX, Y = at.ToY };
-            await using var game = await Game.StartAsync(project with { Settings = project.Settings with { Player = player } }, Target.GameGear);
+            await using var game = await Game.StartAsync(project with { Settings = project.Settings with { Player = player } }, target);
             for (int i = 0; i < 12; i++) { await game.Emulator.PressAsync(Keys.One, 4); await game.Emulator.RunAsync(16); }
             int before = (await game.StateAsync()).Ticks;
             await game.Emulator.RunAsync(100);
-            var after = await game.StateAsync();
-            Assert.True((byte)(after.Ticks - before) >= 97, $"{room}: {(byte)(after.Ticks - before)} of 100 frames");
+            int frames = (byte)((await game.StateAsync()).Ticks - before);
+            return frames >= 97 ? null : $"{room}: {frames} of 100 frames";
         }));
+        Assert.Empty(slow.OfType<string>());
     }
 }

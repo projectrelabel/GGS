@@ -69,7 +69,18 @@ public sealed record Tileset(string Image, string Palette, int Columns, Immutabl
 }
 
 /// <summary>Pixels are 64 palette indexes, row by row.</summary>
-public sealed record Tile(string? Name, bool Solid, ImmutableArray<byte> Pixels);
+public sealed record Tile(string? Name, bool Solid, ImmutableArray<byte> Pixels)
+{
+    /// <summary>How many pictures it moves through: its own, and those of the tiles that come after it in the set. 1 for a tile that keeps still.</summary>
+    public int Frames { get; init; } = 1;
+    /// <summary>How fast the pictures change.</summary>
+    public Pace Pace { get; init; } = Pace.Normal;
+    public const int MostFrames = 8;
+    /// <summary>The moving tiles that one set can have.</summary>
+    public const int MostMoving = 16;
+    /// <summary>How many frames of the game each picture stays.</summary>
+    public static int Stay(Pace pace) => pace switch { Pace.Slow => 32, Pace.Fast => 8, _ => 16 };
+}
 
 public sealed record Sprite(
     string Image, string Palette, int FrameWidth, int FrameHeight,

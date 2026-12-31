@@ -61,8 +61,29 @@ public static class ArtEdit
     {
         var set = project.Tilesets[id];
         if (set.Tiles.Length == 1) return project;
-        Cell Moved(Cell c) => c.Index == index ? default : c.Index > index ? c with { Index = c.Index - 1 } : c;
-        var next = set with { Tiles = set.Tiles.RemoveAt(index) };
+        // A tile that moved through the picture has one less to move through.
+        var next = set with { Tiles = [.. set.Tiles.Select((t, i) => i < index && i + t.Frames > index ? t with { Frames = t.Frames - 1 } : t).Where((_, i) => i != index)] };
+        return Renumber(project, id, next, i => i == index ? null : i > index ? i - 1 : i);
+    }
+
+    /// <summary>One more picture for a tile that moves, to begin with a copy of its last. It goes right after the others.</summary>
+    public static Project AddPicture(Project project, string id, int index)
+    {
+        var set = project.Tilesets[id];
+        var tile = set.Tiles[index];
+        int at = Math.Min(index + tile.Frames, set.Tiles.Length);
+        if (tile.Frames >= Tile.MostFrames) return project;
+        var tiles = set.Tiles.Select((t, i) => i == index || i < at && i + t.Frames > at ? t with { Frames = Math.Min(Tile.MostFrames, t.Frames + 1) } : t).ToList();
+        tiles.Insert(at, new(null, tile.Solid, set.Tiles[at - 1].Pixels));
+        return Renumber(project, id, set with { Tiles = [.. tiles] }, i => i >= at ? i + 1 : i);
+    }
+
+    /// <summary>Changes a set, and everything that points at its tiles by their number.</summary>
+    /// <param name="to">The new number of a tile, or null if it is gone.</param>
+    private static Project Renumber(Project project, string id, Tileset next, Func<int, int?> to)
+    {
+        var set = project.Tilesets[id];
+        Cell Moved(Cell c) => to(c.Index) is { } n ? c with { Index = n } : default;
         string Written(string text)
         {
             if (ProjectStore.FindTile(set, text) is not { } cell) return text;
@@ -75,7 +96,7 @@ public static class ArtEdit
             Rooms = project.Rooms.SetItems(project.Rooms.Where(r => r.Value.Tileset == id).Select(r => KeyValuePair.Create(r.Key, r.Value with
             {
                 Tiles = [.. r.Value.Tiles.Select(Moved)],
-                Legend = r.Value.Legend.Where(l => l.Value.Index != index).ToImmutableDictionary(l => l.Key, l => Moved(l.Value)),
+                Legend = r.Value.Legend.Where(l => to(l.Value.Index) is not null).ToImmutableDictionary(l => l.Key, l => Moved(l.Value)),
             }))),
             Events = EditSetTiles(project, id, Written),
         };

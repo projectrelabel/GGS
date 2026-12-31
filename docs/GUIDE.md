@@ -145,6 +145,16 @@ The two consoles have different colours: 4096 on the Game Gear and 64 on the Mas
 
 **Import a picture** turns a PNG into tiles or a sprite. You see the result before anything changes.
 
+### Tiles that move
+
+Water, lamps and flags can move through up to eight pictures.
+
+1. Choose the tile, and under **Movement** on the right choose **Add a picture**. The new picture is a copy, right after the tile.
+2. Choose the new picture and draw the change. Add more the same way.
+3. Choose the first one again to set how fast it goes: slow, normal or fast. The preview shows it moving.
+
+Paint rooms with the first tile. It moves wherever it is used, all at the same time. Up to 16 tiles in a set can move. In Rooms, and as decoration on a screen, they stand still.
+
 ## Port a screenshot
 
 **Port a screenshot** in the project menu (Ctrl+P) brings the artwork of a game to the Game Gear or Master System. Use your own game, or one you have permission to adapt, because the artwork becomes part of yours.
@@ -173,6 +183,20 @@ An event is a list of rules. Each rule says when something happens, what must be
 - **Then** is done in order: show words, change a tile, hide an object, play a sound, go to a room, save the game.
 
 A variable is a number from 0 to 255 that the game remembers. Use one for things like "how many plates are pressed".
+
+### Ready-made events
+
+**Ready-made event** adds one that works at once to the room that is open in Rooms: a sign, someone to talk to, something hidden, a shop, a switch or a fight that opens a gate, a place to heal or to save, the end of the game, and more. It brings the areas, objects and variables it needs. A line at the top says what was added, so you can drag it to the right place in Rooms. Then change the words, or anything else.
+
+### Scenes
+
+These actions make a short scene. The player cannot move until the event ends.
+
+- **Walk an object somewhere** and **Walk the player somewhere** go across first, then up or down. Walls do not stop them, so choose a clear way.
+- **Turn an object** and **Turn the player** make them face a direction.
+- **Look at a place** moves the picture to another part of a room that is larger than the screen. The Master System shows nearly all of a room at once, so little or nothing moves there. It goes back to the player at the end of the rule, or earlier with **Look back at the player**.
+
+To play a scene only once, make a variable for it. Under If, ask that it is 0, and make setting it to 1 the first action.
 
 ### People who speak
 
@@ -246,7 +270,7 @@ The welcome screen opens your own copy of two finished games.
 **Clockwork Fair** uses every kind of event, movement, sound and screen in this guide at least once. Look here to see how something is done:
 
 - **Fair gate**: a story page at the start, a bear that wanders and answers questions, a coin that comes back, saving and loading, chance, lamps that blink on a timer, and a picture to draw over.
-- **Midway**: a room larger than the screen, locked doors, music that changes in one area, a cannon and a boat that move the player, and a hedge that can be walked through. The sign by the pond opens a list of rides, with a star and a lock.
+- **Midway**: a room larger than the screen, locked doors, music that changes in one area, a cannon and a boat that move the player, and a hedge that can be walked through. The sign by the pond opens a list of rides, with a star and a lock. The water moves, the dancer crosses her stage the first time you come near, and with three springs the picture goes to the shutter of the big wheel as it opens.
 - **Workshop**: parcels to push onto plates, a lever that puts them back, and a button that asks before it ends the game.
 - **Ghost train**: a soldier on a path, a ghost that follows the player, and a lever that stops a cart.
 - **Tin gallery**, west of the workshop: a mallet to swing, ducks that leave coins, a guard, a toy cannon that shoots, and a prize for the last duck.

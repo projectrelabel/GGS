@@ -72,11 +72,12 @@ public static class Budget
         var open = Open(project, room);
         foreach (var o in room.Objects)
             foreach (int y in Rows(project, room, o, open)) rows[y] += 2;
+        var led = LedThrough(project, room);
         for (int y = 0; y < room.Height; y++)
         {
             // Only the lower half of the player is stopped by walls.
             bool walks = Enumerable.Range(0, room.Width).Any(x => open[y * room.Width + x] || y + 1 < room.Height && open[(y + 1) * room.Width + x]);
-            if (walks) rows[y] += 2;
+            if (walks || led.Contains(y)) rows[y] += 2;
         }
         if (project.Hud.Length > 0)
         {
@@ -105,9 +106,30 @@ public static class Budget
         return open;
     }
 
+    /// <summary>
+    /// The rows that events can walk the player through, also where there are walls. If walking into an area or
+    /// searching it is what starts the event, the player cannot come from further away than that.
+    /// </summary>
+    private static HashSet<int> LedThrough(Project project, Room room)
+    {
+        var rows = new HashSet<int>();
+        foreach (var rule in RulesIn(project, room))
+        {
+            var to = rule.Then.Where(p => p.Is == "walk-player").Select(p => p.Number("y")).ToList();
+            if (to.Count == 0) continue;
+            var from = rule.When.Is is "player-enters" or "player-searches" && !rule.Then.Any(p => p.Is == "script") ? room.Triggers.FirstOrDefault(t => t.Name == rule.When["trigger"]) : null;
+            // The player stands on an area with the feet, which are lower than where a picture begins.
+            int top = from is null ? 0 : Math.Min(from.Y - 1, to.Min()), bottom = from is null ? room.Height - 1 : Math.Max(from.Y + from.Height, to.Max() + 1);
+            for (int y = Math.Max(0, top); y <= bottom && y < room.Height; y++) rows.Add(y);
+        }
+        return rows;
+    }
+
+    private static IEnumerable<EventRule> RulesIn(Project project, Room room) =>
+        project.Events.Values.Where(e => e.Room is not { } id || project.Rooms.TryGetValue(id, out var r) && ReferenceEquals(r, room)).SelectMany(e => e.Rules);
+
     /// <summary>What events can do while this room is open.</summary>
-    private static IEnumerable<EventPart> PartsIn(Project project, Room room) =>
-        project.Events.Values.Where(e => e.Room is not { } id || project.Rooms.TryGetValue(id, out var r) && ReferenceEquals(r, room)).SelectMany(e => e.Rules).SelectMany(r => r.Then);
+    private static IEnumerable<EventPart> PartsIn(Project project, Room room) => RulesIn(project, room).SelectMany(r => r.Then);
 
     /// <summary>A kind, and what is left when it is beaten, and so on.</summary>
     private static List<ObjectKind> Becomes(Project project, string id)
@@ -119,6 +141,15 @@ public static class Budget
 
     /// <summary>The rows of tiles that an object covers in any place it can be.</summary>
     private static HashSet<int> Rows(Project project, Room room, PlacedObject o, bool[] open)
+    {
+        var rows = RowsAlone(project, room, o, open);
+        // An event can walk it from anywhere it may be, straight through walls.
+        var led = PartsIn(project, room).Where(p => p.Is == "walk-object" && p["object"] == o.Name).Select(p => p.Number("y")).ToList();
+        if (led.Count == 0) return rows;
+        int top = Math.Min(led.Min(), rows.Min()), bottom = Math.Max(led.Max() + 1, rows.Max());
+        return [.. Enumerable.Range(top, Math.Min(room.Height, bottom + 1) - top)];
+    }
+    private static HashSet<int> RowsAlone(Project project, Room room, PlacedObject o, bool[] open)
     {
         var kinds = Becomes(project, o.Kind);
         var starts = new List<(int X, int Y)> { (o.X, o.Y) };

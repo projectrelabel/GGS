@@ -41,6 +41,8 @@
     "keys": 0,
     "mallet": 0,
     "ducks-won": 0,
+    "stage": 0,
+    "wheel-seen": 0,
     "met-gallery": 0,
     "met-gate": 0,
     "met-bolt": 0,

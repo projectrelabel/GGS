@@ -37,6 +37,74 @@
           "variable": "springs",
           "compare": "at least",
           "value": "3"
+        },
+        {
+          "is": "variable-is",
+          "variable": "wheel-seen",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "wheel-seen",
+          "value": "1"
+        },
+        {
+          "is": "look-at",
+          "x": "29",
+          "y": "22"
+        },
+        {
+          "is": "wait",
+          "tenths": "8"
+        },
+        {
+          "is": "set-tile",
+          "x": "31",
+          "y": "21",
+          "tile": "path"
+        },
+        {
+          "is": "set-tile",
+          "x": "31",
+          "y": "22",
+          "tile": "path"
+        },
+        {
+          "is": "play-sound",
+          "sound": "door"
+        },
+        {
+          "is": "wait",
+          "tenths": "8"
+        },
+        {
+          "is": "say",
+          "text": "There goes the shutter! The way to the big wheel is clear."
+        },
+        {
+          "is": "look-back"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "springs",
+          "compare": "at least",
+          "value": "3"
+        },
+        {
+          "is": "variable-is",
+          "variable": "wheel-seen",
+          "compare": "equal to",
+          "value": "0"
         }
       ]
     },
@@ -53,6 +121,59 @@
         {
           "is": "play-music",
           "song": "parade"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-enters",
+        "trigger": "Stage"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "stage",
+          "value": "1"
+        },
+        {
+          "is": "walk-player",
+          "x": "15",
+          "y": "7"
+        },
+        {
+          "is": "turn-player",
+          "way": "up"
+        },
+        {
+          "is": "walk-object",
+          "object": "Dancer",
+          "x": "17",
+          "y": "5"
+        },
+        {
+          "is": "walk-object",
+          "object": "Dancer",
+          "x": "13",
+          "y": "5"
+        },
+        {
+          "is": "walk-object",
+          "object": "Dancer",
+          "x": "15",
+          "y": "5"
+        },
+        {
+          "is": "turn-object",
+          "object": "Dancer",
+          "way": "down"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "stage",
+          "compare": "equal to",
+          "value": "0"
         }
       ]
     },

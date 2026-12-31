@@ -71,6 +71,11 @@
     },
     {
       "name": "bulb-lit",
+      "solid": true,
+      "pictures": 2,
+      "pace": "normal"
+    },
+    {
       "solid": true
     },
     {

@@ -58,6 +58,16 @@
           <ComboBox ItemsSource="{Binding AnimationNames}" SelectedIndex="{Binding AnimationIndex}" AutomationProperties.Name="Animation" />
         </StackPanel>
       </Grid>
+      <c:Fold Header="Movement" Key="art-moving" IsVisible="{Binding IsTiles}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding MovingText}" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Click="AddPicture" IsEnabled="{Binding CanAddPicture}">Add a picture</Button>
+          <Button Click="RemovePicture" IsVisible="{Binding IsMoving}">Remove the last</Button>
+        </WrapPanel>
+        <ComboBox ItemsSource="{x:Static m:ArtEditor.PaceNames}" SelectedIndex="{Binding TilePace}" IsVisible="{Binding IsMoving}" AutomationProperties.Name="How fast the tile moves" />
+      </StackPanel>
+      </c:Fold>
       <StackPanel Spacing="8" IsVisible="{Binding IsSprite}">
         <c:ArtSheet Name="Steps" Steps="True" Size="32" IsVisible="{Binding HasSteps}" AutomationProperties.Name="Steps of the animation" />
         <WrapPanel ItemSpacing="8" LineSpacing="8">

@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Ggs.App.Controls;
 using Ggs.App.Models;
 using Ggs.Core;
+using Ggs.Core.Editing;
 using Ursa.Controls;
 using Dir = Avalonia.Layout.Orientation;
 
@@ -24,6 +25,7 @@ public sealed partial class EventsView : UserControl
 {
     private readonly StackPanel _rules = new() { Spacing = 12 };
     private readonly StackPanel _problems = new() { Spacing = 8 };
+    private readonly TextBlock _added = new() { Name = "AddedNote", Classes = { "body" }, TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly List<Action> _updates = [];
     private readonly Avalonia.Controls.TextBox _name = new() { Name = "EventName", MaxLength = 40, Width = 220 };
     private readonly Avalonia.Controls.ComboBox _room = new() { Width = 180, HorizontalAlignment = HorizontalAlignment.Left };
@@ -53,7 +55,7 @@ public sealed partial class EventsView : UserControl
             },
         };
         DockPanel.SetDock(bar, Avalonia.Controls.Dock.Top);
-        _full = new DockPanel { Children = { bar, new ScrollViewer { Content = new StackPanel { Margin = new(16), Spacing = 12, Children = { _rules, addRule, _problems } } } } };
+        _full = new DockPanel { Children = { bar, new ScrollViewer { Content = new StackPanel { Margin = new(16), Spacing = 12, Children = { _added, _rules, addRule, _problems } } } } };
         var first = new Button { Content = "Make an event", Classes = { "primary" }, HorizontalAlignment = HorizontalAlignment.Left };
         first.Click += (_, _) => _editor?.Add(_editor.Studio.Rooms.RoomId);
         _empty = new StackPanel
@@ -63,7 +65,7 @@ public sealed partial class EventsView : UserControl
             {
                 new TextBlock { Classes = { "heading" }, Text = "Make things happen" },
                 new TextBlock { Classes = { "body" }, TextWrapping = TextWrapping.Wrap, Text = "An event says when something happens, what must be true, and what to do. For example: when the crate moves onto the plate, open the door." },
-                first,
+                new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { first, ReadyButton(() => _editor) } },
             },
         };
         Content = new Panel { Children = { _full, _empty } };
@@ -84,12 +86,27 @@ public sealed partial class EventsView : UserControl
         if (change.Property == IsVisibleProperty && IsVisible) Show();
     }
 
+    /// <summary>A button that offers events which work as soon as they are added.</summary>
+    internal static Button ReadyButton(Func<EventEditor?> editor)
+    {
+        var menu = new MenuFlyout();
+        foreach (var ready in ReadyEvent.All)
+        {
+            var item = new MenuItem { Header = new StackPanel { Spacing = 2, Margin = new(0, 4), Children = { new TextBlock { Text = ready.Name }, new TextBlock { Text = ready.About, Classes = { "muted" } } } } };
+            AutomationProperties.SetName(item, ready.Name);
+            item.Click += (_, _) => editor()?.AddReady(ready);
+            menu.Items.Add(item);
+        }
+        return new Button { Content = "Ready-made event", Flyout = menu };
+    }
+
     private void Show()
     {
         if (_editor is null || !IsVisible) return;
         _updating = true;
         try
         {
+            (_added.IsVisible, _added.Text) = (_editor.ShowsAddedNote, _editor.AddedNote);
             (_full.IsVisible, _empty.IsVisible) = (_editor.HasSheet, _editor.HasNoSheet);
             if (_editor.Sheet is not { } sheet) { _shape = ""; return; }
             Set(_name, _editor.SheetName);
@@ -251,6 +268,8 @@ public sealed class EventsSide : UserControl
         _list.SelectionChanged += (_, _) => { if (!_updating && _editor is not null) _editor.SheetIndex = _list.SelectedIndex; };
         var add = new Button { Content = "New event", HorizontalAlignment = HorizontalAlignment.Stretch };
         add.Click += (_, _) => _editor?.Add(_editor.Studio.Rooms.RoomId);
+        var ready = EventsView.ReadyButton(() => _editor);
+        ready.HorizontalAlignment = HorizontalAlignment.Stretch;
         var addVariable = new Button { Content = "Add a variable", HorizontalAlignment = HorizontalAlignment.Stretch };
         addVariable.Click += (_, _) => _editor?.AddVariable();
         _addPerson.Click += (_, _) => _editor?.AddPerson();
@@ -271,7 +290,7 @@ public sealed class EventsSide : UserControl
                         Spacing = 16,
                         Children =
                         {
-                            new StackPanel { Spacing = 8, Children = { _list, add } },
+                            new StackPanel { Spacing = 8, Children = { _list, add, ready } },
                             new Fold { Header = "People who speak", Key = "events-people", Content = new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = "A name over the words, and if you like a picture beside them and a sound while they appear." }, _people, _addPerson } } },
                             new Fold { Header = "Variables", Key = "events-variables", Content = new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = "Numbers the game remembers, from 0 to 255. The box is where each one starts." }, _variables, addVariable } } },
                         },

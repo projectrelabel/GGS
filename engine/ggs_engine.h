@@ -71,12 +71,21 @@ typedef struct {
 } ggs_object;
 
 typedef struct {
+  unsigned char tile, count;
+  unsigned char pace;           /* 0 slow, 1 normal, 2 fast */
+  const unsigned char *pictures;
+} ggs_moving;
+
+typedef struct {
   unsigned char bank;
   const unsigned char *tiles;
   unsigned int tile_bytes;
   const void *palette;
   unsigned char dark, light;    /* palette entries for the words box */
   unsigned char behind;         /* and the entry of the sprites' palette nearest to it, for portraits */
+  unsigned char moving_count;   /* tiles whose pictures change */
+  unsigned char moving_bank;
+  const ggs_moving *moving;
 } ggs_tileset;
 
 typedef struct {
@@ -194,6 +203,11 @@ unsigned char ggs_is_solid(unsigned char x, unsigned char y);   /* a tile that s
 void ggs_move_object(unsigned char object, unsigned char x, unsigned char y);
 void ggs_show_object(unsigned char object, unsigned char shown);
 void ggs_let_object_move(unsigned char object, unsigned char moves);
+/* These end when the walk does. It goes across first, then up or down, and nothing stops it. */
+void ggs_walk_object(unsigned char object, unsigned char x, unsigned char y);
+void ggs_walk_player(unsigned char x, unsigned char y);
+void ggs_look_at(unsigned char x, unsigned char y);   /* moves the picture in a large room, until ggs_look_back */
+void ggs_look_back(void);
 void ggs_go_to(unsigned char room, unsigned char x, unsigned char y);
 void ggs_restart_room(void);
 /* Shows a chapter screen, using the CARD_ names, and then goes on where the game was. Returns 1 if the

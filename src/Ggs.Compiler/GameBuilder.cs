@@ -34,6 +34,9 @@ public sealed record BuildResult(Target Target, ImmutableArray<Diagnostic> Diagn
 /// <summary>Turns a project into a ROM. It works on an immutable project, so editing can carry on during a build.</summary>
 public sealed partial class GameBuilder(Toolchain tools)
 {
+    /// <summary>Where compiled files are kept, if not in the work folder. They are named after everything that went into them, so any number of projects can share one.</summary>
+    public string? CacheFolder { get; init; }
+
     /// <param name="workFolder">Holds generated C, objects and the compile cache. Safe to delete.</param>
     public async Task<BuildResult> BuildAsync(Project project, Target target, string workFolder, IProgress<string>? progress = null, CancellationToken cancel = default)
     {
@@ -64,7 +67,7 @@ public sealed partial class GameBuilder(Toolchain tools)
             var perUnit = new List<Diagnostic>[units.Count];
             string headers = string.Join('\0', sources.Where(s => !s.Key.EndsWith(".c", StringComparison.Ordinal)).Select(s => s.Key + s.Value));
             await Parallel.ForAsync(0, units.Count, cancel, async (i, token) =>
-                perUnit[i] = await CompileAsync(folder, Path.Combine(workFolder, "cache"), units[i], sources[units[i]], headers, target, token));
+                perUnit[i] = await CompileAsync(folder, CacheFolder ?? Path.Combine(workFolder, "cache"), units[i], sources[units[i]], headers, target, token));
             problems.AddRange(perUnit.SelectMany(p => p));
             if (problems.HasErrors()) return Failed();
 
@@ -115,7 +118,14 @@ public sealed partial class GameBuilder(Toolchain tools)
         var problems = SdccOutput.Parse(result.Output);
         if (result.ExitCode != 0 && !problems.HasErrors())
             problems.Add(new(Severity.Error, "GGS231", $"The compiler stopped: {result.Output.Trim()}", unit));
-        if (problems.Count == 0) ProjectStore.WriteAtomic(saved, await File.ReadAllBytesAsync(output, cancel)); // warnings must appear every time
+        if (problems.Count == 0) // warnings must appear every time
+        {
+            // Under a name of its own first, because another build may be saving the same file.
+            Directory.CreateDirectory(cache);
+            string temp = Path.Combine(cache, Path.GetRandomFileName());
+            File.Copy(output, temp, true);
+            File.Move(temp, saved, overwrite: true);
+        }
         return problems;
     }
 }

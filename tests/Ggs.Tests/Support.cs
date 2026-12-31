@@ -8,6 +8,8 @@ namespace Ggs.Tests;
 internal static class Support
 {
     public static string Repository { get; } = FindRepository();
+    /// <summary>Compiling the engine takes many seconds, and most tests need the same one.</summary>
+    public static string CompileCache { get; } = Path.Combine(Path.GetTempPath(), "ggs-test-cache");
     public static string Sample(string name) => Path.Combine(Repository, "samples", name);
 
     private static string FindRepository()

@@ -28,6 +28,8 @@ public sealed partial class ArtInspector : UserControl
     private void Show() { if (_art is not null && !TileName.IsKeyboardFocusWithin) TileName.Text = _art.TileName; }
     private void Match(object? sender, RoutedEventArgs e) => _art?.MatchMasterSystem();
     private void AddStep(object? sender, RoutedEventArgs e) => _art?.AddStep();
+    private void AddPicture(object? sender, RoutedEventArgs e) => _art?.AddPicture();
+    private void RemovePicture(object? sender, RoutedEventArgs e) => _art?.RemovePicture();
     private void MirrorStep(object? sender, RoutedEventArgs e) => _art?.MirrorStep();
     private void RemoveStep(object? sender, RoutedEventArgs e) => _art?.RemoveStep();
     private async void DeleteArt(object? sender, RoutedEventArgs e) { if (_art is not null) await _art.DeleteArtAsync(); }

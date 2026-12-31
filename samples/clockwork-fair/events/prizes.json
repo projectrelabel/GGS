@@ -19,6 +19,14 @@
           "variable": "wheel-open",
           "value": "1"
         }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "wheel-open",
+          "compare": "equal to",
+          "value": "0"
+        }
       ]
     },
     {

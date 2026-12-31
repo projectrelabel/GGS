@@ -292,7 +292,7 @@ public class FightTests
     }
 
     [Theory]
-    [InlineData(6, true)]   // each with everything there is
+    [InlineData(8, true)]   // each with everything there is
     [InlineData(8, false)]
     public async Task Many_clever_enemies_keep_up(int count, bool everything)
     {

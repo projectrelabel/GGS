@@ -31,7 +31,7 @@ internal sealed class Game(EmulatorSession emulator, BuildResult build) : IAsync
         if (!known.TryGetValue(target, out var result))
         {
             using var folder = new TempFolder();
-            known[target] = result = await new GameBuilder(tools).BuildAsync(project, target, folder.Path);
+            known[target] = result = await new GameBuilder(tools) { CacheFolder = Support.CompileCache }.BuildAsync(project, target, folder.Path);
         }
         Assert.Empty(result.Diagnostics);
         var game = new Game(await EmulatorSession.StartAsync(result.Rom!, target), result);

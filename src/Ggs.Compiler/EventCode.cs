@@ -16,6 +16,7 @@ public static class EventCode
         var enter = new StringBuilder();
         var frame = new StringBuilder();
         int edges = 0, timers = 0;
+        bool looks = project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Any(p => p.Is == "look-at"); // without one there is nothing to look back from
 
         foreach (var (id, sheet) in project.Events)
         {
@@ -23,6 +24,7 @@ public static class EventCode
             var enterHere = new StringBuilder();
             var frameHere = new StringBuilder();
             string pad = room is null ? "  " : "    ";
+            string? tested = null; // by the rule before
             for (int i = 0; i < sheet.Rules.Length; i++)
             {
                 var rule = sheet.Rules[i];
@@ -30,15 +32,24 @@ public static class EventCode
                 functions.Append($"\n/* {Comment(sheet.Name)}, rule {i + 1}: when {Comment(EventCatalogue.Describe(rule.When))} */\nvoid {name}(void) {{\n");
                 foreach (var part in rule.If) functions.Append($"  if (!({Condition(part)})) return;  /* if {Comment(EventCatalogue.Describe(part))} */\n");
                 Steps(rule.Then);
+                // The player has to be in sight again when the game goes on.
+                if (rule.Then.Any(p => p.Is == "look-at") && rule.Then[^1].Is != "look-back") functions.Append("  if (!ggs_leaving) ggs_look_back();\n");
                 functions.Append("}\n");
 
                 var when = rule.When;
                 void Edge(string now, bool rising)
                 {
-                    frameHere.Append($"{pad}now = {now};\n{pad}if (now != was[{edges}]) {{\n{pad}  was[{edges++}] = now;\n");
+                    // Rules about the same thing are often next to each other. It is looked at once for all of them.
+                    if (now == tested) frameHere.Length -= pad.Length + 2;
+                    else frameHere.Append($"{pad}now = {now};\n{pad}if (now != was[{edges}]) {{\n{pad}  was[{edges++}] = now;\n");
+                    tested = now;
                     frameHere.Append($"{pad}  if ({(rising ? "now" : "!now")}) {name}();\n{pad}  if (ggs_leaving) return;\n{pad}}}\n");
                 }
-                void If(string test) => frameHere.Append($"{pad}if ({test}) {{\n{pad}  {name}();\n{pad}  if (ggs_leaving) return;\n{pad}}}\n");
+                void If(string test)
+                {
+                    tested = null;
+                    frameHere.Append($"{pad}if ({test}) {{\n{pad}  {name}();\n{pad}  if (ggs_leaving) return;\n{pad}}}\n");
+                }
                 switch (when.Is)
                 {
                     case "room-starts": enterHere.Append($"{pad}{name}();\n{pad}if (ggs_leaving) return;\n"); break;
@@ -56,6 +67,7 @@ public static class EventCode
                     case "player-searches": If($"(ggs_pressed & GGS_BUTTON_1) && ggs_player_in({Area(when)})"); break;
                     case "button": If($"ggs_pressed & GGS_BUTTON_{when["button"]}"); break;
                     case "timer":
+                        tested = null;
                         frameHere.Append($"{pad}if (++timer[{timers}] == {when.Number("seconds") * 60}) {{\n{pad}  timer[{timers++}] = 0;\n{pad}  {name}();\n{pad}  if (ggs_leaving) return;\n{pad}}}\n");
                         break;
                     default: throw new InvalidOperationException($"No code for the event \"{when.Is}\".");
@@ -115,6 +127,12 @@ public static class EventCode
                 "show-object" => $"  ggs_show_object({Object(p)}, 1);  /* {Comment(p["object"])} */\n",
                 "stop-object" => $"  ggs_let_object_move({Object(p)}, 0);  /* {Comment(p["object"])} */\n",
                 "start-object" => $"  ggs_let_object_move({Object(p)}, 1);  /* {Comment(p["object"])} */\n",
+                "walk-object" => $"  ggs_walk_object({Object(p)}, {p.Number("x")}, {p.Number("y")});  /* {Comment(p["object"])} */\n",
+                "turn-object" => $"  ggs_objects[{Object(p)}].way = {EventCatalogue.Ways.IndexOf(p["way"])};  /* {Comment(p["object"])}, {p["way"]} */\n",
+                "walk-player" => $"  ggs_walk_player({p.Number("x")}, {p.Number("y")});\n",
+                "turn-player" => $"  ggs_state.facing = {EventCatalogue.Ways.IndexOf(p["way"])};  /* {p["way"]} */\n",
+                "look-at" => $"  ggs_look_at({p.Number("x")}, {p.Number("y")});\n",
+                "look-back" => looks ? "  ggs_look_back();\n" : "",
                 "game-over" => "  ggs_end_game();\n",
                 "ending" => "  ggs_show_ending();\n",
                 "title" => "  ggs_show_title();\n",

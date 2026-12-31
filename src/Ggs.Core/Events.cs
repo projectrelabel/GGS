@@ -27,7 +27,7 @@ public sealed record EventRule(EventPart When, ImmutableArray<EventPart> If, Imm
 public sealed record EventSheet(string Name, string? Room, ImmutableArray<EventRule> Rules);
 
 public enum PartRole { When, If, Then }
-public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script, Sound, Song, Kind, Screen, Speaker, Answer }
+public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script, Sound, Song, Kind, Screen, Speaker, Answer, Way }
 
 public sealed record EventField(string Name, FieldType Type, string Default = "", int Least = 0, int Most = 255)
 {
@@ -39,7 +39,7 @@ public sealed record EventField(string Name, FieldType Type, string Default = ""
 public sealed record PartKind(string Id, PartRole Role, string Label, string Sentence, params EventField[] Fields)
 {
     /// <summary>Triggers, objects and tiles belong to one room, so these parts cannot be used for every room.</summary>
-    public bool NeedsRoom => Fields.Any(f => f.Type is FieldType.Trigger or FieldType.Object or FieldType.Tile);
+    public bool NeedsRoom => Fields.Any(f => f.Type is FieldType.Trigger or FieldType.Object or FieldType.Tile) || Id is "walk-player" or "look-at";
     public EventPart Create() => EventPart.Of(Id, [.. Fields.Select(f => (f.Name, f.Default))]);
 }
 
@@ -94,6 +94,12 @@ public static partial class EventCatalogue
         new("show-object", PartRole.Then, "Show an object", "show {object}", new EventField("object", FieldType.Object)),
         new("stop-object", PartRole.Then, "Stop an object moving", "make {object} stand still", new EventField("object", FieldType.Object)),
         new("start-object", PartRole.Then, "Let an object move again", "let {object} move again", new EventField("object", FieldType.Object)),
+        new("walk-object", PartRole.Then, "Walk an object somewhere", "walk {object} to {x}, {y}", new EventField("object", FieldType.Object), Number("x", 5, 0, 30), Number("y", 5, 0, 26)),
+        new("turn-object", PartRole.Then, "Turn an object", "turn {object} {way}", new EventField("object", FieldType.Object), new EventField("way", FieldType.Way, "down")),
+        new("walk-player", PartRole.Then, "Walk the player somewhere", "walk the player to {x}, {y}", Number("x", 5, 0, 30), Number("y", 5, 0, 26)),
+        new("turn-player", PartRole.Then, "Turn the player", "turn the player {way}", new EventField("way", FieldType.Way, "down")),
+        new("look-at", PartRole.Then, "Look at a place", "look at {x}, {y}", Number("x", 5, 0, 31), Number("y", 5, 0, 27)),
+        new("look-back", PartRole.Then, "Look back at the player", "look back at the player"),
         new("go-to", PartRole.Then, "Go to a room", "go to {room} at {x}, {y}", new EventField("room", FieldType.Room), Number("x", 2, 0, 30), Number("y", 2, 0, 26)),
         new("show-screen", PartRole.Then, "Show a chapter screen", "show the screen {screen}", new EventField("screen", FieldType.Screen)),
         new("play-sound", PartRole.Then, "Play a sound", "play the sound {sound}", new EventField("sound", FieldType.Sound)),
@@ -108,6 +114,9 @@ public static partial class EventCatalogue
         new("title", PartRole.Then, "Go to the title screen", "go to the title screen"),
         new("script", PartRole.Then, "Run a C script", "run {function}", new EventField("function", FieldType.Script)),
     ];
+
+    /// <summary>In the order of the engine's numbers for them.</summary>
+    public static readonly ImmutableArray<string> Ways = ["down", "up", "left", "right"];
 
     private static readonly Dictionary<string, PartKind> ById = Kinds.ToDictionary(k => k.Id);
     public static PartKind? Find(string id) => ById.GetValueOrDefault(id);
@@ -202,6 +211,7 @@ public static partial class EventCatalogue
                             case FieldType.Screen: Exists(project.Cards.ContainsKey(v), "chapter screen"); break;
                             case FieldType.Tile: Exists(project.Tilesets.TryGetValue(room!.Tileset, out var set) && ProjectStore.FindTile(set, v) is not null, $"tile in \"{room.Name}\""); break;
                             case FieldType.Compare: if (!Comparisons.Any(c => c.Words == v)) Error("GGS158", $"\"{v}\" is not a way to compare."); break;
+                            case FieldType.Way: if (!Ways.Contains(v)) Error("GGS158", $"\"{v}\" is not a way to turn, only down, up, left and right."); break;
                             case FieldType.Button: if (v is not ("1" or "2")) Error("GGS158", $"There is no button \"{v}\", only 1 and 2."); break;
                             case FieldType.Script: Exists(functions.Contains(v), "script function", $"Add \"void {v}(void) {{ }}\" to a file in the scripts folder."); break;
                         }
@@ -211,9 +221,9 @@ public static partial class EventCatalogue
                     string? foe = part.Is == "any-beaten" ? part["kind"] : part.Is == "object-beaten" ? room?.Objects.FirstOrDefault(o => o.Name == part["object"])?.Kind : null;
                     if (foe is not null && project.Objects.TryGetValue(foe, out var beaten) && beaten.Strength == 0)
                         found.Add(new(Severity.Warning, "GGS169", $"\"{sheet.Name}\", rule {r + 1} waits for \"{beaten.Name}\" to be beaten, but nothing can beat it.", file, Fix: "Give it a number of hits in Rooms."));
-                    if (part.Is == "set-tile" && room is not null && (part.Number("x") >= room.Width || part.Number("y") >= room.Height))
-                        Error("GGS159", $"The tile at {part["x"]}, {part["y"]} is outside \"{room.Name}\".");
-                    if (part.Is == "move-object" && room is not null && (part.Number("x") + 2 > room.Width || part.Number("y") + 2 > room.Height))
+                    if (part.Is is "set-tile" or "look-at" && room is not null && (part.Number("x") >= room.Width || part.Number("y") >= room.Height))
+                        Error("GGS159", $"The place {part["x"]}, {part["y"]} is outside \"{room.Name}\".");
+                    if (part.Is is "move-object" or "walk-object" or "walk-player" && room is not null && (part.Number("x") + 2 > room.Width || part.Number("y") + 2 > room.Height))
                         Error("GGS159", $"{part["x"]}, {part["y"]} is outside \"{room.Name}\".");
                     if (part.Is == "go-to" && project.Rooms.TryGetValue(part["room"], out var to)) Validator.CheckArrival(project, found, file, $"\"{sheet.Name}\", rule {r + 1} puts the player", to, part.Number("x"), part.Number("y"));
                 }

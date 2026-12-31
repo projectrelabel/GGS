@@ -272,12 +272,21 @@ static void fade_out(void) {
 }
 #endif
 
+#if ggs_looks
+static unsigned char looking, look_x, look_y;   /* an event looks at a place other than the player's */
+#define LOOK_X (looking ? look_x : ggs_state.x)
+#define LOOK_Y (looking ? look_y : ggs_state.y)
+#else
+#define LOOK_X ggs_state.x
+#define LOOK_Y ggs_state.y
+#endif
+
 static void place_camera(void) {
   unsigned int centre;
   camera_x = 0;
   camera_y = 0;
   if (room_w > VIEW_W) {
-    centre = (unsigned int)ggs_state.x + PLAYER_SIZE / 2;
+    centre = (unsigned int)LOOK_X + PLAYER_SIZE / 2;
     if (centre > VIEW_W / 2) {
       centre -= VIEW_W / 2;
       if (centre > room_w - VIEW_W) centre = room_w - VIEW_W;
@@ -285,7 +294,7 @@ static void place_camera(void) {
     }
   }
   if (room_h > VIEW_H) {
-    centre = (unsigned int)ggs_state.y + PLAYER_SIZE / 2;
+    centre = (unsigned int)LOOK_Y + PLAYER_SIZE / 2;
     if (centre > VIEW_H / 2) {
       centre -= VIEW_H / 2;
       if (centre > room_h - VIEW_H) centre = room_h - VIEW_H;
@@ -310,53 +319,83 @@ static unsigned char draw_x, draw_y;         /* 15 pixels outside the top left o
 
 /* The compiler does badly with many values at once, so this and the other work that is done for
    every object in every frame is in small steps on single bytes. */
-static unsigned char frame_of(const ggs_object *o, const ggs_object_kind *k) {
-  unsigned char ticks = ggs_state.ticks;
+static unsigned char past_x, past_y;           /* added to a place, to get where it is in the picture */
+/* What each kind looks like now: its picture, or where its pictures begin if it faces somewhere.
+   Pictures change every 16 frames. The kinds do so one after another, so that no frame has to look
+   all of them up. */
+static unsigned char look_tile[ggs_kind_count], look_faces[ggs_kind_count];
+static void find_look(unsigned char kind) {
+  const ggs_object_kind *k = &ggs_object_kinds[kind];
+  unsigned char ticks = ggs_state.ticks >> 4, count = k->frame_count, first = k->first_frame;
+  look_faces[kind] = k->flags & GGS_FACES;
   if (k->flags & GGS_FACES) {
-    unsigned char n = o->way << 1;
-#if ggs_has_fights
-    if (o->doing & GGS_DAZED) return (o->doing >> 6) << 1;
-#endif
-    if ((o->doing & GGS_WALKING) && (ticks & 8)) n++;
-    return n;
+    look_tile[kind] = first;
+    return;
   }
-  if (k->frame_count == 1) return 0;
-  ticks >>= 4;
-  return k->frame_count == 2 ? ticks & 1 : ticks % k->frame_count;
+  if (count == 2) ticks &= 1;
+  else if (count == 1) ticks = 0;
+  else ticks %= count;
+  ticks += first;
+  look_tile[kind] = ggs_object_frames[ticks] << 2;
+}
+static void find_looks(void) {
+  unsigned char kind;
+  for (kind = 0; kind != ggs_kind_count; kind++) find_look(kind);
+}
+static void find_next_look(void) {
+  unsigned char kind;
+  for (kind = ggs_state.ticks & 15; kind < ggs_kind_count; kind += 16) find_look(kind);
 }
 
 /* Where the object being drawn is, counted from 15 pixels outside the top left of the view. */
 static unsigned char at_x, at_y, at_tile;
 
 static void draw_there(void) {
-  at_y += draw_y;
+  unsigned char x = at_x, y = at_y + draw_y;
 #ifdef TARGET_GG
   /* The console's picture is wider than what Game Gear shows, so a half that is outside is left out. */
-  if (at_x < 8) { at_x += draw_x + 8; at_tile += 2; SMS_addSprite(at_x, at_y, at_tile); return; }
-  if (at_x >= VIEW_W + 7) { at_x += draw_x; SMS_addSprite(at_x, at_y, at_tile); return; }
+  if (x < 8) { x += draw_x + 8; SMS_addSprite(x, y, (unsigned char)(at_tile + 2)); return; }
+  if (x >= VIEW_W + 7) { x += draw_x; SMS_addSprite(x, y, at_tile); return; }
 #endif
-  at_x += draw_x;
-  SMS_addTwoAdjoiningSprites(at_x, at_y, at_tile);
+  x += draw_x;
+  SMS_addTwoAdjoiningSprites(x, y, at_tile);
 }
 
+/* The object is read from its first byte to its last, in the order of ggs_object: that way the
+   compiler has only one place to keep in mind. */
+static unsigned char this_kind, this_way, this_doing;
 static void draw_object(const ggs_object *o) {
-  const ggs_object_kind *k;
-#if ggs_has_fights
-  if (o->doing & GGS_UNSEEN) return;
-#endif
-  at_y = o->y + 15 - camera_y;
+  const unsigned char *p = &o->x;
+  at_x = *p++ + past_x;
+  at_y = *p++ + past_y;
   if (at_y >= VIEW_H + 15) return;
-  at_x = o->x + 15 - camera_x;
 #ifdef TARGET_GG
   if (at_x >= VIEW_W + 15) return;
 #endif
-  k = &ggs_object_kinds[o->kind];
-  at_tile = k->first_frame + frame_of(o, k);
-  at_tile = ggs_object_frames[at_tile] << 2;
+  this_kind = *p++;
+  this_way = *p++;
+  p++;
+  if (*p++) return;                           /* hidden */
+  p++;
+  this_doing = *p;
+#if ggs_has_fights
+  if (this_doing & GGS_UNSEEN) return;
+#endif
+  at_tile = look_tile[this_kind];
+  if (look_faces[this_kind]) {
+    this_way <<= 1;
+#if ggs_has_fights
+    if (this_doing & GGS_DAZED) this_way = (this_doing >> 6) << 1;
+    else
+#endif
+    if ((this_doing & GGS_WALKING) && (ggs_state.ticks & 8)) this_way++;
+    this_way += at_tile;
+    at_tile = ggs_object_frames[this_way] << 2;
+  }
   draw_there();
 }
 
-#if ggs_has_shots || ggs_has_attack
+#if ggs_has_shots || ggs_has_attack || ggs_looks
 static void draw_picture(unsigned char x, unsigned char y, unsigned char tile) {
   at_y = y + 15 - camera_y;
   if (at_y >= VIEW_H + 15) return;
@@ -367,7 +406,9 @@ static void draw_picture(unsigned char x, unsigned char y, unsigned char tile) {
   at_tile = tile;
   draw_there();
 }
+#endif
 
+#if ggs_has_shots || ggs_has_attack
 /* What is swung, thrown or shot. */
 static void draw_weapons(void) {
 #if ggs_has_shots
@@ -385,16 +426,26 @@ static void draw_weapons(void) {
 #endif
 
 /* Whatever stands lower on the screen is nearer: those below the player, or the rest. */
-static void draw_objects(unsigned char below) {
+/* In a large room most objects are out of the picture. They are left out here, with as little work as
+   possible, because this is done for every object in every frame. */
+#ifdef TARGET_GG
+#define IN_PICTURE(o) ((unsigned char)((o)->y + past_y) < VIEW_H + 15 && (unsigned char)((o)->x + past_x) < VIEW_W + 15 && !(o)->hidden)
+#else
+#define IN_PICTURE(o) ((unsigned char)((o)->y + past_y) < VIEW_H + 15 && !(o)->hidden)
+#endif
+static const ggs_object *behind[GGS_MAX_OBJECTS];
+/* Draws what is in front of the player, and gives the end of the list of the others. */
+static const ggs_object **draw_front(void) {
   const ggs_object *o = ggs_objects;
-  unsigned char i, y = ggs_state.y;
+  const ggs_object **later = behind;
+  unsigned char i;
   for (i = room->object_count; i; i--, o++) {
-    if (o->hidden) continue;
-    if (o->y > y) { if (below) draw_object(o); }
-    else if (!below) draw_object(o);
+    if (!IN_PICTURE(o)) continue;
+    if (o->y > ggs_state.y) draw_object(o);
+    else *later++ = o;
   }
+  return later;
 }
-
 #if ggs_hud_count
 /* Up to two counts in each top corner, one above the other. Each corner has its own six tiles: a
    picture, tens and units, and the same for the count below, in the pairs that tall sprites use. */
@@ -417,24 +468,40 @@ static void start_hud(void) {
   if (ggs_hud_count & 1) hud_load(ggs_hud_count, 1, HUD_BLANK);
 }
 
+/* The counts seldom change, so most frames only look whether one has. */
+static unsigned char hud_wide[2];
 static void draw_hud(void) {
-  unsigned char i, n, x;
-  for (i = 0; i != ggs_hud_total; i++) {
-    n = ggs_vars[ggs_hud[i].counter];
+  const ggs_hud_item *item = ggs_hud;
+  unsigned char *shown = hud_shown;
+  unsigned char i, n;
+  for (i = 0; i != ggs_hud_total; i++, item++, shown++) {
+    n = ggs_vars[item->counter];
     if (n > 99) n = 99;
-    if (n == hud_shown[i]) continue;
-    hud_shown[i] = n;
+    if (n == *shown) continue;
+    *shown = n;
     hud_load(i, 1, n > 9 ? n / 10 : n);
     hud_load(i, 2, n > 9 ? n % 10 : HUD_BLANK);
+    n = i & 2;
+    hud_wide[i >> 1] = hud_shown[n] > 9 || hud_shown[n + 1] > 9;
   }
-  for (i = 0; i < ggs_hud_total; i += 2) {
-    unsigned char wide = hud_shown[i] > 9 || hud_shown[i + 1] > 9;
-    unsigned char tile = (unsigned char)(ggs_sprite_tile_bytes / 32 + i * 3);
-    x = i ? (unsigned char)(VIEW_X + VIEW_W - 20 - (wide ? 8 : 0)) : VIEW_X + 4;
-    SMS_addSprite(x, VIEW_Y + 4, tile);
-    SMS_addSprite(x + 8, VIEW_Y + 4, tile + 2);
-    if (wide) SMS_addSprite(x + 16, VIEW_Y + 4, tile + 4);
-  }
+  n = (unsigned char)(ggs_sprite_tile_bytes / 32);
+  SMS_addSprite(VIEW_X + 4, VIEW_Y + 4, n);
+  n += 2;
+  SMS_addSprite(VIEW_X + 12, VIEW_Y + 4, n);
+  n += 2;
+  if (hud_wide[0]) SMS_addSprite(VIEW_X + 20, VIEW_Y + 4, n);
+#if ggs_hud_count > 2
+  i = (unsigned char)(VIEW_X + VIEW_W - 20);
+  if (hud_wide[1]) i = (unsigned char)(VIEW_X + VIEW_W - 28);
+  n += 2;
+  SMS_addSprite(i, VIEW_Y + 4, n);
+  i += 8;
+  n += 2;
+  SMS_addSprite(i, VIEW_Y + 4, n);
+  i += 8;
+  n += 2;
+  if (hud_wide[1]) SMS_addSprite(i, VIEW_Y + 4, n);
+#endif
 }
 #endif
 
@@ -442,14 +509,24 @@ static void draw_hud(void) {
 
 static void draw_from(unsigned char i, unsigned char count) {
   const ggs_object *o = &ggs_objects[i];
-  for (; count; count--, o++) if (!o->hidden) draw_object(o);
+  for (; count; count--, o++) draw_object(o);
 }
 
+#if ggs_looks
+/* Whoever is looked away from can be out of the picture. */
+#define DRAW_PLAYER() do { if (looking) draw_picture(ggs_state.x, ggs_state.y, tile); else SMS_addTwoAdjoiningSprites(x, y, tile); } while (0)
+#else
+#define DRAW_PLAYER() SMS_addTwoAdjoiningSprites(x, y, tile)
+#endif
 static void draw_player(void) {
   unsigned char x = (unsigned char)(VIEW_X + origin_x + ggs_state.x - camera_x);
   unsigned char y = (unsigned char)(VIEW_Y + origin_y + ggs_state.y - camera_y);
   unsigned char frame = ggs_player_frames[ggs_state.facing * 2 + (moving ? ((ggs_state.ticks >> 3) & 1) : 0)];
   unsigned char tile = frame << 2;
+  const ggs_object **o, **end;
+  past_x = 15 - camera_x;
+  past_y = 15 - camera_y;
+  find_next_look();
   draw_x = (unsigned char)(VIEW_X + origin_x - 15);
   draw_y = (unsigned char)(VIEW_Y + origin_y - 15);
   SMS_initSprites();
@@ -463,21 +540,59 @@ static void draw_player(void) {
      could happen the player goes first, and the others take turns, so that nothing is unseen. */
   if (room->crowded && room->object_count) {
     unsigned char first = ggs_state.ticks % room->object_count;
-    if (PLAYER_VISIBLE) SMS_addTwoAdjoiningSprites(x, y, tile);
+    if (PLAYER_VISIBLE) DRAW_PLAYER();
     draw_from(first, room->object_count - first);
     draw_from(0, first);
     return;
   }
-  draw_objects(1);
-  if (PLAYER_VISIBLE) SMS_addTwoAdjoiningSprites(x, y, tile);
-  draw_objects(0);
+  end = draw_front();
+  if (PLAYER_VISIBLE) DRAW_PLAYER();
+  for (o = behind; o != end; o++) draw_object(*o);
 }
+
+#if ggs_moving_tiles
+/* Tiles whose pictures change. Each has its own place among the tiles, and the next picture is
+   copied over it. A picture stays for 8, 16 or 32 frames. Two tiles have their turn in each frame,
+   so that the work is spread out, and in most frames there is none. */
+static const unsigned char pace_rests[3] = { 0x18, 0x08, 0 };
+static unsigned char pace_clock, moving_picture[ggs_moving_tiles];
+static void start_moving(void) {
+  memset(moving_picture, 0, sizeof(moving_picture));
+  pace_clock = 0;
+}
+static void move_tiles(void) {
+  const ggs_tileset *set;
+  const ggs_moving *m;
+  unsigned char i, last, picture;
+  if (ggs_state.paused) return;
+  pace_clock++;
+  i = (pace_clock & 7) << 1;
+  if (i >= ggs_moving_tiles) return;
+  set = &ggs_tilesets[room->tileset];
+  last = i + 2;
+  for (; i != last; i++) {
+    if (i >= set->moving_count) return;
+    m = &set->moving[i];
+    if (pace_clock & pace_rests[m->pace]) continue;
+    picture = moving_picture[i] + 1;
+    if (picture == m->count) picture = 0;
+    moving_picture[i] = picture;
+    SMS_saveROMBank();
+    SMS_mapROMBank(set->moving_bank);
+    SMS_loadTiles(m->pictures + ((unsigned int)picture << 5), m->tile, 32);
+    SMS_restoreROMBank();
+  }
+}
+#endif
 
 /* One frame of the game: everything that must happen while the screen is not being drawn. */
 static void frame(void) {
   SMS_waitForVBlank();
   SMS_copySpritestoSAT();
   apply_scroll();
+#if ggs_moving_tiles
+  move_tiles();
+#endif
   if (dark) {
     SMS_displayOn();
     dark = 0;
@@ -543,6 +658,7 @@ static void open_ways(void) {
 #endif
 
 /* Puts a room and its objects on the screen map, with the player at a place in tiles. */
+static unsigned char feet_x, feet_y;           /* where ways out were last looked for */
 static void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, unsigned char music) {
   const ggs_tileset *set;
   const unsigned int *row;
@@ -562,6 +678,14 @@ static void open_room(unsigned char index, unsigned char tile_x, unsigned char t
   ggs_state.y = tile_y << 3;
   ggs_state.hurt = 0;
   moving = 0;
+  feet_x = 255;
+  find_looks();
+#if ggs_looks
+  looking = 0;
+#endif
+#if ggs_moving_tiles
+  start_moving();
+#endif
 #if ggs_has_sound
   if (music == GGS_SILENCE) ggs_stop_music();
   else if (music != GGS_KEEP_MUSIC) ggs_play_music(music);
@@ -658,7 +782,7 @@ static unsigned char wall(unsigned char x, unsigned char y) {
 
 /* Room for a whole object at this place: no solid tile, exit, or other solid object. */
 static unsigned char object_fits(unsigned char self, unsigned char x, unsigned char y) {
-  unsigned char i, tx = x >> 3, ty = y >> 3;
+  unsigned char i, tx = x >> 3, ty = y >> 3, right, below;
   const unsigned char *w;
   const ggs_exit *e = room->exits;
   const ggs_object *o = ggs_objects;
@@ -667,11 +791,22 @@ static unsigned char object_fits(unsigned char self, unsigned char x, unsigned c
   if (w[0] || w[1]) return 0;
   w += room->width;
   if (w[0] || w[1]) return 0;
-  for (i = room->exit_count; i; i--, e++)     /* an object in a doorway could trap the player */
-    if (tx < e->x + e->w && tx + 2 > e->x && ty < e->y + e->h && ty + 2 > e->y) return 0;
+  /* From here on in single bytes and few steps: a room can hold sixteen objects, and all of this
+     has to fit into the frame in which something decides where to go. */
+  right = tx + 2;
+  below = ty + 2;
+  for (i = room->exit_count; i; i--, e++) {   /* an object in a doorway could trap the player */
+    if (e->x >= right || e->y >= below) continue;
+    if (tx < (unsigned char)(e->x + e->w) && ty < (unsigned char)(e->y + e->h)) return 0;
+  }
+  right = x + 23;
+  below = y + 23;
   for (i = 0; i != room->object_count; i++, o++) {
-    unsigned char ox = o->x, oy = o->y;
-    if (!NEAR(x, ox, 23, 24) || !NEAR(y, oy, 23, 24)) continue;
+    unsigned char ox, oy;
+    if ((unsigned char)(right - o->x) >= 47) continue;
+    if ((unsigned char)(below - o->y) >= 47) continue;
+    ox = o->x;
+    oy = o->y;
     if (i == self || o->hidden || !(ggs_object_kinds[o->kind].flags & GGS_SOLID)) continue;
     if (NEAR(x, ox, 15, 16) && NEAR(y, oy, 15, 16)) return 0;
     if (!o->steps) continue;
@@ -942,14 +1077,20 @@ static void move_object(ggs_object *o, unsigned char i, unsigned char play) {
 
 /* While words are on screen, steps are finished but no new ones begin. */
 static void move_objects(unsigned char play) {
-  unsigned char i;
+  unsigned char i, count = room->object_count;
+#if ggs_has_movers
+  unsigned char kind = 255;
+#endif
   ggs_object *o = ggs_objects;
 #if ggs_finds_ways
   if (play) find_ways();
 #endif
-  for (i = 0; i != room->object_count; i++, o++) {
+  for (i = 0; i != count; i++, o++) {
 #if ggs_has_movers
-    mover_kind = &ggs_object_kinds[o->kind];
+    if (o->kind != kind) {                    /* finding it takes a while, and the same kinds are often together */
+      kind = o->kind;
+      mover_kind = &ggs_object_kinds[kind];
+    }
     if (mover_kind->moves) {
       if (!o->hidden) { move_object(o, i, play); continue; }
     }
@@ -1039,8 +1180,9 @@ unsigned char ggs_player_touches(unsigned char object) {
 }
 
 unsigned char ggs_player_touches_any(unsigned char kind) {
-  unsigned char i;
-  for (i = 0; i != room->object_count; i++) if (ggs_objects[i].kind == kind && ggs_player_touches(i)) return 1;
+  const ggs_object *o = ggs_objects;
+  unsigned char i, count = room->object_count;
+  for (i = 0; i != count; i++, o++) if (o->kind == kind && ggs_player_touches(i)) return 1;
   return 0;
 }
 
@@ -1401,6 +1543,83 @@ static void idle_frame(void) {
   draw_player();
   frame();
 }
+
+#if ggs_walks_player
+void ggs_walk_player(unsigned char x, unsigned char y) {
+  x <<= 3;
+  y <<= 3;
+  while (ggs_state.x != x || ggs_state.y != y) {
+    if (ggs_state.x < x) { ggs_state.facing = 3; ggs_state.x++; }
+    else if (ggs_state.x > x) { ggs_state.facing = 2; ggs_state.x--; }
+    else if (ggs_state.y < y) { ggs_state.facing = 0; ggs_state.y++; }
+    else { ggs_state.facing = 1; ggs_state.y--; }
+    move_objects(0);
+    moving = 1;
+    place_camera();
+    draw_player();
+    frame();
+  }
+  idle_frame();
+}
+#endif
+
+#if ggs_walks_objects
+void ggs_walk_object(unsigned char object, unsigned char x, unsigned char y) {
+  ggs_object *o = &ggs_objects[object];
+  x <<= 3;
+  y <<= 3;
+  o->steps = 0;
+  while (o->x != x || o->y != y) {
+    if (o->x < x) { o->way = 3; o->x++; }
+    else if (o->x > x) { o->way = 2; o->x--; }
+    else if (o->y < y) { o->way = 0; o->y++; }
+    else { o->way = 1; o->y--; }
+    move_objects(0);
+    o->doing |= GGS_WALKING;
+    moving = 0;
+    place_camera();
+    draw_player();
+    frame();
+  }
+  o->doing &= ~GGS_WALKING;
+  idle_frame();
+}
+#endif
+
+#if ggs_looks
+static unsigned char towards(unsigned char from, unsigned char to) {
+  if (from < to) return to - from > 2 ? from + 2 : to;
+  return from - to > 2 ? from - 2 : to;
+}
+static void pan(void) {
+  unsigned char x, y, there;
+  do {
+    x = camera_x;
+    y = camera_y;
+    moving = 0;
+    move_objects(0);
+    place_camera();
+    x = towards(x, camera_x);
+    y = towards(y, camera_y);
+    there = x == camera_x && y == camera_y;
+    camera_x = x;
+    camera_y = y;
+    draw_player();
+    frame();
+  } while (!there);
+}
+void ggs_look_at(unsigned char x, unsigned char y) {
+  look_x = x ? (x << 3) - 4 : 0;              /* the middle of the tile in the middle of the picture */
+  look_y = y ? (y << 3) - 4 : 0;
+  looking = 1;
+  pan();
+}
+void ggs_look_back(void) {
+  if (!looking) return;
+  looking = 0;
+  pan();
+}
+#endif
 
 void ggs_wait(unsigned int frames) {
   for (; frames; frames--) idle_frame();
@@ -1897,9 +2116,12 @@ unsigned char ggs_show_card(unsigned char card) {
 static void check_exits(void) {
   unsigned char i, x = foot_x(), y = foot_y();
   const ggs_exit *e = room->exits;
+  if (x == feet_x && y == feet_y) return;     /* there was no way out here a frame ago */
+  feet_x = x;
+  feet_y = y;
   for (i = room->exit_count; i; i--, e++) {
     if (x < e->x || y < e->y) continue;
-    if (x >= e->x + e->w || y >= e->y + e->h) continue;
+    if (x >= (unsigned char)(e->x + e->w) || y >= (unsigned char)(e->y + e->h)) continue;
     ggs_go_to(e->room, e->to_x, e->to_y);
     return;
   }

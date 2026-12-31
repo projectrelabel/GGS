@@ -70,10 +70,32 @@
     },
     {
       "name": "water",
+      "solid": true,
+      "pictures": 4,
+      "pace": "normal"
+    },
+    {
+      "solid": true
+    },
+    {
+      "solid": true
+    },
+    {
       "solid": true
     },
     {
       "name": "shore",
+      "solid": true,
+      "pictures": 4,
+      "pace": "slow"
+    },
+    {
+      "solid": true
+    },
+    {
+      "solid": true
+    },
+    {
       "solid": true
     },
     {

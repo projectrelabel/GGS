@@ -29,7 +29,7 @@ public class BudgetTests
         string folder = Directory.CreateTempSubdirectory("ggs-budget-").FullName;
         try
         {
-            var result = await new GameBuilder(tools).BuildAsync(p, target, folder, cancel: TestContext.Current.CancellationToken);
+            var result = await new GameBuilder(tools) { CacheFolder = Support.CompileCache }.BuildAsync(p, target, folder, cancel: TestContext.Current.CancellationToken);
             Assert.True(result.Succeeded, string.Join("\n", result.Diagnostics));
             var report = result.Report!;
             var lines = Budget.Measure(p, target, report, true).ToDictionary(l => l.Name);
