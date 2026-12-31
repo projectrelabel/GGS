@@ -291,6 +291,9 @@ public static class CodeGenerator
         for (int i = 0; i < d.RoomIds.Count; i++) s.Append($"#define ROOM_{GameData.C(d.RoomIds[i]).ToUpperInvariant()} {i}\n");
         var start = d.Project.Settings.Player;
         s.Append($"\n#define ggs_start_room ROOM_{GameData.C(start.Room).ToUpperInvariant()}\n#define ggs_start_x {start.X}\n#define ggs_start_y {start.Y}\n");
+        // Pixels to walk in this frame.
+        string step = start.Speed switch { WalkSpeed.Slow => "((ggs_state.ticks & 3) != 0)", WalkSpeed.Quick => "((ggs_state.ticks & 1) + 1)", WalkSpeed.Fast => "2", _ => "1" };
+        s.Append($"#define ggs_player_step {step}\n#define ggs_player_steady {(start.Speed == WalkSpeed.Normal ? 1 : 0)}\n");
         s.Append($"#define ggs_sprite_bank {d.Banks.BankOf["sprites"]}\n#define ggs_sprite_tile_bytes {d.SpriteTiles * HardwareProfile.BytesPerTile}\n\n");
         for (int i = 0; i < d.Project.Variables.Length; i++) s.Append($"#define VAR_{GameData.C(d.Project.Variables[i].Name).ToUpperInvariant()} ggs_vars[{i}]\n");
         s.Append($"#define ggs_var_count {Math.Max(1, d.Project.Variables.Length)}\nextern const unsigned char ggs_var_starts[];\n\n");
@@ -312,6 +315,7 @@ public static class CodeGenerator
         }
         s.Append($"#define ggs_has_health {(p.Health is null ? 0 : 1)}\n");
         if (p.Health is { } health) s.Append($"#define ggs_health VAR_{GameData.C(health).ToUpperInvariant()}\n#define ggs_health_var {p.Variables.ToList().FindIndex(v => v.Name == health)}\n#define ggs_health_full {p.Variables.First(v => v.Name == health).Start}\n");
+        s.Append($"#define ggs_scripts_load_tiles {(p.Scripts.Values.Any(x => x.Contains("SMS_load", StringComparison.Ordinal) || x.Contains("SMS_VRAM", StringComparison.Ordinal)) ? 1 : 0)}   /* then every room loads its own again */\n");
         s.Append($"#define ggs_hud_count {p.Hud.Length}\nextern const unsigned char ggs_hud_total;\nextern const ggs_hud_item ggs_hud[];\nextern const unsigned char ggs_hud_tiles[];\n");
         s.Append($"#define ggs_screen_count {p.Screens.Count + p.Cards.Count}\nextern const ggs_screen ggs_screens[];\n");
         foreach (var (kind, macro) in new[] { (ScreenKind.Title, "GGS_TITLE"), (ScreenKind.GameOver, "GGS_GAME_OVER"), (ScreenKind.Ending, "GGS_ENDING") })

@@ -55,7 +55,9 @@ public sealed record ProjectSettings
     public required PlayerStart Player { get; init; }
 }
 
-public sealed record PlayerStart(string Sprite, string Room, int X, int Y);
+/// <summary>How far the player walks in a frame: three quarters of a pixel, one, one and a half, or two.</summary>
+public enum WalkSpeed { Slow, Normal, Quick, Fast }
+public sealed record PlayerStart(string Sprite, string Room, int X, int Y, WalkSpeed Speed = WalkSpeed.Normal);
 
 public sealed record Palette(ImmutableArray<Rgb> GameGear, ImmutableArray<Rgb> MasterSystem)
 {

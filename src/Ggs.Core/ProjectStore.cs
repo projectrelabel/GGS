@@ -48,7 +48,7 @@ public static partial class ProjectStore
     private sealed record LookDto(FrameKind? Frame = null, bool? Box = null, string? Palette = null, int? Paper = null, int? Words = null, int? Line = null, OrnamentDto[]? Ornaments = null);
     private sealed record OrnamentDto(int X, int Y, OrnamentPicture? Picture = null, string? Sprite = null, bool? Flip = null);
     private sealed record EntryDto(string Text, EntryGoes? Goes = null, string? Room = null, int? X = null, int? Y = null, string? Done = null, string? Needs = null);
-    private sealed record PlayerDto(string Sprite, string Room, int X, int Y);
+    private sealed record PlayerDto(string Sprite, string Room, int X, int Y, WalkSpeed? Speed = null);
     private sealed record PaletteDto(int Format, string[] GameGear, string[] MasterSystem);
     private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles);
     private sealed record TileDto(string? Name = null, bool? Solid = null, int? Pictures = null, Pace? Pace = null);
@@ -244,7 +244,7 @@ public static partial class ProjectStore
             return new()
             {
                 Name = d.Name, Author = d.Author ?? "", Version = d.Version ?? "0.1", Date = date,
-                Targets = [.. d.Targets.Distinct()], Player = new(d.Player.Sprite, d.Player.Room, d.Player.X, d.Player.Y),
+                Targets = [.. d.Targets.Distinct()], Player = new(d.Player.Sprite, d.Player.Room, d.Player.X, d.Player.Y, d.Player.Speed ?? WalkSpeed.Normal),
             };
         }
 
@@ -536,7 +536,7 @@ public static partial class ProjectStore
 
         var s = project.Settings;
         Add(ProjectFile, new ProjectDto(f, s.Name, s.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            [.. s.Targets], new(s.Player.Sprite, s.Player.Room, s.Player.X, s.Player.Y), s.Author, s.Version,
+            [.. s.Targets], new(s.Player.Sprite, s.Player.Room, s.Player.X, s.Player.Y, s.Player.Speed == WalkSpeed.Normal ? null : s.Player.Speed), s.Author, s.Version,
             project.Variables.IsEmpty ? null : project.Variables.ToDictionary(v => v.Name, v => v.Start),
             project.Health, project.Hud.IsEmpty ? null : [.. project.Hud],
             project.Screens.IsEmpty ? null : project.Screens.ToDictionary(x => ScreenNames.First(n => n.Kind == x.Key).Name, x => ToDto(x.Value)),

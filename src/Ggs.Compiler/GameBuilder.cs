@@ -53,8 +53,8 @@ public sealed partial class GameBuilder(Toolchain tools)
 
             // Everything is copied in and named relatively, so spaces or accents in the user's path cannot upset the compiler.
             var sources = CodeGenerator.Generate(data);
-            foreach (string name in new[] { "ggs.h", "ggs_engine.c", "ggs_engine.h" })
-                sources[name] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "engine", name), cancel);
+            foreach (string part in Directory.GetFiles(Path.Combine(SupportLibrary.SourceFolder, "engine")))
+                if (Path.GetExtension(part) is ".c" or ".h") sources[Path.GetFileName(part)] = await File.ReadAllTextAsync(part, cancel);
             foreach (string name in new[] { "SMSlib.h", "peep-rules.txt" })
                 sources[name] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "SMSlib", name), cancel);
             sources["PSGlib.h"] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "PSGlib", "PSGlib.h"), cancel);
@@ -65,9 +65,8 @@ public sealed partial class GameBuilder(Toolchain tools)
 
             var units = sources.Keys.Where(n => n.EndsWith(".c", StringComparison.Ordinal)).ToList();
             var perUnit = new List<Diagnostic>[units.Count];
-            string headers = string.Join('\0', sources.Where(s => !s.Key.EndsWith(".c", StringComparison.Ordinal)).Select(s => s.Key + s.Value));
             await Parallel.ForAsync(0, units.Count, cancel, async (i, token) =>
-                perUnit[i] = await CompileAsync(folder, CacheFolder ?? Path.Combine(workFolder, "cache"), units[i], sources[units[i]], headers, target, token));
+                perUnit[i] = await CompileAsync(folder, CacheFolder ?? Path.Combine(workFolder, "cache"), units[i], sources["peep-rules.txt"], target, token));
             problems.AddRange(perUnit.SelectMany(p => p));
             if (problems.HasErrors()) return Failed();
 
@@ -100,16 +99,26 @@ public sealed partial class GameBuilder(Toolchain tools)
 
     [GeneratedRegex(@"^ggs_bank\d+\.c$")]
     private static partial Regex BankFile();
+    [GeneratedRegex(@"^#(line)? *\d")]
+    private static partial Regex LineMarker();
     private static string Rel(string source) => Path.ChangeExtension(source, ".rel");
 
-    private async Task<List<Diagnostic>> CompileAsync(string folder, string cache, string unit, string source, string headers, Target target, CancellationToken cancel)
+    /// <summary>The parts of the engine that run for every object in every frame. More effort here makes games faster, and takes the compiler longer.</summary>
+    private static readonly ImmutableHashSet<string> Busiest = ["ggs_draw.c", "ggs_move.c", "ggs_follow.c", "ggs_meet.c"];
+
+    private async Task<List<Diagnostic>> CompileAsync(string folder, string cache, string unit, string rules, Target target, CancellationToken cancel)
     {
         List<string> args = ["-c", "-mz80", "--peep-file", "peep-rules.txt"];
         if (target == Target.GameGear) args.Add("-DTARGET_GG");
         if (BankFile().IsMatch(unit)) args.AddRange(["--constseg", $"BANK{unit["ggs_bank".Length..^2]}"]);
-        string key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', [Toolchain.SdccVersion, .. args, unit, source, headers]))));
+        if (Busiest.Contains(unit)) args.AddRange(["--max-allocs-per-node", "20000"]);
+        // What the compiler sees once headers and conditions are worked out. A change in a header that makes no
+        // difference to this file, such as one more variable or room, then needs no new compiling.
+        var seen = await ProcessRunner.RunAsync(tools.Sdcc, ["-E", .. args.Skip(1), unit], folder, cancel);
+        string text = string.Join('\n', seen.Output.Split('\n').Where(l => !string.IsNullOrWhiteSpace(l) && !LineMarker().IsMatch(l)));
+        string key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', [Toolchain.SdccVersion, .. args, unit, rules, text]))));
         string saved = Path.Combine(cache, key + ".rel"), output = Path.Combine(folder, Rel(unit));
-        if (File.Exists(saved))
+        if (seen.ExitCode == 0 && File.Exists(saved))
         {
             File.Copy(saved, output, true);
             return [];
