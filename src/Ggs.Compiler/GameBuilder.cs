@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
@@ -118,7 +119,19 @@ public sealed partial class GameBuilder(Toolchain tools)
         string text = string.Join('\n', seen.Output.Split('\n').Where(l => !string.IsNullOrWhiteSpace(l) && !LineMarker().IsMatch(l)));
         string key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', [Toolchain.SdccVersion, .. args, unit, rules, text]))));
         string saved = Path.Combine(cache, key + ".rel"), output = Path.Combine(folder, Rel(unit));
-        if (seen.ExitCode == 0 && File.Exists(saved))
+        // Builds that run at the same time, such as for both consoles, share the work instead of doing it twice.
+        var turn = Turns.GetOrAdd(saved, _ => new(1));
+        await turn.WaitAsync(cancel);
+        try { return await CompileOnceAsync(folder, unit, args, seen.ExitCode == 0, saved, output, cancel); }
+        finally { turn.Release(); }
+    }
+
+    /// <summary>One for each part that was ever compiled here, by where its result is kept.</summary>
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Turns = new();
+
+    private async Task<List<Diagnostic>> CompileOnceAsync(string folder, string unit, List<string> args, bool mayReuse, string saved, string output, CancellationToken cancel)
+    {
+        if (mayReuse && File.Exists(saved))
         {
             File.Copy(saved, output, true);
             return [];
@@ -129,11 +142,18 @@ public sealed partial class GameBuilder(Toolchain tools)
             problems.Add(new(Severity.Error, "GGS231", $"The compiler stopped: {result.Output.Trim()}", unit));
         if (problems.Count == 0) // warnings must appear every time
         {
-            // Under a name of its own first, because another build may be saving the same file.
-            Directory.CreateDirectory(cache);
-            string temp = Path.Combine(cache, Path.GetRandomFileName());
-            File.Copy(output, temp, true);
-            File.Move(temp, saved, overwrite: true);
+            // Under a name of its own first, because another copy of GGS may be saving or reading the same file.
+            // Theirs is as good as this one, and a game can be built without either.
+            Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
+            string temp = Path.Combine(Path.GetDirectoryName(saved)!, Path.GetRandomFileName());
+            try
+            {
+                File.Copy(output, temp, true);
+                if (!File.Exists(saved)) File.Move(temp, saved);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            try { File.Delete(temp); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
         return problems;
     }

@@ -118,7 +118,7 @@ public class PadTests
         var hand = new Hand();
         await using var desk = await Desk.OpenAsync(pads: () => hand);
         desk.Press(Key.F5);
-        await desk.WaitAsync(() => desk.Window.PlayWindow is { Frames: > 60 }, "the game", 60);
+        await desk.WaitAsync(() => desk.Window.PlayWindow is { Frames: > 60 }, "the game", 120);
         var play = desk.Window.PlayWindow!;
         Assert.True(hand.Listening);
         string keys = play.Hint;

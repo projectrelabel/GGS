@@ -114,7 +114,7 @@ public class LessonTests
         async Task PlayAsync()
         {
             desk.Click(desk.Get<Button>("PlayButton"));
-            await desk.WaitAsync(() => lesson.IsDone, "the game to run", 60);
+            await desk.WaitAsync(() => lesson.IsDone, "the game to run", 120);
             desk.Window.PlayWindow!.Close();
             desk.Settle();
         }

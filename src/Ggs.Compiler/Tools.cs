@@ -28,6 +28,7 @@ public static class ProcessRunner
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            process.WaitForExit(5000); // Windows keeps its files locked until it is gone
             throw;
         }
         return new(process.ExitCode, await output + await errors);

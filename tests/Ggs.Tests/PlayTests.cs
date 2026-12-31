@@ -163,6 +163,25 @@ public class RepeatableBuildTests
     }
 
     [Fact]
+    public async Task Builds_at_the_same_time_share_their_parts()
+    {
+        var tools = await Support.RequireToolsAsync();
+        var project = Support.LoadSample("first-steps");
+        using var cache = new TempFolder();
+        var roms = await Task.WhenAll(Enumerable.Range(0, 4).Select(async i =>
+        {
+            using var folder = new TempFolder();
+            var target = i % 2 == 0 ? Target.GameGear : Target.MasterSystem;
+            var result = await new GameBuilder(tools) { CacheFolder = cache.Path }.BuildAsync(project, target, folder.Path, cancel: TestContext.Current.CancellationToken);
+            Assert.Empty(result.Diagnostics);
+            return result.Rom!;
+        }));
+        Assert.Equal(roms[0], roms[2]);
+        Assert.Equal(roms[1], roms[3]);
+        Assert.All(Directory.GetFiles(cache.Path), f => Assert.EndsWith(".rel", f, StringComparison.Ordinal)); // nothing half done is left
+    }
+
+    [Fact]
     public async Task Rom_matches_the_reference_tool()
     {
         // Compares with devkitSMS's own makesms where it is available. The homebrew header is ours alone.
