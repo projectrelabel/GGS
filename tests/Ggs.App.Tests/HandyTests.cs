@@ -297,12 +297,16 @@ public class HandyTests
         Assert.True(play.IsFrozen);
         Tap(Key.F8);
 
-        // Fast is about four times as fast.
-        int from = play.Frames;
+        // Fast is four steps for each picture. Counted from picture to picture, so a slow computer changes nothing.
         Tap(Key.F7);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        desk.Settle();
+        var places = new List<int>();
+        play.Looked += inside => places.Add(inside.X);
         play.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
-        await desk.WaitAsync(() => now.X > 100, "the player to run");
-        Assert.True(play.Frames - from < 30, $"It took {play.Frames - from} pictures.");
+        await desk.WaitAsync(() => now.X > 120, "the player to run");
+        var steps = places.Zip(places.Skip(1), (a, b) => b - a).Where(d => d > 0).Order().ToList();
+        Assert.True(steps[steps.Count / 2] >= 4, $"The steps were {string.Join(", ", steps)}.");
         play.Close();
     }
 

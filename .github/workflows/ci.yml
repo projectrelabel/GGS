@@ -42,7 +42,8 @@ jobs:
           GGS="dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll"
           $GGS toolchain status || $GGS toolchain install
       - name: Test
-        run: dotnet test Ggs.slnx -c Release --no-build
+        # One test program after the other: some tests measure time, and must not compete with builds.
+        run: dotnet test Ggs.slnx -c Release --no-build -m:1
       - name: Build the sample game
         run: dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll build samples/first-steps --out roms
       - name: Export the example games
