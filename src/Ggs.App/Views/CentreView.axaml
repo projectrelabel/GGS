@@ -8,23 +8,23 @@
       <Panel DataContext="{Binding Rooms}">
         <DockPanel IsVisible="{Binding !ShowMap}">
           <Border DockPanel.Dock="Top" Classes="bar">
-            <DockPanel LastChildFill="False">
-              <StackPanel Orientation="Horizontal" Spacing="4">
+            <c:SpreadPanel>
+              <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4">
                 <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsSelect}" ToolTip.Tip="Select an area to copy (S)">Select</RadioButton>
                 <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsPaint}" ToolTip.Tip="Paint tiles (B). Right-click picks up a tile.">Paint</RadioButton>
                 <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsFill}" ToolTip.Tip="Fill joined tiles (G)">Fill</RadioButton>
                 <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsRectangle}" ToolTip.Tip="Draw a rectangle (R)">Rectangle</RadioButton>
                 <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsErase}" ToolTip.Tip="Put back the first tile (E)">Erase</RadioButton>
                 <ToggleButton Classes="quiet" IsChecked="{Binding IsCollision}" ToolTip.Tip="Show and paint where the player cannot walk">Collision</ToggleButton>
-              </StackPanel>
-              <StackPanel Name="ViewTools" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+              </WrapPanel>
+              <WrapPanel Name="ViewTools" Orientation="Horizontal" ItemSpacing="4" LineSpacing="4">
                 <ToggleButton Classes="outline" IsChecked="{Binding ReferenceVisible}" IsVisible="{Binding HasReference}" Content="{Binding ReferenceButton}" Margin="0 0 8 0" />
                 <ToggleButton Classes="icon quiet" IsChecked="{Binding ShowGrid}" ToolTip.Tip="Grid" AutomationProperties.Name="Grid"><c:Icon Kind="Grid" /></ToggleButton>
                 <Button Classes="icon quiet" Click="ZoomOut" ToolTip.Tip="Zoom out (-)" AutomationProperties.Name="Zoom out"><c:Icon Kind="ZoomOut" /></Button>
                 <Button Classes="quiet" Click="ZoomFit" ToolTip.Tip="Fit the room (0)" MinWidth="58"><TextBlock Classes="number" Text="{Binding #Canvas.ZoomText}" /></Button>
                 <Button Classes="icon quiet" Click="ZoomIn" ToolTip.Tip="Zoom in (+)" AutomationProperties.Name="Zoom in"><c:Icon Kind="ZoomIn" /></Button>
-              </StackPanel>
-            </DockPanel>
+              </WrapPanel>
+            </c:SpreadPanel>
           </Border>
           <Border Classes="canvas">
             <Panel>
@@ -39,9 +39,9 @@
     <DockPanel IsVisible="{Binding IsRooms}">
       <DockPanel IsVisible="{Binding Rooms.ShowMap}">
         <Border DockPanel.Dock="Top" Classes="bar">
-          <DockPanel LastChildFill="False">
-            <TextBlock Classes="muted" VerticalAlignment="Center" Margin="8 0" Text="Drag rooms to arrange them. Drag from a room's dot to another room to connect them." />
-            <Button DockPanel.Dock="Right" Command="{Binding FullMap}">Close map</Button>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding FullMap}">Close map</Button>
+            <TextBlock Classes="muted" VerticalAlignment="Center" Margin="8 0" TextWrapping="Wrap" Text="Drag rooms to arrange them. Drag from a room's dot to another room to connect them." />
           </DockPanel>
         </Border>
         <Border Classes="canvas"><c:RoomMap Name="Map" /></Border>

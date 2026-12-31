@@ -16,6 +16,7 @@
   <Application.DataTemplates>
     <DataTemplate DataType="m:QuestionDialog"><v:QuestionView /></DataTemplate>
     <DataTemplate DataType="m:NewsDialog"><v:NewsView /></DataTemplate>
+    <DataTemplate DataType="m:HistoryDialog"><v:HistoryView /></DataTemplate>
     <DataTemplate DataType="m:NewProjectDialog"><v:NewProjectView /></DataTemplate>
     <DataTemplate DataType="m:ProjectDialog"><v:ProjectView /></DataTemplate>
     <DataTemplate DataType="m:PreferencesDialog"><v:PreferencesView /></DataTemplate>

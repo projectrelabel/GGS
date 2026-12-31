@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
              x:Class="Ggs.App.Views.WelcomeView" x:DataType="m:Studio">
-  <StackPanel Width="460" VerticalAlignment="Center" Spacing="24">
+  <ScrollViewer>
+  <StackPanel Width="460" VerticalAlignment="Center" Spacing="24" Margin="0 24">
     <StackPanel Spacing="8">
       <TextBlock Classes="display" Text="Make a game" />
       <TextBlock Classes="body muted" TextWrapping="Wrap" Text="For Sega Game Gear and Master System. A new project is already playable, so you can start by changing something." />
@@ -29,4 +30,5 @@
       <StackPanel Name="RecentList" Spacing="4" />
     </StackPanel>
   </StackPanel>
+  </ScrollViewer>
 </UserControl>

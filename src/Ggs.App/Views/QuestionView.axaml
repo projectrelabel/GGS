@@ -1,14 +1,18 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
              x:Class="Ggs.App.Views.QuestionView" x:DataType="m:QuestionDialog">
-  <StackPanel Margin="{DynamicResource DialogPadding}" Spacing="16" Width="420">
-    <TextBlock Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" Margin="0 0 24 0" />
-    <TextBlock Classes="body" Text="{Binding Message}" TextWrapping="Wrap" />
-    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+  <DockPanel Margin="{DynamicResource DialogPadding}" Width="420">
+    <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" Margin="0 0 24 16" />
+    <StackPanel DockPanel.Dock="Bottom" Margin="0 16 0 0" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
       <Button Classes="quiet" Command="{Binding CloseCommand}">Cancel</Button>
       <Button Command="{Binding RefuseCommand}" IsVisible="{Binding HasNo}" Content="{Binding No}" />
       <Button Classes="danger" Command="{Binding AcceptCommand}" IsVisible="{Binding IsDanger}" Content="{Binding Yes}" />
       <Button Name="First" Classes="primary" Command="{Binding AcceptCommand}" IsVisible="{Binding IsSafe}" Content="{Binding Yes}" />
     </StackPanel>
-  </StackPanel>
+    <ScrollViewer>
+      <StackPanel Spacing="16">
+        <TextBlock Classes="body" Text="{Binding Message}" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

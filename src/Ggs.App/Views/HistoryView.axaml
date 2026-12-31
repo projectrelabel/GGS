@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Ggs.App.Models"
+             x:Class="Ggs.App.Views.HistoryView" x:DataType="m:HistoryDialog" Height="600">
+  <DockPanel Margin="{DynamicResource DialogPadding}" Width="640">
+    <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{Binding Title}" Margin="0 0 0 16" />
+    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0 16 0 0">
+      <Button Classes="quiet" Command="{Binding GuideCommand}">Open the user guide</Button>
+      <Button DockPanel.Dock="Right" Classes="primary" Command="{Binding CloseCommand}" IsDefault="True" MinWidth="64">OK</Button>
+    </DockPanel>
+    <ListBox Name="First" DockPanel.Dock="Left" Width="140" Margin="0 0 24 0" ItemsSource="{Binding Versions}" SelectedIndex="{Binding Index}" AutomationProperties.Name="Versions" />
+    <ScrollViewer Name="Page">
+      <StackPanel Margin="0 0 12 0">
+        <TextBlock Classes="title number" Text="{Binding Heading}" Margin="0 0 0 12" />
+        <ItemsControl ItemsSource="{Binding Lines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:NewsLine">
+              <StackPanel Spacing="4" Margin="0 0 0 12">
+                <TextBlock Classes="title" Text="{Binding Title}" TextWrapping="Wrap" />
+                <TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

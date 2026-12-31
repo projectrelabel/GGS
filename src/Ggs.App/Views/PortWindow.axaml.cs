@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Ggs.App.Services;
 using Ggs.App.Models;
 
 namespace Ggs.App.Views;
@@ -17,9 +18,8 @@ public sealed partial class PortWindow : Window
         DataContext = _tool = tool;
         Zoom.LayoutTransform = new ScaleTransform(scale, scale);
         // As large as it needs to be at this size of text, but never larger than the screen.
-        var free = Screens.Primary is { } screen ? screen.WorkingArea.Size.ToSize(screen.Scaling) : new(1920, 1040);
-        (MinWidth, MinHeight) = (Math.Min(MinWidth * scale, free.Width), Math.Min(MinHeight * scale, free.Height));
-        (Width, Height) = (Math.Min(Width * scale, free.Width * 0.95), Math.Min(Height * scale, free.Height * 0.9));
+        (MinWidth, MinHeight, Width, Height) = (MinWidth * scale, MinHeight * scale, Width * scale, Height * scale);
+        this.FitItsScreen();
         tool.Redraw += () => Result.Show(tool.Result);
         Activated += (_, _) => tool.Refresh();
         KeyDown += (_, e) =>

@@ -1,3 +1,4 @@
+using Ggs.App.Services;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -13,6 +14,7 @@ public sealed class GuideWindow : Window
     public GuideWindow(double scale)
     {
         (Title, Width, Height, MinWidth, MinHeight) = ("User guide", 900, 760, 480, 320);
+        this.FitItsScreen();
         var page = new StackPanel { Spacing = 8, Margin = new(24, 16, 24, 32), MaxWidth = 640 };
         var contents = new StackPanel { Spacing = 4, Margin = new(12) };
         using var reader = new StreamReader(AssetLoader.Open(new("avares://Ggs.App/Assets/GUIDE.md")));

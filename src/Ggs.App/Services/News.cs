@@ -8,6 +8,13 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.9.1",
+        [
+            ("Everything fits the screen", "On a laptop, or with Windows set to 125% or 150%, GGS opened larger than the screen, and the bottom of \"What's new\" and other panels was out of reach. Windows now open no larger than the screen."),
+            ("Small windows and large text", "Toolbars go on to a second line when there is no room, and the welcome screen, questions, \"Project details\" and \"Import a picture\" scroll. Play stays in reach at every text size."),
+            ("Version history", "What every version brought, on one page. It is in the project menu, and in \"What's new\"."),
+            ("Esc closes dialogs", "It did nothing before."),
+        ]),
         new("0.9.0",
         [
             ("Smoother games", "Busy rooms drop far fewer frames, and going from room to room is quicker. A button pressed while the game is busy is no longer missed. Build a game again to get this."),

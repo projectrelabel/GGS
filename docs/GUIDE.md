@@ -43,6 +43,7 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
 - Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it. A hardware limit that is passed still shows when its section is folded.
 - Preferences also has larger text, taller controls and less motion.
+- **Version history**, in the project menu, tells what every version of GGS brought.
 
 ## Themes
 

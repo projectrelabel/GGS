@@ -105,6 +105,7 @@ public sealed class PlayWindow : Window
         }
         Title = both ? $"{sessions[0].Title} and {HardwareProfile.For(sessions[1].Target).DisplayName}" : sessions[0].Title;
         (Width, Height) = (wide + 16, high + (both ? 128 : 104));
+        this.FitItsScreen(); // the picture then takes the largest whole size that fits
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _hint.Text = _keys = _keyboard = _buttons.Line(both ? "Start or Pause" : sessions[0].Target == Target.GameGear ? "Start" : "Pause");
 

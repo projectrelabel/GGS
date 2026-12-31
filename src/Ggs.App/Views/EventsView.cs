@@ -51,31 +51,26 @@ public sealed partial class EventsView : UserControl
         _pasteRule.Click += async (_, _) => { if (_editor is not null) await _editor.PasteAsync(); };
         var addRule = new Button { Content = "Add a rule", HorizontalAlignment = HorizontalAlignment.Left };
         addRule.Click += (_, _) => _editor?.AddRule();
-        var ends = new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { _paste, copy, delete } };
-        DockPanel.SetDock(ends, Avalonia.Controls.Dock.Right);
+        var ends = new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { _paste, copy, delete } };
         var bar = new Border
         {
             Classes = { "bar" },
-            Child = new DockPanel
-            {
-                LastChildFill = false,
-                Children = { ends, new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { _name, new TextBlock { Text = "in", VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } }, _room } } },
-            },
+            Child = new SpreadPanel { Children = { new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { _name, new TextBlock { Text = "in", VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } }, _room } }, ends } },
         };
         DockPanel.SetDock(bar, Avalonia.Controls.Dock.Top);
         _full = new DockPanel { Children = { bar, new ScrollViewer { Content = new StackPanel { Margin = new(16), Spacing = 12, Children = { _added, _rules, new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { addRule, _pasteRule } }, _problems } } } } };
         var first = new Button { Content = "Make an event", Classes = { "primary" }, HorizontalAlignment = HorizontalAlignment.Left };
         first.Click += (_, _) => _editor?.Add(_editor.Studio.Rooms.RoomId);
-        _empty = new StackPanel
+        _empty = new ScrollViewer { Content = new StackPanel
         {
             Margin = new(24), Spacing = 12, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             Children =
             {
                 new TextBlock { Classes = { "heading" }, Text = "Make things happen" },
                 new TextBlock { Classes = { "body" }, TextWrapping = TextWrapping.Wrap, Text = "An event says when something happens, what must be true, and what to do. For example: when the crate moves onto the plate, open the door." },
-                new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { first, ReadyButton(() => _editor) } },
+                new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { first, ReadyButton(() => _editor) } },
             },
-        };
+        } };
         Content = new Panel { Children = { _full, _empty } };
     }
 

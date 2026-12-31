@@ -37,6 +37,18 @@ public sealed partial class NewsDialog(Studio studio, ImmutableArray<News> news)
 {
     public ImmutableArray<NewsLine> Lines { get; } = [.. news.SelectMany(n => n.Changes.Select((c, i) => new NewsLine(i == 0 && news.Length > 1 ? $"Version {n.Version}" : null, c.Title, c.Text)))];
     [RelayCommand] private void Guide() { Finish(null); studio.Shell.ShowGuide(); }
+    [RelayCommand] private void History() { Finish(null); studio.VersionHistory.Execute(); }
+}
+
+/// <summary>What every version brought, the newest first.</summary>
+public sealed partial class HistoryDialog(Studio studio) : DialogModel("Version history")
+{
+    public ImmutableArray<string> Versions { get; } = [.. News.All.Select(n => n.Version == Updates.Version ? $"{n.Version}, this one" : n.Version)];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Heading)), NotifyPropertyChangedFor(nameof(Lines))] public partial int Index { get; set; }
+    private News Chosen => News.All[Math.Clamp(Index, 0, News.All.Length - 1)];
+    public string Heading => $"Version {Chosen.Version}";
+    public ImmutableArray<NewsLine> Lines => [.. Chosen.Changes.Select(c => new NewsLine(null, c.Title, c.Text))];
+    [RelayCommand] private void Guide() { Finish(null); studio.Shell.ShowGuide(); }
 }
 
 public sealed partial class NewProjectDialog(Studio studio) : DialogModel("New project")

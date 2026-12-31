@@ -625,6 +625,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
             PlayButtons = new("Keys and controller", "Play", () => Shell.ShowDialogAsync(new ButtonsDialog(this))),
             CheckForUpdates = new("Check for updates", "Refresh", () => Updates.CheckAsync()),
             WhatsNew = new("What's new", "Star", () => Shell.ShowDialogAsync(new NewsDialog(this, [News.All[0]]))),
+            VersionHistory = new("Version history", "Star", () => Shell.ShowDialogAsync(new HistoryDialog(this))),
             ProjectDetails = new("Project details", "Pencil", () => Shell.ShowDialogAsync(new ProjectDialog(this)), Ready),
             FullMap = new("Full map", "Map", () => { Section = Section.Rooms; Rooms.ShowMap = !Rooms.ShowMap; }, Ready, new(Key.M, ctrl)),
             new("Add a room", "Plus", Rooms.AddRoom, Ready),
@@ -687,6 +688,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command PlayButtons { get; private set; } = null!;
     public Command CheckForUpdates { get; private set; } = null!;
     public Command WhatsNew { get; private set; } = null!;
+    public Command VersionHistory { get; private set; } = null!;
     public Command ProjectDetails { get; private set; } = null!;
     public Command FullMap { get; private set; } = null!;
 

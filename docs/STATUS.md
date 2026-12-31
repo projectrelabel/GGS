@@ -97,6 +97,13 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.9.1: done
+
+- Windows open no larger than the screen. Before, the main window was 1440 by 900 whatever the screen, so on a laptop, or with Windows at 125% or 150%, its lower part was out of reach.
+- A test opens every dialog and section at five sizes of window and text, and fails if a control is cut off or covered.
+- Version history, and Esc closes dialogs.
+- **Not tried** on a real Windows desktop. The sizes of screens are simulated.
+
 ## Version 0.9.0: done
 
 Works, checked by tests that use the real window, and by tests that play the games in an emulator on both consoles:

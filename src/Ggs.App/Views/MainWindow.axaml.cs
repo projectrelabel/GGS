@@ -11,6 +11,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Ggs.App.Controls;
 using Ggs.App.Models;
 using Ggs.App.Services;
 using Ggs.App.Theme;
@@ -34,6 +35,13 @@ public sealed partial class MainWindow : Window, IShell
         studio.Shell = this;
         InitializeComponent();
         DataContext = studio;
+        // On a small screen, or one that Windows enlarges, the lower part would otherwise hang below the edge.
+        this.FitItsScreen(fill: true);
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Around.SizeChanged += (_, _) => FitDesk();
+        Desk.SizeChanged += (_, _) => FitDesk();
+        // A picture that gets the focus is mostly in sight already. Moving the panels for it would hide their tops.
+        Bench.AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= e.TargetObject is RoomCanvas or ArtCanvas or TrackCanvas or ScreenPreview);
         Dialogs.HostId = _host;
         _workbench = new(studio, Docks);
         ApplyLook();
@@ -54,6 +62,17 @@ public sealed partial class MainWindow : Window, IShell
         if (((App)Application.Current!).Look.Apply(s)) foreach (var window in OwnedWindows.Prepend(this)) ThemeBridge.Redraw(window);
         Frost();
         Scaler.LayoutTransform = s.Scale == 100 ? null : new ScaleTransform(s.Scale / 100.0, s.Scale / 100.0);
+    }
+
+    /// <summary>The panels fill the window. Where they would be too small to use, they keep a size that works, and scroll below the top bar.</summary>
+    private void FitDesk()
+    {
+        const double leastWidth = 884, leastHeight = 470;
+        Bench.Width = Math.Max(leastWidth, Around.Bounds.Width - 16);
+        Bench.Height = Math.Max(leastHeight, Around.Bounds.Height - 8);
+        bool narrow = Desk.Bounds.Width < 1100;
+        (SearchBox.Width, ProjectTitle.MaxWidth, ContextText.MaxWidth) = narrow ? (150, 150, 90) : (300, 320, 260);
+        SearchWords.Text = narrow ? "Search" : "Search actions and rooms";
     }
 
     /// <summary>Draws a ring round something, until the next click. It is found by its name or by the words on it.</summary>
@@ -85,7 +104,12 @@ public sealed partial class MainWindow : Window, IShell
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
-        if (_dialogs > 0 || e.Handled) return;
+        if (e.Handled) return;
+        if (_dialogs > 0)
+        {
+            if (e.Key == Key.Escape && _open.LastOrDefault() is { } top) { top.Close(); e.Handled = true; }
+            return;
+        }
         var modifiers = e.KeyModifiers.HasFlag(KeyModifiers.Meta) ? e.KeyModifiers & ~KeyModifiers.Meta | KeyModifiers.Control : e.KeyModifiers;
         if (e.Key == Key.Z && modifiers == (KeyModifiers.Control | KeyModifiers.Shift)) { Studio.Redo.Execute(); e.Handled = true; return; }
         foreach (var command in Studio.Commands)
@@ -180,31 +204,42 @@ public sealed partial class MainWindow : Window, IShell
         if (Application.Current is App app) Desk.Effect = _dialogs > 0 && app.Look.Palette(ActualThemeVariant).IsSeeThrough ? new BlurEffect { Radius = 14 } : null;
     }
 
+    private readonly List<DialogModel> _open = [];
+    /// <summary>What had the focus before the first dialog opened.</summary>
+    private IInputElement? _before;
+
     private async Task<object?> ShowAsync(object model)
     {
-        var before = FocusManager?.GetFocusedElement();
-        _dialogs++;
+        if (_dialogs++ == 0) _before = FocusManager?.GetFocusedElement();
         Frost();
         try
         {
+            const double SearchTop = 24;
             var search = model is SearchDialog;
             var view = Application.Current!.DataTemplates.First(t => t.Match(model)).Build(model)!;
             // A dialog that is taller than the window scrolls inside, so its buttons stay in reach.
-            view.Bind(MaxHeightProperty, new Avalonia.Data.Binding("Bounds.Height") { Source = Dialogs, Converter = new Avalonia.Data.Converters.FuncValueConverter<double, double>(h => Math.Max(200, h - 32)) });
+            view.Bind(MaxHeightProperty, new Avalonia.Data.Binding("Bounds.Height") { Source = Dialogs, Converter = new Avalonia.Data.Converters.FuncValueConverter<double, double>(h => Math.Max(200, h - 32 - (search ? SearchTop : 0))) });
             // Start where typing or Enter is most useful.
-            view.Loaded += (_, _) => (view.FindControl<Control>("First") is { IsEffectivelyVisible: true } first ? first : null)?.Focus();
+            view.Loaded += (_, _) =>
+            {
+                if (view.FindControl<Control>("First") is not { IsEffectivelyVisible: true } first) return;
+                ((first as ListBox)?.ContainerFromIndex(((ListBox)first).SelectedIndex) ?? first).Focus();
+            };
+            if (model is DialogModel dialog) _open.Add(dialog);
             return await OverlayDialog.ShowCustomAsync<object>(view, model, _host, new()
             {
                 IsCloseButtonVisible = false, // every dialog has its own way out, and Esc
                 CanLightDismiss = search, CanDragMove = false,
-                VerticalAnchor = search ? VerticalPosition.Top : VerticalPosition.Center, VerticalOffset = search ? 72 : null,
+                VerticalAnchor = search ? VerticalPosition.Top : VerticalPosition.Center, VerticalOffset = search ? SearchTop : null,
             });
         }
         finally
         {
             _dialogs--;
+            _open.RemoveAll(d => d == model);
             Frost();
-            before?.Focus();
+            // One dialog can open the next, which then has the focus.
+            if (_dialogs == 0) { _before?.Focus(); _before = null; }
         }
     }
 
