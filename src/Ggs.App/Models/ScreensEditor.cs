@@ -38,12 +38,9 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     {
         if (_card is not null && !CardIds.Contains(_card)) { _card = null; _index = 0; }
         if (_chosen >= Ornaments.Length) _chosen = -1;
-        bool was = _telling;
-        _telling = true;
-        try { OnPropertyChanged(string.Empty); } finally { _telling = was; }
+        studio.Tell(() => OnPropertyChanged(string.Empty));
         Redraw?.Invoke();
     }
-    private bool _telling;                       // lists that change must not choose something by themselves
     /// <summary>Only the picture, while a value is being dragged.</summary>
     public void Draw() => Redraw?.Invoke();
     public void Open(int index) { studio.Section = Section.Screens; Index = index; Refresh(); }
@@ -321,7 +318,7 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
         get => !studio.IsOpen ? -1 : Attack is { } a ? (int)a.Way + 1 : 0;
         set
         {
-            if (_telling || !studio.IsOpen || value < 0 || value == AttackIndex) return;
+            if (studio.IsTelling || !studio.IsOpen || value < 0 || value == AttackIndex) return;
             if (value == 0) { studio.Edit("Take the player's attack away", p => p with { Attack = null }); return; }
             int harmless = studio.Project.Objects.Values.Count(k => k is { Touch: TouchAction.Hurt, Strength: 0 });
             bool first = Attack is null;
@@ -332,7 +329,7 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     public bool HasAttack => Attack is not null;
     private void EditAttack(string label, Func<PlayerAttack, PlayerAttack> edit, string? mergeKey = null)
     {
-        if (!_telling && Attack is { } a && edit(a) is var next && next != a) studio.Edit(label, p => p with { Attack = next }, mergeKey);
+        if (!studio.IsTelling && Attack is { } a && edit(a) is var next && next != a) studio.Edit(label, p => p with { Attack = next }, mergeKey);
     }
     private Kept _weapons, _attackSounds, _attackNeeds;
     public IReadOnlyList<string> WeaponNames => _weapons.Of(studio.IsOpen ? studio.Project.Sprites.Keys : []);

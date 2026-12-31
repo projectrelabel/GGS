@@ -8,6 +8,15 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.8.0",
+        [
+            ("Your first game, step by step", "Eleven short steps from an empty meadow to a game with an ending. GGS points at what to use and notices when a step is done. It is on the welcome screen and in the project menu."),
+            ("Games to start from", "A new project can begin as an adventure, a puzzle, an action game, an empty room, or two plain rooms as before. Each one is a small finished game to change."),
+            ("The previous picture, while drawing", "In Sprites and tiles, \"Previous picture\" or the O key shows the picture before this one faintly, so that movement is easier to draw."),
+            ("Game controllers", "Plug one in and play. The left stick or the direction buttons walk, the lower and left buttons are 1, the right and upper are 2, and Start is Start."),
+            ("Doors through thick walls", "Connecting two rooms on the map now opens walls that are more than one tile thick. A new room also keeps a border of trees or other large blocks whole."),
+            ("Opening another project", "Opening one project while another was open could change the music of its first room. That is mended."),
+        ]),
         new("0.7.0",
         [
             ("An attack for the player", "The player can swing a weapon or throw something. Turn it on under Screens, then During play. You choose the button, the picture, the sound, and what has to be found first."),

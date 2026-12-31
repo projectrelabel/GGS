@@ -37,12 +37,26 @@ public static class ProjectEdit
         var edge = Common(model, true, set) ?? default;
         var floor = Common(model, false, set) ?? default;
         const int w = 20, h = 18;
+        var wall = Block(model, set);
+        Cell At(int x, int y) => wall is null ? x is 0 or w - 1 || y is 0 or h - 1 ? edge : floor
+            : x is < 2 or >= w - 2 || y is < 2 or >= h - 2 ? wall[y % 2 * 2 + x % 2] : floor;
         var room = new Room
         {
             Name = name, Tileset = model.Tileset, Width = w, Height = h, Position = position,
-            Tiles = [.. RoomEdit.Cells(new(0, 0, w, h)).Select(c => c.X is 0 or w - 1 || c.Y is 0 or h - 1 ? edge : floor)],
+            Tiles = [.. RoomEdit.Cells(new(0, 0, w, h)).Select(c => At(c.X, c.Y))],
         };
         return (project with { Rooms = project.Rooms.Add(id, room) }, id);
+    }
+
+    /// <summary>The four tiles of a wall made of large blocks, such as trees, or null when most of the wall is something else.</summary>
+    private static Cell[]? Block(Room room, Tileset set)
+    {
+        if (room.Width < 4 || room.Height < 4) return null;
+        Cell At(int x, int y) => room.Tiles[y * room.Width + x];
+        Cell[] block = [At(0, 0), At(1, 0), At(0, 1), At(1, 1)];
+        if (block.Distinct().Count() < 4 || block.Any(c => !set.Tiles[c.Index].Solid)) return null;
+        var ring = RoomEdit.Cells(new(0, 0, room.Width, room.Height)).Where(c => c.X < 2 || c.Y < 2 || c.X >= room.Width - 2 || c.Y >= room.Height - 2).ToList();
+        return ring.Count(c => At(c.X, c.Y) == block[c.Y % 2 * 2 + c.X % 2]) * 4 >= ring.Count * 3 ? block : null;
     }
 
     private static Cell? Common(Room room, bool solid, Tileset set) =>
@@ -79,13 +93,24 @@ public static class ProjectEdit
         if (from == to) return project;
         var a = project.Rooms[from];
         var b = project.Rooms[to];
-        int rowA = a.Height / 2, rowB = b.Height / 2;
-        a = Door(project, a, a.Width - 1, rowA) with { Exits = a.Exits.Add(new(a.Width - 1, rowA, 1, 2, to, 1, rowB - 1)) };
-        b = Door(project, b, 0, rowB) with { Exits = b.Exits.Add(new(0, rowB, 1, 2, from, a.Width - 4, rowA - 1)) };
+        // In a wall of large blocks, the way through takes out whole ones.
+        int Row(Room r) => Block(r, project.Tilesets[r.Tileset]) is null ? r.Height / 2 : r.Height / 4 * 2;
+        int rowA = Row(a), rowB = Row(b);
+        a = Door(project, a, rowA, right: true) with { Exits = a.Exits.Add(new(a.Width - 1, rowA, 1, 2, to, 1, rowB - 1)) };
+        b = Door(project, b, rowB, right: false) with { Exits = b.Exits.Add(new(0, rowB, 1, 2, from, a.Width - 4, rowA - 1)) };
         return project with { Rooms = project.Rooms.SetItem(from, a).SetItem(to, b) };
     }
 
-    private static Room Door(Project project, Room room, int x, int y) => OpenWall(project, room, [(x, y), (x, y + 1)]);
+    /// <summary>Opens the wall at the side of a room, through to the first open floor when the wall is thick.</summary>
+    private static Room Door(Project project, Room room, int y, bool right)
+    {
+        const int thickest = 4;
+        var set = project.Tilesets[room.Tileset];
+        int X(int depth) => right ? room.Width - 1 - depth : depth;
+        int deep = 1;
+        while (deep < Math.Min(thickest, room.Width) && (room.IsSolid(X(deep), y, set) || room.IsSolid(X(deep), y + 1, set))) deep++;
+        return OpenWall(project, room, Enumerable.Range(0, deep).SelectMany(d => new[] { (X(d), y), (X(d), y + 1) }));
+    }
 
     /// <summary>Puts a door in solid cells, or floor where the tileset has none, so that an exit can be reached.</summary>
     public static Room OpenWall(Project project, Room room, IEnumerable<(int X, int Y)> cells)

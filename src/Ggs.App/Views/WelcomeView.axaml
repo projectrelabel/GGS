@@ -11,6 +11,11 @@
       <Button Command="{Binding Open}">Open project</Button>
     </StackPanel>
     <StackPanel Spacing="8">
+      <TextBlock Classes="title" Text="New here?" />
+      <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Make your first game in eleven short steps, from an empty meadow to an ending. GGS shows you where everything is, and notices when a step is done." />
+      <Button Name="LessonButton" HorizontalAlignment="Left" Command="{Binding StartLesson}">Make your first game, step by step</Button>
+    </StackPanel>
+    <StackPanel Spacing="8">
       <TextBlock Classes="title" Text="See how it is done" />
       <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Two finished games to play and take apart. You get your own copy. Clockwork Fair uses everything GGS can do. Tidewick Annex is a longer look at puzzles and scripts." />
       <StackPanel Orientation="Horizontal" Spacing="8">

@@ -34,6 +34,8 @@ so it has its own permission notice at the top of each file: use it in any game,
 | Velopack | 1.2.161 | MIT | Makes the installer, and finds and installs updates. The installed app also holds its `Update.exe` |
 | Silk.NET.OpenAL | 2.23.0 | MIT | Connects GGS to OpenAL Soft |
 | OpenAL Soft (in Silk.NET.OpenAL.Soft.Native) | 1.23.1 | LGPL-2.0-or-later | Plays sound. A separate library file beside GGS, which you may replace with your own build |
+| ppy.SDL3-CS | 2026.1217.0 | MIT | Connects GGS to SDL |
+| SDL 3 (in ppy.SDL3-CS) | 3 | Zlib | Reads game controllers. A separate library file beside GGS |
 | xunit.v3, Microsoft.NET.Test.Sdk | see `Directory.Packages.props` | Apache-2.0, MIT | Tests only |
 
 ## Left out on purpose

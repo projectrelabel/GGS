@@ -28,6 +28,8 @@
     <ProjectReference Include="../Ggs.Emulation/Ggs.Emulation.csproj" />
     <!-- The game that every new project starts from -->
     <Content Include="../../samples/first-steps/**" Exclude="**/.ggs/**" LinkBase="starter" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The other games to start from -->
+    <Content Include="../../samples/starters/**" Exclude="**/.ggs/**;**/export/**" LinkBase="starters" CopyToOutputDirectory="PreserveNewest" />
     <!-- The finished example -->
     <Content Include="../../samples/clockwork-fair/**" Exclude="**/.ggs/**;**/export/**" LinkBase="examples/clockwork-fair" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../samples/tidewick-annex/**" Exclude="**/.ggs/**;**/export/**" LinkBase="examples/tidewick-annex" CopyToOutputDirectory="PreserveNewest" />

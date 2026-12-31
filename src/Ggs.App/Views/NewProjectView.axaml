@@ -1,22 +1,33 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
              x:Class="Ggs.App.Views.NewProjectView" x:DataType="m:NewProjectDialog">
-  <StackPanel Margin="{DynamicResource DialogPadding}" Spacing="16" Width="460">
+  <Grid Margin="{DynamicResource DialogPadding}" RowDefinitions="Auto,16,*,16,Auto" Width="580">
     <TextBlock Classes="heading" Text="{Binding Title}" />
-    <StackPanel Spacing="4"><TextBlock Classes="muted" Text="Name" /><TextBox Name="First" Text="{Binding Name}" MaxLength="40" /></StackPanel>
-    <StackPanel Spacing="4">
-      <TextBlock Classes="muted" Text="Keep it in" />
-      <Grid ColumnDefinitions="*,8,Auto"><TextBox Text="{Binding Parent}" /><Button Grid.Column="2" Command="{Binding BrowseCommand}">Browse</Button></Grid>
-    </StackPanel>
-    <StackPanel Spacing="4">
-      <TextBlock Classes="muted" Text="Consoles" />
-      <CheckBox IsChecked="{Binding ForGameGear}">Game Gear, 160 by 144 pixels, 4096 colours</CheckBox>
-      <CheckBox IsChecked="{Binding ForMasterSystem}">Master System, 256 by 192 pixels, 64 colours</CheckBox>
-    </StackPanel>
-    <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
-    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+    <ScrollViewer Grid.Row="2" Margin="0 0 -16 0">
+      <StackPanel Spacing="16" Margin="0 0 16 0">
+        <StackPanel Spacing="4"><TextBlock Classes="muted" Text="Name" /><TextBox Name="First" Text="{Binding Name}" MaxLength="40" /></StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="Start from" />
+          <ListBox Name="Starters" Classes="cards" SelectedIndex="{Binding StartIndex}" AutomationProperties.Name="Start from">
+            <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          </ListBox>
+          <TextBlock Classes="body" Text="{Binding StartAbout}" TextWrapping="Wrap" MinHeight="40" />
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="Keep it in" />
+          <Grid ColumnDefinitions="*,8,Auto"><TextBox Text="{Binding Parent}" /><Button Grid.Column="2" Command="{Binding BrowseCommand}">Browse</Button></Grid>
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="Consoles" />
+          <CheckBox IsChecked="{Binding ForGameGear}">Game Gear, 160 by 144 pixels, 4096 colours</CheckBox>
+          <CheckBox IsChecked="{Binding ForMasterSystem}">Master System, 256 by 192 pixels, 64 colours</CheckBox>
+        </StackPanel>
+        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
       <Button Classes="quiet" Command="{Binding CloseCommand}">Cancel</Button>
       <Button Classes="primary" Command="{Binding CreateCommand}" IsDefault="True">Create project</Button>
     </StackPanel>
-  </StackPanel>
+  </Grid>
 </UserControl>

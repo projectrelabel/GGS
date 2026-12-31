@@ -2,6 +2,24 @@
 
 GGS makes games for the Sega Game Gear and Master System. You draw rooms, add things to them, and say what happens in plain sentences. Nothing here needs code, but you can write C where you want to.
 
+## Your first game, step by step
+
+Choose **Make your first game, step by step** on the welcome screen, or **Your first game, step by step** in the project menu. You get an empty meadow, and a panel at the top that says what to do next. In eleven steps it gets coins, someone to talk to, a second room, an enemy, a player of your own, a title and an ending.
+
+**Show me** opens the right place and draws a ring round what to use. GGS notices when a step is done, and **Next step** then appears. You can skip a step, go back, or close the panel at any time, and your game stays as it is. If you stop halfway, the same choice opens it again where you were.
+
+## What a new project starts from
+
+**New project** asks what to start from. Each is a small game that can already be played, and all of it can be changed.
+
+- **Two rooms**: plain rooms with a door between them.
+- **Empty room**: a meadow, with tiles for grass, water, trees, houses and caves.
+- **Adventure**: a village, a forest and a cave, with people to talk to, a shop, a locked door, a secret and a place to save.
+- **Puzzle**: four rooms of stones to push onto plates, and gates that open. Button 2 starts a room again.
+- **Action**: a sword, blobs that leave coins, something that shoots, gates that open after a fight, and a king to beat.
+
+The name you give the project is also put on the title screen, if the game has one.
+
 ## Your first puzzle, in ten minutes
 
 1. On the welcome screen, choose **New project**, give it a name, and choose **Create project**. The game is already playable.
@@ -141,6 +159,8 @@ A chapter screen shows when an event does **Show a chapter screen**. **Make an e
 
 Draw with the pencil, line, rectangle and fill tools. Colour 0 is see-through in sprites.
 
+**Previous picture**, or the O key, shows the picture before this one faintly while you draw the next. That makes it easier to see how far something moves. It is only a help on screen, and never goes into the game.
+
 The two consoles have different colours: 4096 on the Game Gear and 64 on the Master System. Each colour in a palette has one value for each console, shown side by side. **Match the Game Gear colour** finds the closest one for the Master System.
 
 **Import a picture** turns a PNG into tiles or a sprite. You see the result before anything changes.
@@ -250,6 +270,7 @@ The panel on the right lists what the engine can do. **Names, as C** lists the n
 - F5 plays from the start. F6 plays from the room you are editing.
 - Shift+F5 plays on both consoles at once.
 - The keys are the arrows, Z for button 1, X for button 2 and Enter for Start or Pause.
+- A game controller works too, also when you plug it in while the game runs. The left stick or the direction buttons walk. The lower and left buttons are button 1, the right and upper ones are button 2, and Start is Start. The play window says which controller it found.
 - In the play window, F8 freezes the game and F9 runs one frame.
 - You can watch variables change, set them, and stop the game when a chosen rule runs.
 

@@ -58,7 +58,7 @@ public sealed class MusicEditor : ObservableObject, IDisposable
                 if (Mark is { } m && m.Row >= Pattern.Rows) Mark = null;
             }
         }
-        OnPropertyChanged(string.Empty);
+        _studio.Tell(() => OnPropertyChanged(string.Empty));
         Changed?.Invoke();
     }
 

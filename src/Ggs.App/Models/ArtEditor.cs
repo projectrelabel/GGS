@@ -37,7 +37,7 @@ public sealed class ArtEditor(Studio studio) : ObservableObject
             _index = Math.Clamp(_index, 0, Math.Max(0, Count - 1));
             _step = Math.Clamp(_step, 0, Math.Max(0, Steps.Length - 1));
         }
-        OnPropertyChanged(string.Empty);
+        studio.Tell(() => OnPropertyChanged(string.Empty));
         Changed?.Invoke();
     }
 

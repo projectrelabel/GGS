@@ -41,6 +41,10 @@ public sealed partial class NewsDialog(Studio studio, ImmutableArray<News> news)
 public sealed partial class NewProjectDialog(Studio studio) : DialogModel("New project")
 {
     [ObservableProperty] public partial string Name { get; set; } = "My game";
+    /// <summary>A place in <see cref="Starter.All"/>.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StartAbout))] public partial int StartIndex { get; set; }
+    private Starter Start => Starter.All[Math.Clamp(StartIndex, 0, Starter.All.Length - 1)];
+    public string StartAbout => Start.About;
     [ObservableProperty] public partial string Parent { get; set; } = Studio.ProjectsFolder;
     [ObservableProperty] public partial bool ForGameGear { get; set; } = true;
     [ObservableProperty] public partial bool ForMasterSystem { get; set; } = true;
@@ -60,7 +64,7 @@ public sealed partial class NewProjectDialog(Studio studio) : DialogModel("New p
         if (Error is not null) return;
         // Closing first lets a question about unsaved work appear on its own.
         Finish(null);
-        if (await studio.CreateAsync(Name.Trim(), Parent, targets) is { } error) studio.Shell.Notify(error, isError: true);
+        if (await studio.CreateAsync(Name.Trim(), Parent, targets, Start) is { } error) studio.Shell.Notify(error, isError: true);
     }
 }
 

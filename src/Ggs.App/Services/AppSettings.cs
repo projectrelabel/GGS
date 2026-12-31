@@ -26,6 +26,8 @@ public sealed class AppSettings
     /// <summary>Show the picture before this one, faintly, while drawing.</summary>
     public bool SeePrevious { get; set; }
     public bool ReferenceNoteSeen { get; set; }
+    /// <summary>How far the lesson is in each project that has one, by folder.</summary>
+    public Dictionary<string, int> Lessons { get; set; } = [];
     public List<string> Recent { get; set; } = [];
     public string? Layout { get; set; }
     /// <summary>Sections of the side panels that are folded away.</summary>
@@ -42,6 +44,7 @@ public sealed class AppSettings
             {
                 found.Scale = Math.Clamp(found.Scale, 100, 200);
                 found.Recent ??= [];
+                found.Lessons ??= [];
                 found.Own ??= new();
                 found.Folded ??= new(StringComparer.Ordinal);
                 if (!Enum.IsDefined(found.Theme)) found.Theme = LookChoice.Dark;

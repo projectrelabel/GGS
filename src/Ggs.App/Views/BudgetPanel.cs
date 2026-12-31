@@ -42,7 +42,7 @@ public sealed class BudgetPanel : UserControl
         Show();
     }
 
-    private void OnChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName is nameof(Studio.ColourBudget) or nameof(Studio.Section) or nameof(Studio.Budget)) Show(); }
+    private void OnChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName is nameof(Studio.ColourBudget) or nameof(Studio.Section) or nameof(Studio.Budget) or nameof(Studio.CannotMeasure)) Show(); }
 
     private void Show()
     {
@@ -50,7 +50,7 @@ public sealed class BudgetPanel : UserControl
         _alerts.Children.Clear();
         _scroll.MaxHeight = _studio?.IsBuild == true ? 520 : 300;
         if (_studio is null) return;
-        if (_studio.Budget.IsEmpty) { _lines.Children.Add(new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = "Fix the problems in the project to measure it." }); return; }
+        if (_studio.Budget.IsEmpty) { _lines.Children.Add(new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = _studio.CannotMeasure ? "Fix the problems in the project to measure it." : "Measuring" }); return; }
         // What is too much is said even when the rest is folded away.
         if (!_fold.IsOpen) { foreach (var line in _studio.Budget.Where(l => l.Level == BudgetLevel.Over)) _alerts.Children.Add(Row(line)); return; }
         // The build page has room for everything. Elsewhere, what is fine and rarely matters stays out of the way.

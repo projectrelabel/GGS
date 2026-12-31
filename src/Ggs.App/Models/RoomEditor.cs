@@ -73,17 +73,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     partial void OnShowGridChanged(bool value) => Redraw?.Invoke();
     partial void OnChosenChanged(ObjectChoice value) { ChosenStop = -1; Tell(); Redraw?.Invoke(); }
 
-    /// <summary>
-    /// Everything may have changed. A drop-down that is given a new list chooses for itself for a moment,
-    /// and that must not be taken for the user's choice.
-    /// </summary>
-    private void Tell()
-    {
-        bool was = _telling;
-        _telling = true;
-        try { OnPropertyChanged(string.Empty); } finally { _telling = was; }
-    }
-    private bool _telling;
+    private void Tell() => studio.Tell(() => OnPropertyChanged(string.Empty));
 
     // ---- Rooms
 
@@ -420,7 +410,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         get => KindCounts ? Array.IndexOf(CounterIds, Kind!.Counter) : -1;
         set
         {
-            if (_telling || !KindCounts || value < 0 || CounterIds.ElementAtOrDefault(value) is not { } counter || counter == Kind!.Counter || KindId is not { } id) return;
+            if (studio.IsTelling || !KindCounts || value < 0 || CounterIds.ElementAtOrDefault(value) is not { } counter || counter == Kind!.Counter || KindId is not { } id) return;
             studio.Edit("Change what it counts", p => ProjectEdit.Count(p, counter) is var q ? q with { Objects = q.Objects.SetItem(id, q.Objects[id] with { Counter = counter }) } : p);
         }
     }
@@ -430,7 +420,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public int KindSound
     {
         get => Kind is not { } k ? -1 : k.Sound is null ? 0 : Array.IndexOf(SoundIds, k.Sound) is >= 0 and var i ? i + 1 : -1;
-        set { if (!_telling && value >= 0 && value <= SoundIds.Length) EditKind("Change its sound", k => k with { Sound = value == 0 ? null : SoundIds[value - 1] }); }
+        set { if (!studio.IsTelling && value >= 0 && value <= SoundIds.Length) EditKind("Change its sound", k => k with { Sound = value == 0 ? null : SoundIds[value - 1] }); }
     }
     public bool KindReturns { get => Kind?.Returns == true; set => EditKind("Change whether it comes back", k => k with { Returns = value }); }
 
@@ -449,12 +439,12 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public int KindLeaves
     {
         get => Kind is not { } k ? -1 : k.Leaves is null ? 0 : Array.IndexOf(LeavesIds, k.Leaves) is >= 0 and var i ? i + 1 : -1;
-        set { if (!_telling && value >= 0 && value <= LeavesIds.Length) EditKind("Change what it leaves", k => k with { Leaves = value == 0 ? null : LeavesIds[value - 1] }); }
+        set { if (!studio.IsTelling && value >= 0 && value <= LeavesIds.Length) EditKind("Change what it leaves", k => k with { Leaves = value == 0 ? null : LeavesIds[value - 1] }); }
     }
     public int KindBeatenSound
     {
         get => Kind is not { } k ? -1 : k.BeatenSound is null ? 0 : Array.IndexOf(SoundIds, k.BeatenSound) is >= 0 and var i ? i + 1 : -1;
-        set { if (!_telling && value >= 0 && value <= SoundIds.Length) EditKind("Change its sound when beaten", k => k with { BeatenSound = value == 0 ? null : SoundIds[value - 1] }); }
+        set { if (!studio.IsTelling && value >= 0 && value <= SoundIds.Length) EditKind("Change its sound when beaten", k => k with { BeatenSound = value == 0 ? null : SoundIds[value - 1] }); }
     }
     public bool KindStaysBeaten { get => Kind?.StaysBeaten == true; set => EditKind("Change whether it comes back", k => k with { StaysBeaten = value }); }
     private string[] ShotIds => studio.IsOpen ? [.. studio.Project.Sprites.Keys] : [];
@@ -464,7 +454,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         get => Kind is not { } k ? -1 : k.Shot is null ? 0 : Array.IndexOf(ShotIds, k.Shot) is >= 0 and var i ? i + 1 : -1;
         set
         {
-            if (_telling || value < 0 || value > ShotIds.Length || value == KindShot || KindId is not { } id) return;
+            if (studio.IsTelling || value < 0 || value > ShotIds.Length || value == KindShot || KindId is not { } id) return;
             string? shot = value == 0 ? null : ShotIds[value - 1];
             bool hadHealth = studio.Project.Health is not null;
             studio.Edit("Change what it shoots", p => (shot is null ? p : ProjectEdit.TurnOnHealth(p)) is var q
@@ -476,12 +466,12 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public int KindShotSound
     {
         get => Kind is not { } k ? -1 : k.ShotSound is null ? 0 : Array.IndexOf(SoundIds, k.ShotSound) is >= 0 and var i ? i + 1 : -1;
-        set { if (!_telling && value >= 0 && value <= SoundIds.Length) EditKind("Change its sound when it shoots", k => k with { ShotSound = value == 0 ? null : SoundIds[value - 1] }); }
+        set { if (!studio.IsTelling && value >= 0 && value <= SoundIds.Length) EditKind("Change its sound when it shoots", k => k with { ShotSound = value == 0 ? null : SoundIds[value - 1] }); }
     }
 
     // The path of the one that is chosen
     [ObservableProperty] public partial int ChosenStop { get; set; } = -1;
-    public int StopIndex { get => ChosenStop; set { if (!_telling) ChosenStop = value; } }
+    public int StopIndex { get => ChosenStop; set { if (!studio.IsTelling) ChosenStop = value; } }
     partial void OnChosenStopChanged(int value) { OnPropertyChanged(nameof(HasStop)); OnPropertyChanged(nameof(StopIndex)); Redraw?.Invoke(); }
     public bool HasPath => Placed is { } o && studio.Project.Objects.GetValueOrDefault(o.Kind)?.Moves is Movement.Path or Movement.Guard;
     public ImmutableArray<MapPosition> Stops => HasPath ? Placed!.Path : [];

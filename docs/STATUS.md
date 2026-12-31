@@ -97,6 +97,22 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.8.0: done
+
+Works, checked by tests that use the real window, and by tests that play the games in an emulator on both consoles:
+- A first game in eleven steps. A test goes through all of them in the real window, checks that each step points at something on screen, and builds the result without a warning. It is remembered with its project.
+- Four more games to start a project from: an empty room, an adventure, a puzzle and an action game. The last three are played from the title to the ending on both consoles, and all their rooms run at full speed.
+- The previous picture, shown faintly while drawing sprites and moving tiles.
+- Game controllers. Tests use simulated controllers: found when plugged in, read, used to walk in a running game, and unplugged.
+- Connecting rooms opens walls of up to four tiles, and a new room keeps a border of 2 by 2 blocks.
+- Mended: opening a project while another was open could change the music of its first room. Lists that change can no longer edit anything by themselves.
+- Mended: the hardware budget asked for problems to be fixed while it was only still being measured.
+
+Good to know:
+- The lesson looks at the project, not at how it was made. Work that happens to match a step counts.
+- Controller buttons cannot be chosen by the user yet.
+- **Not tried with a real controller**, on a real Windows desktop, or on a real console.
+
 ## Version 0.7.0: done
 
 Works, checked by tests that use the real window, and by tests that play the games in an emulator on both consoles:

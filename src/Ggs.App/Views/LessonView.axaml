@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models"
+             x:Class="Ggs.App.Views.LessonView" x:DataType="m:Lesson">
+  <Border Classes="panel" Padding="16 12">
+    <Grid ColumnDefinitions="*,24,Auto">
+      <StackPanel Spacing="4">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock Name="LessonTitle" Classes="title" Text="{Binding Title}" VerticalAlignment="Center" />
+          <TextBlock Classes="muted number" Text="{Binding Count}" VerticalAlignment="Center" />
+          <StackPanel Name="LessonDone" Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsDone}" VerticalAlignment="Center">
+            <c:Icon Kind="Check" Foreground="{DynamicResource SuccessBrush}" />
+            <TextBlock Text="Done" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock Name="LessonText" Classes="body" Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="820" HorizontalAlignment="Left" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Classes="quiet" Command="{Binding BackCommand}" IsVisible="{Binding CanBack}">Back</Button>
+        <Button Name="ShowMe" Classes="outline" Command="{Binding ShowCommand}" IsVisible="{Binding HasStep}" ToolTip.Tip="Opens the right place and points at what to use">Show me</Button>
+        <Button Name="SkipStep" Classes="quiet" Command="{Binding NextCommand}" IsVisible="{Binding IsNotDone}">Skip</Button>
+        <Button Name="NextStep" Classes="primary" Command="{Binding NextCommand}" IsVisible="{Binding IsDone}" Content="{Binding NextText}" />
+        <Button Name="LeaveLesson" Classes="icon quiet" Command="{Binding LeaveCommand}" ToolTip.Tip="Close the lesson. Your game stays as it is." AutomationProperties.Name="Close the lesson"><c:Icon Kind="Close" /></Button>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

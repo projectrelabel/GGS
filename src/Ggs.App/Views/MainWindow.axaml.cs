@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using Avalonia.Input;
@@ -9,6 +10,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Ggs.App.Models;
 using Ggs.App.Services;
 using Ggs.App.Theme;
@@ -39,6 +41,8 @@ public sealed partial class MainWindow : Window, IShell
         PreferencesDialog.LayoutReset += _workbench.Reset;
         // The first handler to see a key, so that Tab order and shortcuts agree whatever has the focus.
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Bubble);
+        studio.Lesson.Point += PointAt;
+        AddHandler(PointerPressedEvent, (_, _) => Ring.IsVisible = false, RoutingStrategies.Tunnel);
     }
 
     public Studio Studio { get; }
@@ -50,6 +54,27 @@ public sealed partial class MainWindow : Window, IShell
         if (((App)Application.Current!).Look.Apply(s)) foreach (var window in OwnedWindows.Prepend(this)) ThemeBridge.Redraw(window);
         Frost();
         Scaler.LayoutTransform = s.Scale == 100 ? null : new ScaleTransform(s.Scale / 100.0, s.Scale / 100.0);
+    }
+
+    /// <summary>Draws a ring round something, until the next click. It is found by its name or by the words on it.</summary>
+    private void PointAt(string? name)
+    {
+        Ring.IsVisible = false;
+        // The section that holds it may only now have been opened, and has no size yet.
+        if (name is not null) Dispatcher.UIThread.Post(() =>
+        {
+            var all = Desk.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
+            if ((all.FirstOrDefault(c => c.Name == name) ?? all.FirstOrDefault(c => c is Button { Content: string words } && words == name || AutomationProperties.GetName(c) == name)) is not { } control) return;
+            control.BringIntoView();
+            UpdateLayout();
+            if (control.TranslatePoint(default, Pointing) is not { } at) return;
+            const double gap = 5;
+            // Something that scrolls can be larger than the part of it that shows.
+            var place = new Rect(at, control.Bounds.Size).Inflate(gap).Intersect(new(Pointing.Bounds.Size));
+            Canvas.SetLeft(Ring, place.X);
+            Canvas.SetTop(Ring, place.Y);
+            (Ring.Width, Ring.Height, Ring.IsVisible) = (place.Width, place.Height, true);
+        }, DispatcherPriority.Background);
     }
 
     protected override void OnOpened(EventArgs e)

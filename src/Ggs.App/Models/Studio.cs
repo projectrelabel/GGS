@@ -37,6 +37,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         Screens = new ScreensEditor(this);
         Code = new CodeEditor(this);
         Updates = new UpdateModel(this, updates ?? new Updates());
+        Lesson = new Lesson(this);
         Commands = CreateCommands();
         _recoveryTimer = new(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => KeepRecoveryCopy());
         _recoveryTimer.Stop();
@@ -51,6 +52,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public ScreensEditor Screens { get; }
     public CodeEditor Code { get; }
     public UpdateModel Updates { get; }
+    public Lesson Lesson { get; }
     public ImmutableArray<Command> Commands { get; }
 
     public EditSession? Session { get; private set; }
@@ -101,7 +103,19 @@ public sealed partial class Studio : ObservableObject, IDisposable
     /// <summary>Raised when anything in the project changed; carries the project as it was.</summary>
     public event Action<Project?>? ProjectChanged;
 
-    public void Edit(string label, Func<Project, Project> edit, string? mergeKey = null) => Session?.Apply(label, edit, mergeKey);
+    public void Edit(string label, Func<Project, Project> edit, string? mergeKey = null) { if (!IsTelling) Session?.Apply(label, edit, mergeKey); }
+
+    /// <summary>
+    /// True while the window is being told that anything may have changed. A drop-down that is given a new list chooses
+    /// for itself for a moment, and that must not be taken for the user's choice, so nothing can be edited meanwhile.
+    /// </summary>
+    internal bool IsTelling { get; private set; }
+    internal void Tell(Action tell)
+    {
+        bool was = IsTelling;
+        IsTelling = true;
+        try { tell(); } finally { IsTelling = was; }
+    }
 
     // ---- What the game takes up
 
@@ -111,6 +125,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     /// <summary>Empty while the project has a problem that stops it being measured.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBudget), nameof(HasNoBudget))] public partial ImmutableArray<BudgetLine> Budget { get; private set; } = [];
     [ObservableProperty] public partial ImmutableArray<BudgetLine> ColourBudget { get; private set; } = [];
+    /// <summary>Whether there is no budget because of a problem, and not because it is still being measured.</summary>
+    [ObservableProperty] public partial bool CannotMeasure { get; private set; }
     public bool HasBudget => !Budget.IsEmpty;
     public bool HasNoBudget => Budget.IsEmpty;
 
@@ -126,15 +142,15 @@ public sealed partial class Studio : ObservableObject, IDisposable
             bool current = ReferenceEquals(project, _reported);
             var work = Task.Run(() => Validator.Check(project).HasErrors() ? ([], []) : (Compiler.Budget.Measure(project, target, report, current), Compiler.Budget.Colours(project)));
             _measuring = work;
-            try { (Budget, ColourBudget) = await work; }
-            catch (ProjectException) { (Budget, ColourBudget) = ([], []); }
+            var (budget, colours) = (ImmutableArray<BudgetLine>.Empty, ImmutableArray<BudgetLine>.Empty);
+            try { (budget, colours) = await work; } catch (ProjectException) { }
+            CannotMeasure = budget.IsEmpty;
+            (Budget, ColourBudget) = (budget, colours);
             if (Session is null || ReferenceEquals(project, Project) && target == Target && (_report?.Target != Target || ReferenceEquals(report, _report))) return;
         }
     }
 
     // ---- Opening and saving
-
-    public static string StarterFolder => Path.Combine(AppContext.BaseDirectory, "starter");
 
     /// <returns>Null when it opened, or what went wrong.</returns>
     public async Task<string?> OpenAsync(string folder)
@@ -160,13 +176,12 @@ public sealed partial class Studio : ObservableObject, IDisposable
         return null;
     }
 
-    /// <summary>Copies the starter game, which is playable straight away, into a new folder.</summary>
-    public async Task<string?> CreateAsync(string name, string parent, ImmutableArray<Target> targets)
+    /// <summary>Copies a starter game, which is playable straight away, into a new folder.</summary>
+    public async Task<string?> CreateAsync(string name, string parent, ImmutableArray<Target> targets, Starter? starter = null)
     {
         if (!await MayLeaveAsync()) return null;
         string folder = Path.Combine(parent, ProjectEdit.NewId(name, id => Directory.Exists(Path.Combine(parent, id)), "game"));
-        var starter = ProjectStore.Load(StarterFolder).Project ?? throw new InvalidOperationException("The starter project is missing. Reinstall GGS.");
-        var project = starter with { WordPace = WordPace.Steady, Settings = starter.Settings with { Name = name, Author = "", Date = DateOnly.FromDateTime(DateTime.Today), Targets = targets } };
+        var project = (starter ?? Starter.All[0]).Named(name, targets);
         try
         {
             await Task.Run(() =>
@@ -179,6 +194,17 @@ public sealed partial class Studio : ObservableObject, IDisposable
         // MayLeaveAsync already asked, and the old project must not be asked about twice.
         Close();
         return await OpenAsync(folder);
+    }
+
+    /// <summary>Opens the lesson that was left unfinished, or makes a new game and starts one.</summary>
+    public async Task<string?> StartLessonAsync(string parent)
+    {
+        if (Settings.Lessons.FirstOrDefault(l => l.Value < Lesson.Steps.Length && File.Exists(Path.Combine(l.Key, ProjectStore.ProjectFile))).Key is { } unfinished)
+            return IsOpen && Folder == unfinished ? null : await OpenAsync(unfinished);
+        var before = Session;
+        if (await CreateAsync(Lesson.GameName, parent, [Target.GameGear, Target.MasterSystem], Starter.All.First(s => s.Id == Starter.Empty)) is { } error) return error;
+        if (IsOpen && Session != before) Lesson.Begin();
+        return null;
     }
 
     /// <summary>The finished games that come with the studio, by the names of their folders.</summary>
@@ -229,6 +255,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         Code.Load();
         Section = Section.Rooms;
         RefreshAll(null);
+        Lesson.Attach(folder);
     }
 
     private void Close()
@@ -239,7 +266,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         StopPoints.Clear();
         if (Session is not null) { Session.Changed -= OnSessionChanged; Session.GroupEnded -= OnGroupEnded; }
         (Folder, Session, _report, _reported, Budget) = (null, null, null, null, []);
-        Exported = "";
+        (Exported, CannotMeasure) = ("", false);
         (Problems, BuildWorked, Status, ReportText) = ([], null, "Not built yet", "");
     }
 
@@ -275,7 +302,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         RefreshSection();
         MeasureBudget();
         ProjectChanged?.Invoke(before);
-        OnPropertyChanged(string.Empty);
+        Tell(() => OnPropertyChanged(string.Empty));
         RefreshCommands();
     }
 
@@ -291,7 +318,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     /// <summary>Tells the window that the room or section on screen changed.</summary>
     public void Touch()
     {
-        OnPropertyChanged(string.Empty);
+        Tell(() => OnPropertyChanged(string.Empty));
         RefreshCommands();
     }
 
@@ -333,7 +360,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         }
         session.MarkSaved(project);
         if (session.IsChanged) _recoveryTimer.Start();
-        OnPropertyChanged(string.Empty);
+        Tell(() => OnPropertyChanged(string.Empty));
         RefreshCommands();
         return true;
     }
@@ -418,6 +445,9 @@ public sealed partial class Studio : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Raised when a game has started to run.</summary>
+    public event Action? Played;
+
     /// <summary>Where games stop to be looked at, kept from one play to the next.</summary>
     public HashSet<string> StopPoints { get; } = [];
 
@@ -445,6 +475,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
                 sessions.Add(new(emulator, build, project, _sound(), Path.Combine(saves, build.Target == Target.GameGear ? "gg.sav" : "sms.sav")));
             }
             Shell.ShowPlayWindow([.. sessions]);
+            Played?.Invoke();
         }
         catch (EmulatorException e)
         {
@@ -544,6 +575,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
             {
                 if (await Shell.PickFolderAsync("Open a GGS project folder") is { } folder && await OpenAsync(folder) is { } error) Shell.Notify(error, isError: true);
             }, null, new(Key.O, ctrl)),
+            StartLesson = new("Your first game, step by step", "Flag", async () => { if (await StartLessonAsync(ProjectsFolder) is { } error) Shell.Notify(error, isError: true); }),
             OpenFair = new("Open the example game Clockwork Fair", "Play", () => ShowExampleAsync(Fair)),
             OpenAnnex = new("Open the example game Tidewick Annex", "Play", () => ShowExampleAsync(Annex)),
             Port = new("Port a screenshot", "Image", () => Shell.ShowPortWindow(), Ready, new(Key.P, ctrl)),
@@ -603,6 +635,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command Save { get; private set; } = null!;
     public Command New { get; private set; } = null!;
     public Command Open { get; private set; } = null!;
+    public Command StartLesson { get; private set; } = null!;
     public Command OpenFair { get; private set; } = null!;
     public Command OpenAnnex { get; private set; } = null!;
     public Command Guide { get; private set; } = null!;

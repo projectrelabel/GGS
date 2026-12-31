@@ -25,7 +25,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
     public void Refresh()
     {
         if (studio.IsOpen && Sheet is null) SheetId = studio.Project.Events.Keys.FirstOrDefault();
-        OnPropertyChanged(string.Empty);
+        studio.Tell(() => OnPropertyChanged(string.Empty));
         Changed?.Invoke();
         TalkChanged?.Invoke();
     }

@@ -218,4 +218,21 @@ public class RecoveryTests
         var open = RoomEdit.SetBlocked(room, set, [(0, 0), (5, 5)], false);
         Assert.Equal(1, open.Solid.Count(s => s is not null));
     }
+
+    [Fact]
+    public void A_new_room_keeps_a_border_of_large_blocks()
+    {
+        var p = Support.LoadSample("starters/empty");
+        var meadow = p.Rooms["meadow"];
+        var (project, id) = ProjectEdit.AddRoom(p, "Clearing", "meadow");
+        Assert.Equal(meadow.Tiles, project.Rooms[id].Tiles);
+
+        // The way between them goes through the whole wall, on both sides.
+        project = ProjectEdit.Connect(project, "meadow", id);
+        Assert.Empty(Validator.Check(project));
+        var set = project.Tilesets[meadow.Tileset];
+        Assert.All([(19, 8), (18, 8), (19, 9), (18, 9)], c => Assert.False(project.Rooms["meadow"].IsSolid(c.Item1, c.Item2, set)));
+        Assert.All([(0, 8), (1, 8), (0, 9), (1, 9)], c => Assert.False(project.Rooms[id].IsSolid(c.Item1, c.Item2, set)));
+        Assert.True(project.Rooms[id].IsSolid(1, 10, set));
+    }
 }

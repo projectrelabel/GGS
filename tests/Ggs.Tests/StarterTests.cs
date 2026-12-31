@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Ggs.Compiler;
 using Ggs.Core;
+using Ggs.Core.Editing;
 using Ggs.Emulation;
 
 namespace Ggs.Tests;
@@ -174,5 +175,31 @@ public class StarterTests
         await me.BeatAsync("King blob");
         await game.Emulator.RunAsync(60);
         await EndsAsync(game, tap, screen, me, $"starter-Action-6-end", ending: 3);
+    }
+
+    /// <summary>What the lesson leads to: a second room, a way there, and an ending.</summary>
+    [Theory]
+    [InlineData(Target.GameGear)]
+    [InlineData(Target.MasterSystem)]
+    public async Task A_room_added_to_the_empty_one_can_be_walked_to(Target target)
+    {
+        var (project, second) = ProjectEdit.AddRoom(Support.LoadSample("starters/empty"), "Clearing", "meadow");
+        project = ProjectEdit.Connect(project, "meadow", second);
+        (project, _, _) = ReadyEvent.All.First(r => r.Name == "The end of the game").AddTo(project, second);
+        var end = project.Rooms[second].Triggers.Single();
+        await using var game = await Game.StartAsync(project, target);
+        var me = new Walker(game, project);
+        await game.Emulator.RunAsync(60);
+        await me.LeaveAsync(16, 7, Keys.Right, second);
+        await game.Emulator.RunAsync(40);
+        await me.ShotAsync("starter-Empty-second");
+        await me.LeaveAsync(2, 7, Keys.Left, "meadow");
+        await me.LeaveAsync(16, 7, Keys.Right, second);
+        // Round the area and not through it, so that the last words are still to come.
+        await me.GoAsync(2, end.Y + 4);
+        await me.GoAsync(end.X, end.Y + 4);
+        await game.Emulator.PressAsync(Keys.Up, 30);
+        await EndsAsync(game, async (key, rest) => { await game.Emulator.PressAsync(key, 3); await game.Emulator.RunAsync(rest); },
+            async () => (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_state"), 8))[7], me, "starter-Empty-end", ending: 1);
     }
 }

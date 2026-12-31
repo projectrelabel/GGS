@@ -6,7 +6,7 @@
     <c:Backdrop />
     <LayoutTransformControl Name="Scaler">
       <Panel>
-        <Grid Name="Desk" RowDefinitions="Auto,*">
+        <Grid Name="Desk" RowDefinitions="Auto,Auto,*">
           <!-- Header -->
           <Grid Height="{DynamicResource HeaderHeight}" ColumnDefinitions="Auto,Auto,*,Auto" Margin="8 0">
             <Button Classes="quiet project" ToolTip.Tip="Project menu" AutomationProperties.Name="Project menu">
@@ -22,6 +22,7 @@
                   <MenuItem Header="Project details" Command="{Binding ProjectDetails}"><MenuItem.Icon><c:Icon Kind="Pencil" /></MenuItem.Icon></MenuItem>
                   <Separator />
                   <MenuItem Header="Port a screenshot" Command="{Binding Port}" HotKey="{x:Null}" InputGesture="{Binding Port.Key}"><MenuItem.Icon><c:Icon Kind="Image" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Header="Your first game, step by step" Command="{Binding StartLesson}"><MenuItem.Icon><c:Icon Kind="Flag" /></MenuItem.Icon></MenuItem>
                   <MenuItem Header="User guide" Command="{Binding Guide}" HotKey="{x:Null}" InputGesture="{Binding Guide.Key}"><MenuItem.Icon><c:Icon Kind="Info" /></MenuItem.Icon></MenuItem>
                   <MenuItem Header="What's new" Command="{Binding WhatsNew}"><MenuItem.Icon><c:Icon Kind="Star" /></MenuItem.Icon></MenuItem>
                   <MenuItem Header="Preferences" Command="{Binding Preferences}" InputGesture="{Binding Preferences.Key}"><MenuItem.Icon><c:Icon Kind="Settings" /></MenuItem.Icon></MenuItem>
@@ -51,8 +52,10 @@
             </StackPanel>
           </Grid>
 
+          <v:LessonView Grid.Row="1" Name="LessonBar" DataContext="{Binding Lesson}" IsVisible="{Binding IsOn}" Margin="8 0 8 8" />
+
           <!-- Workbench -->
-          <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="8 0 8 8" IsVisible="{Binding IsOpen}">
+          <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="8 0 8 8" IsVisible="{Binding IsOpen}">
             <DockPanel Width="{DynamicResource NavWidth}" Margin="0 0 8 0" LastChildFill="False">
               <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsRooms}">Rooms</RadioButton>
               <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsSprites}">Sprites</RadioButton>
@@ -65,8 +68,11 @@
             <DockControl Grid.Column="1" Name="Docks" />
           </Grid>
 
-          <v:WelcomeView Grid.Row="1" IsVisible="{Binding !IsOpen}" />
+          <v:WelcomeView Grid.Row="2" IsVisible="{Binding !IsOpen}" />
         </Grid>
+        <Canvas Name="Pointing" IsHitTestVisible="False">
+          <Border Name="Ring" IsVisible="False" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="3" CornerRadius="8" />
+        </Canvas>
         <u:OverlayDialogHost Name="Dialogs" />
       </Panel>
     </LayoutTransformControl>

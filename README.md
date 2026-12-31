@@ -14,7 +14,7 @@ Installed copies read the releases page without signing in. **While this reposit
 
 The installer is not signed, so Windows may warn that it does not know the publisher. It installs for you only and asks for no permission. The first build then downloads the C compiler, SDCC, and Windows may ask for permission for that.
 
-Press F1 in the studio for the [user guide](docs/GUIDE.md). Two finished example games, Clockwork Fair and Tidewick Annex, open from the welcome screen.
+Press F1 in the studio for the [user guide](docs/GUIDE.md). A lesson on the welcome screen leads through a first game step by step. Two finished example games, Clockwork Fair and Tidewick Annex, open from the welcome screen.
 
 ## Build it
 

@@ -97,7 +97,7 @@ public sealed partial class EventsView : UserControl
             item.Click += (_, _) => editor()?.AddReady(ready);
             menu.Items.Add(item);
         }
-        return new Button { Content = "Ready-made event", Flyout = menu };
+        return new Button { Name = "ReadyMade", Content = "Ready-made event", Flyout = menu };
     }
 
     private void Show()
