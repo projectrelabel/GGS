@@ -30,6 +30,8 @@ public sealed partial class EventsView : UserControl
     private readonly Avalonia.Controls.TextBox _name = new() { Name = "EventName", MaxLength = 40, Width = 220 };
     private readonly Avalonia.Controls.ComboBox _room = new() { Width = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Control _full, _empty;
+    private readonly Button _paste = new() { Name = "PasteEvent", Content = "Paste event", Classes = { "quiet" } };
+    private readonly Button _pasteRule = new() { Name = "PasteRule", Content = "Paste the rule", Classes = { "outline" } };
     private EventEditor? _editor;
     private string _shape = "";
     private bool _updating;
@@ -42,20 +44,26 @@ public sealed partial class EventsView : UserControl
         _room.SelectionChanged += (_, _) => { if (!_updating && _editor is not null) _editor.RoomIndex = _room.SelectedIndex; };
         var delete = new Button { Content = "Delete event", Classes = { "danger" } };
         delete.Click += (_, _) => _editor?.Delete();
+        var copy = new Button { Content = "Copy event", Classes = { "quiet" } };
+        ToolTip.SetTip(copy, "Ctrl+C. Paste it with Ctrl+V, here or in Rooms.");
+        copy.Click += async (_, _) => { if (_editor is not null) await _editor.CopySheetAsync(); };
+        _paste.Click += async (_, _) => { if (_editor is not null) await _editor.PasteAsync(); };
+        _pasteRule.Click += async (_, _) => { if (_editor is not null) await _editor.PasteAsync(); };
         var addRule = new Button { Content = "Add a rule", HorizontalAlignment = HorizontalAlignment.Left };
         addRule.Click += (_, _) => _editor?.AddRule();
-        DockPanel.SetDock(delete, Avalonia.Controls.Dock.Right);
+        var ends = new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { _paste, copy, delete } };
+        DockPanel.SetDock(ends, Avalonia.Controls.Dock.Right);
         var bar = new Border
         {
             Classes = { "bar" },
             Child = new DockPanel
             {
                 LastChildFill = false,
-                Children = { delete, new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { _name, new TextBlock { Text = "in", VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } }, _room } } },
+                Children = { ends, new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { _name, new TextBlock { Text = "in", VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } }, _room } } },
             },
         };
         DockPanel.SetDock(bar, Avalonia.Controls.Dock.Top);
-        _full = new DockPanel { Children = { bar, new ScrollViewer { Content = new StackPanel { Margin = new(16), Spacing = 12, Children = { _added, _rules, addRule, _problems } } } } };
+        _full = new DockPanel { Children = { bar, new ScrollViewer { Content = new StackPanel { Margin = new(16), Spacing = 12, Children = { _added, _rules, new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { addRule, _pasteRule } }, _problems } } } } };
         var first = new Button { Content = "Make an event", Classes = { "primary" }, HorizontalAlignment = HorizontalAlignment.Left };
         first.Click += (_, _) => _editor?.Add(_editor.Studio.Rooms.RoomId);
         _empty = new StackPanel
@@ -108,6 +116,7 @@ public sealed partial class EventsView : UserControl
         {
             (_added.IsVisible, _added.Text) = (_editor.ShowsAddedNote, _editor.AddedNote);
             (_full.IsVisible, _empty.IsVisible) = (_editor.HasSheet, _editor.HasNoSheet);
+            (_paste.IsVisible, _pasteRule.IsVisible) = (_editor.Studio.Copied is EventSheet, _editor.HasRuleToPaste);
             if (_editor.Sheet is not { } sheet) { _shape = ""; return; }
             Set(_name, _editor.SheetName);
             _room.ItemsSource = _editor.RoomNames;
@@ -138,7 +147,7 @@ public sealed partial class EventsView : UserControl
         AutomationProperties.SetName(when, "When");
         when.SelectionChanged += (_, _) => { if (!_updating && when.SelectedIndex >= 0) editor.ChooseWhen(rule, kinds[when.SelectedIndex]); };
         var delete = Small("Delete", "Delete this rule", () => editor.DeleteRule(rule));
-        body.Children.Add(Line("When", new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { when } }, [delete]));
+        body.Children.Add(Line("When", new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { when } }, [Small("Copy", "Copy this rule", async () => await editor.CopyRuleAsync(rule)), delete]));
         if (EventCatalogue.Find(r.When.Is) is { Fields.Length: > 0 }) body.Children.Add(PartLine("", rule, PartRole.When, 0, r.When, editor));
         for (int i = 0; i < r.If.Length; i++) body.Children.Add(PartLine(i == 0 ? "If" : "and", rule, PartRole.If, i, r.If[i], editor));
         for (int i = 0; i < r.Then.Length; i++) body.Children.Add(PartLine(i == 0 ? "Then" : "", rule, PartRole.Then, i, r.Then[i], editor));

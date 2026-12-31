@@ -160,6 +160,66 @@ public static class ArtEdit
         return (project with { Sprites = project.Sprites.Add(id, new(id + ".png", palette, 16, 16, frames ?? [[.. new byte[256]]], animations)) }, id);
     }
 
+    // ---- Names
+
+    /// <summary>Gives a sprite another name, and tells everything that shows it. The name is turned into a usable one, and into another if it is taken.</summary>
+    public static (Project Project, string Id) RenameSprite(Project project, string id, string typed)
+    {
+        var others = project.Sprites.Remove(id);
+        string to = ProjectEdit.NewId(typed, others.ContainsKey, "sprite");
+        if (to == id) return (project, id);
+        string? Now(string? name) => name == id ? to : name;
+        var sprite = project.Sprites[id];
+        project = Screen.Change(project, s => s.Look.Ornaments.Any(o => o.Sprite == id)
+            ? s with { Look = s.Look with { Ornaments = [.. s.Look.Ornaments.Select(o => o.Sprite == id ? o with { Sprite = to } : o)] } } : s);
+        return (project with
+        {
+            Sprites = others.Add(to, sprite with { Image = MovedImage(sprite.Image, id, to, others.Values.Select(s => s.Image)) }),
+            Settings = project.Settings.Player.Sprite == id ? project.Settings with { Player = project.Settings.Player with { Sprite = to } } : project.Settings,
+            Objects = project.Objects.SetItems(project.Objects.Where(o => o.Value.Sprite == id || o.Value.Shot == id)
+                .Select(o => KeyValuePair.Create(o.Key, o.Value with { Sprite = Now(o.Value.Sprite)!, Shot = Now(o.Value.Shot) }))),
+            Attack = project.Attack?.Sprite == id ? project.Attack with { Sprite = to } : project.Attack,
+            Speakers = project.Speakers.SetItems(project.Speakers.Where(s => s.Value.Sprite == id).Select(s => KeyValuePair.Create(s.Key, s.Value with { Sprite = to }))),
+        }, to);
+    }
+
+    /// <summary>
+    /// Gives a set of tiles another name, and tells the rooms that use it. Its own colours, which have the same name, follow it.
+    /// Scripts are the user's own files and are left alone; <see cref="ScriptsNaming"/> finds those that have to change.
+    /// </summary>
+    public static (Project Project, string Id) RenameTileset(Project project, string id, string typed)
+    {
+        var others = project.Tilesets.Remove(id);
+        var set = project.Tilesets[id];
+        bool colours = set.Palette == id;
+        string to = ProjectEdit.NewId(typed, i => others.ContainsKey(i) || colours && i != id && project.Palettes.ContainsKey(i), "tiles");
+        if (to == id) return (project, id);
+        project = project with
+        {
+            Tilesets = others.Add(to, set with { Image = MovedImage(set.Image, id, to, others.Values.Select(s => s.Image)) }),
+            Rooms = project.Rooms.SetItems(project.Rooms.Where(r => r.Value.Tileset == id).Select(r => KeyValuePair.Create(r.Key, r.Value with { Tileset = to }))),
+        };
+        if (!colours) return (project, to);
+        project = Screen.Change(project, s => s.Look.Palette == id ? s with { Look = s.Look with { Palette = to } } : s);
+        return (project with
+        {
+            Palettes = project.Palettes.Remove(id).Add(to, project.Palettes[id]),
+            Tilesets = project.Tilesets.SetItems(project.Tilesets.Where(t => t.Value.Palette == id).Select(t => KeyValuePair.Create(t.Key, t.Value with { Palette = to }))),
+            Sprites = project.Sprites.SetItems(project.Sprites.Where(s => s.Value.Palette == id).Select(s => KeyValuePair.Create(s.Key, s.Value with { Palette = to }))),
+        }, to);
+    }
+
+    /// <summary>The scripts that name a tile of this set, such as TILE_ANNEX_WATER.</summary>
+    public static ImmutableArray<string> ScriptsNaming(Project project, string tileset)
+    {
+        string start = "TILE_" + string.Concat(tileset.Select(c => char.IsAsciiLetterOrDigit(c) ? char.ToUpperInvariant(c) : '_')) + "_";
+        return [.. project.Scripts.Where(s => s.Value.Contains(start, StringComparison.Ordinal)).Select(s => s.Key)];
+    }
+
+    /// <summary>The picture's file is called after what it shows, unless the project says otherwise.</summary>
+    private static string MovedImage(string image, string from, string to, IEnumerable<string> taken) =>
+        image == from + ".png" && !taken.Contains(to + ".png") ? to + ".png" : image;
+
     /// <summary>Takes a frame out of the sprite and out of its animations.</summary>
     public static Project RemoveFrame(Project project, string id, int index)
     {

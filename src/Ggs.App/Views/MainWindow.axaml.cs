@@ -162,6 +162,13 @@ public sealed partial class MainWindow : Window, IShell
         return null;
     }
 
+    public async Task CopyWordsAsync(string words)
+    {
+        // Another program can be holding the clipboard. The copy inside GGS still works then.
+        try { if (Clipboard is not null) await Clipboard.SetTextAsync(words); }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or TimeoutException or InvalidOperationException) { }
+    }
+
     public async Task<Answer> AskAsync(string title, string message, string yes, string? no = null, bool danger = false) =>
         await ShowAsync(new QuestionDialog(title, message, yes, no, danger)) is Answer answer ? answer : Answer.Cancel;
 
@@ -231,7 +238,7 @@ public sealed partial class MainWindow : Window, IShell
     public void ShowPlayWindow(IReadOnlyList<PlaySession> sessions)
     {
         PlayWindow?.Close();
-        PlayWindow = new PlayWindow(sessions, Studio.StopPoints, Studio.OpenPads());
+        PlayWindow = new PlayWindow(sessions, Studio.StopPoints, Studio.OpenPads(), Studio.Settings.Buttons);
         PlayWindow.Closed += (sender, _) => { if (PlayWindow == sender) PlayWindow = null; };
         PlayWindow.Show(this);
     }

@@ -56,7 +56,7 @@ public sealed class EmulatorSession : IAsyncDisposable
         var session = new EmulatorSession(process);
         try
         {
-            if (await session.SendAsync("hello", null, cancel) is not ("ok ggs-emuhost 2", _)) throw new EmulatorException("The emulator helper is a different version.");
+            if (await session.SendAsync("hello", null, cancel) is not ("ok ggs-emuhost 3", _)) throw new EmulatorException("The emulator helper is a different version.");
             await session.SendAsync($"rom {HardwareProfile.For(target).Extension[1..]} {rom.Length}", rom, cancel);
             return session;
         }
@@ -77,6 +77,10 @@ public sealed class EmulatorSession : IAsyncDisposable
     /// <summary>The cartridge's save memory.</summary>
     public async Task<byte[]> ReadSaveAsync(CancellationToken cancel = default) => (await SendAsync("saved", null, cancel)).Data;
     public Task RestoreSaveAsync(byte[] saved, CancellationToken cancel = default) => SendAsync($"restore {saved.Length}", saved, cancel);
+    /// <summary>Everything the console holds at this moment.</summary>
+    public async Task<byte[]> KeepMomentAsync(CancellationToken cancel = default) => (await SendAsync("moment", null, cancel)).Data;
+    /// <summary>Goes back to a moment of the same ROM. The keys that are held stay held, and the picture is the old one until a frame is run.</summary>
+    public Task ReturnToAsync(byte[] moment, CancellationToken cancel = default) => SendAsync($"return {moment.Length}", moment, cancel);
     /// <summary>What was heard since the last call, left and right in turn at 44100 Hz. At most the last second.</summary>
     public async Task<short[]> GetSoundAsync(CancellationToken cancel = default) =>
         System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>((await SendAsync("sound", null, cancel)).Data).ToArray();

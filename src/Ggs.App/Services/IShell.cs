@@ -9,6 +9,8 @@ public interface IShell
     Task<(string Name, byte[] Bytes)?> PickPictureAsync(string title);
     Task<(string Name, byte[] Bytes)?> PickFileAsync(string title, string kind, IReadOnlyList<string> patterns);
     Task<byte[]?> ReadClipboardPictureAsync();
+    /// <summary>Puts words on the clipboard. Whatever was there goes, so a picture found later is newer than what was copied here.</summary>
+    Task CopyWordsAsync(string words);
     Task<Answer> AskAsync(string title, string message, string yes, string? no = null, bool danger = false);
     Task ShowDialogAsync(object model);
     void ShowGuide();

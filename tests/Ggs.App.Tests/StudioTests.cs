@@ -64,6 +64,7 @@ internal sealed class Desk : IAsyncDisposable
     public Point At(Control control, Point? inside = null) => control.TranslatePoint(inside ?? new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)!.Value;
     public void Click(Control control, Point? inside = null)
     {
+        if (control is Button) { control.BringIntoView(); Settle(); } // panels scroll
         var p = At(control, inside);
         Window.MouseMove(p);
         Window.MouseDown(p, MouseButton.Left);
@@ -125,6 +126,7 @@ internal sealed class Picker(IShell real) : IShell
     public Task<(string Name, byte[] Bytes)?> PickPictureAsync(string title) => Task.FromResult(File);
     public Task<(string Name, byte[] Bytes)?> PickFileAsync(string title, string kind, IReadOnlyList<string> patterns) => Task.FromResult(File);
     public Task<byte[]?> ReadClipboardPictureAsync() => real.ReadClipboardPictureAsync();
+    public Task CopyWordsAsync(string words) => real.CopyWordsAsync(words);
     public Task<Answer> AskAsync(string title, string message, string yes, string? no = null, bool danger = false) => Answer is { } a ? Task.FromResult(a) : real.AskAsync(title, message, yes, no, danger);
     public Task ShowDialogAsync(object model) => real.ShowDialogAsync(model);
     public void Notify(string message, bool isError = false) { Told.Add(message); real.Notify(message, isError); }

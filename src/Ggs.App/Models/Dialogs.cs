@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Ggs.App.Services;
 using Ggs.App.Theme;
 using Ggs.Core;
+using Ggs.Emulation;
 using Irihi.Avalonia.Shared.Contracts;
 
 namespace Ggs.App.Models;
@@ -107,6 +108,7 @@ public sealed partial class PreferencesDialog(Studio studio) : DialogModel("Pref
 {
     /// <summary>One dialog at a time, so this one makes way.</summary>
     [RelayCommand] private void News() { Finish(null); studio.WhatsNew.Execute(); }
+    [RelayCommand] private void ChooseButtons() { Finish(null); studio.PlayButtons.Execute(); }
     private AppSettings S => studio.Settings;
     /// <summary>The window applies the look when this is raised.</summary>
     public static event Action? LookChanged;
@@ -152,6 +154,8 @@ public sealed partial class PreferencesDialog(Studio studio) : DialogModel("Pref
     }
 
     public bool Comfortable { get => S.Comfortable; set => Set(() => S.Comfortable = value); }
+    /// <summary>Work that waits to be saved is saved as soon as this is turned on.</summary>
+    public bool AutoSave { get => S.AutoSave; set { Set(() => S.AutoSave = value); if (value && studio.Save.CanExecute()) studio.Save.Execute(); } }
     public bool ReduceMotion { get => S.ReduceMotion; set => Set(() => S.ReduceMotion = value); }
     public UpdateModel Updates => studio.Updates;
     public bool AutoUpdate { get => S.AutoUpdate; set => Set(() => S.AutoUpdate = value); }
@@ -174,6 +178,77 @@ public sealed partial class PreferencesDialog(Studio studio) : DialogModel("Pref
         S.Save();
         LookChanged?.Invoke();
         OnPropertyChanged(string.Empty);
+    }
+}
+
+/// <summary>One of the console's buttons, and what stands for it on the keyboard and on a controller.</summary>
+public sealed record ButtonRow(Keys Button, string Name, string Key, string? Pad, bool HasPad)
+{
+    public string KeyLabel => $"Key for {Name}";
+    public string PadLabel => $"Controller button for {Name}";
+}
+
+/// <summary>Chooses the keys and the controller's buttons for the play window.</summary>
+public sealed partial class ButtonsDialog : DialogModel
+{
+    private readonly Studio _studio;
+    private readonly IPads? _pads;
+    public ButtonsDialog(Studio studio) : base("Keys and controller")
+    {
+        _studio = studio;
+        _pads = studio.OpenPads();
+        if (_pads is null) return;
+        _pads.Pressed += name => Avalonia.Threading.Dispatcher.UIThread.Post(() => Press(name));
+        _pads.Found += about => Avalonia.Threading.Dispatcher.UIThread.Post(() => (HasController, _) = (about is not null, about));
+        _pads.Start();
+        RequestClose += (_, _) => _pads.Dispose();
+    }
+
+    private Buttons B => _studio.Settings.Buttons;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Note))] public partial bool HasController { get; private set; }
+    /// <summary>The button that waits for a key or a press, and which of the two.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Note), nameof(Rows))] public partial (Keys Button, bool Pad)? Waiting { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Note))] public partial string? Trouble { get; private set; }
+
+    public IReadOnlyList<ButtonRow> Rows => [.. Buttons.All.Select(b => new ButtonRow(b.Button, b.Name,
+        Waiting == (b.Button, false) ? "Press a key" : Buttons.NameOf(B.KeyFor(b.Button)),
+        Waiting == (b.Button, true) ? "Press a button" : B.Controller.TryGetValue(b.Button, out string? name) ? Pads.WordsFor(name) : "As usual",
+        b.Button is Keys.One or Keys.Two or Keys.Start))];
+
+    public string Note => Trouble ?? (Waiting is { Pad: true } && !HasController ? "Plug in a controller, then press one of its buttons." : "Click a key or a button to change it. A controller's stick and arrows always move the player.");
+
+    public void Wait(Keys button, bool pad) => (Trouble, Waiting) = (null, Waiting == (button, pad) ? null : (button, pad));
+
+    /// <returns>Whether the key was wanted here.</returns>
+    public bool Press(Avalonia.Input.Key key)
+    {
+        if (Waiting is not { } w) return false;
+        if (key == Avalonia.Input.Key.Escape) { Waiting = null; return true; }
+        if (w.Pad) return false;
+        if (!B.Choose(w.Button, key)) { Trouble = $"{Buttons.NameOf(key)} already does something in the play window. Choose another key."; return true; }
+        Changed();
+        return true;
+    }
+
+    private void Press(string name)
+    {
+        if (Waiting is not { Pad: true } w) return;
+        B.Choose(w.Button, name);
+        Changed();
+    }
+
+    private void Changed()
+    {
+        _studio.Settings.Save();
+        (Trouble, Waiting) = (null, null);
+        OnPropertyChanged(nameof(Rows));
+    }
+
+    [RelayCommand]
+    private void Usual()
+    {
+        (B.Keyboard, B.Controller) = ([], []);
+        Changed();
     }
 }
 

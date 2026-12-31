@@ -41,6 +41,8 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(BrushText))] public partial Cell Brush { get; set; } = new(1);
     [ObservableProperty] public partial ObjectChoice Chosen { get; set; } = ObjectChoice.None;
     [ObservableProperty] public partial bool ShowMap { get; set; }
+    /// <summary>The next click on the room starts the game there.</summary>
+    [ObservableProperty] public partial bool PickingSpot { get; set; }
     [ObservableProperty] public partial bool ShowGrid { get; set; } = true;
 
     public bool IsSelect { get => Tool == Tool.Select; set { if (value) Tool = Tool.Select; } }
@@ -53,7 +55,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public bool ShowObjects => Layer == Layer.Objects;
     public int LayerIndex { get => (int)Layer; set { if (value >= 0) Layer = (Layer)value; } }
 
-    public string Hint => Layer switch
+    public string Hint => PickingSpot ? "Click where the game should start. Esc stops this." : Layer switch
     {
         Layer.Objects when HasPath => "Drag the numbered places it walks to. It goes across first, then up or down, and then back to where it stands."
             + (Kind is { Moves: Movement.Guard } ? " When it sees the player it follows, and goes back when it has lost them." : ""),
@@ -71,7 +73,8 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     partial void OnStampChanged(Stamp? value) => Redraw?.Invoke();
     partial void OnBrushChanged(Cell value) { Stamp = null; Redraw?.Invoke(); }
     partial void OnShowGridChanged(bool value) => Redraw?.Invoke();
-    partial void OnChosenChanged(ObjectChoice value) { ChosenStop = -1; Tell(); Redraw?.Invoke(); }
+    partial void OnChosenChanged(ObjectChoice value) { ChosenStop = -1; Tell(); studio.RefreshCommands(); Redraw?.Invoke(); }
+    partial void OnPickingSpotChanged(bool value) { OnPropertyChanged(nameof(Hint)); Redraw?.Invoke(); }
 
     private void Tell() => studio.Tell(() => OnPropertyChanged(string.Empty));
 
@@ -83,7 +86,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     {
         bool same = id == RoomId;
         RoomId = id;
-        if (!same) (Selection, Chosen) = (null, ObjectChoice.None);
+        if (!same) (Selection, Chosen, Pointer) = (null, ObjectChoice.None, null);
         ShowMap = false;
         studio.Section = Section.Rooms;
         RefreshAll();
@@ -157,21 +160,84 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         else Brush = across ? Brush with { FlipX = !Brush.FlipX } : Brush with { FlipY = !Brush.FlipY };
     }
 
-    public void CopySelection()
-    {
-        if (Selection is { } area) Stamp = null;
-        else return;
-        _copied = RoomEdit.Copy(Room, area);
-        studio.Shell.Notify("Copied. Paste it here or in another room.");
-    }
-    private Stamp? _copied;
+    /// <summary>The tile under the mouse, or null while it is elsewhere. Things are pasted there.</summary>
+    public MapPosition? Pointer { get; set; }
 
-    /// <summary>A copied block of tiles becomes the brush; otherwise a picture becomes the reference image.</summary>
+    public bool CanCopy => HasRoom && (Selection is not null || Placed is not null || AreaChosen is not null);
+    /// <summary>Copies the selected tiles, or the chosen object or area.</summary>
+    public async Task CopyAsync()
+    {
+        const string note = "Copied. Paste it here or in another room.";
+        if (!CanCopy) return;
+        if (Selection is { } area)
+        {
+            Stamp = null;
+            await studio.CopyAsync(RoomEdit.Copy(Room, area), $"{area.Width} by {area.Height} tiles of {Room.Name}", note);
+        }
+        else if (Placed is { } o) await studio.CopyAsync(o, o.Name, note);
+        else if (AreaChosen is { } t) await studio.CopyAsync(t, t.Name, note);
+    }
+
+    /// <summary>Tiles become the brush. An object or area is put under the mouse, or beside the one it was copied from. A picture from another program becomes the reference image.</summary>
     public async Task PasteAsync()
     {
-        if (await studio.Shell.ReadClipboardPictureAsync() is { } picture) await SetReferenceAsync("pasted", picture);
-        else if (_copied is { } copied) (Layer, Tool, Stamp) = (Layer.Tiles, Tool.Paint, copied);
-        else studio.Shell.Notify("There is nothing to paste. Copy a selection or a picture first.");
+        // Copying here clears the clipboard, so a picture on it was copied later.
+        if (await studio.Shell.ReadClipboardPictureAsync() is { } picture) { await SetReferenceAsync("pasted", picture); return; }
+        switch (studio.Copied)
+        {
+            case Stamp tiles: (Layer, Tool, Stamp) = (Layer.Tiles, Tool.Paint, tiles); break;
+            case PlacedObject o: PasteObject(o); break;
+            case Trigger t: PasteArea(t); break;
+            case EventSheet or EventRule: await studio.Events.PasteAsync(RoomId); break;
+            default: studio.Shell.Notify("There is nothing to paste. Copy tiles, an object, an area or a picture first."); break;
+        }
+    }
+
+    private void PasteObject(PlacedObject o)
+    {
+        if (!studio.Project.Objects.ContainsKey(o.Kind)) { studio.Shell.Notify("That kind of object is no longer in the game."); return; }
+        if (Room.Objects.Length >= Validator.ObjectsPerRoom) { studio.Shell.Notify($"A room can hold {Validator.ObjectsPerRoom} objects, and this one is full."); return; }
+        Layer = Layer.Objects;
+        var (x, y) = PlaceToPaste(o.X, o.Y, (x, y) => Room.Objects.Any(r => r.X == x && r.Y == y), 2);
+        EditRoom("Paste the object", r => ProjectEdit.PasteObject(r, o, x, y));
+        Chosen = new(Thing.Object, Room.Objects.Length - 1);
+    }
+
+    private void PasteArea(Trigger t)
+    {
+        Layer = Layer.Objects;
+        var (x, y) = PlaceToPaste(t.X, t.Y, (x, y) => Room.Triggers.Any(r => r.X == x && r.Y == y), 1);
+        EditRoom("Paste the area", r => ProjectEdit.PasteTrigger(r, t, x, y));
+        Chosen = new(Thing.Area, Room.Triggers.Length - 1);
+    }
+
+    private (int X, int Y) PlaceToPaste(int x, int y, Func<int, int, bool> taken, int step)
+    {
+        if (Pointer is { } p) return (p.X, p.Y);
+        while (taken(x, y) && (x + step < Room.Width || y + step < Room.Height)) (x, y) = (x + step, y + step);
+        return (x, y);
+    }
+
+    /// <summary>Starts the game with the player here, unless they could not stand there.</summary>
+    public void PlayFrom(int x, int y)
+    {
+        x = Math.Clamp(x, 0, Room.Width - 2);
+        y = Math.Clamp(y, 0, Room.Height - 2);
+        if (!ProjectEdit.CanStand(studio.Project, RoomId, x, y)) { studio.Shell.Notify("The player does not fit there. Click a place that is clear of walls and exits."); return; }
+        PickingSpot = false;
+        _ = studio.PlayAsync(RoomId, spot: new(x, y));
+    }
+
+    public static IReadOnlyList<string> WalkNames { get; } = ["Slow", "Normal", "Quick", "Fast"];
+    /// <summary>How fast the player walks, in the whole game.</summary>
+    public int PlayerSpeed
+    {
+        get => studio.IsOpen ? (int)studio.Project.Settings.Player.Speed : -1;
+        set
+        {
+            if (studio.IsTelling || value < 0 || value == PlayerSpeed || !studio.IsOpen) return;
+            studio.Edit("Change how fast the player walks", p => p with { Settings = p.Settings with { Player = p.Settings.Player with { Speed = (WalkSpeed)value } } });
+        }
     }
 
     public void DeleteChosen()

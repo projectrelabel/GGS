@@ -130,6 +130,15 @@ public static class ProjectEdit
         return start == project.Settings.Player ? project : project with { Settings = project.Settings with { Player = start } };
     }
 
+    /// <summary>Whether the player could stand with a corner here: clear of walls and of exits.</summary>
+    public static bool CanStand(Project project, string room, int x, int y)
+    {
+        var r = project.Rooms[room];
+        var set = project.Tilesets[r.Tileset];
+        return x >= 0 && y >= 0 && x + 2 <= r.Width && y + 2 <= r.Height && RoomEdit.Cells(new(x, y, 2, 2)).All(c => !r.IsSolid(c.X, c.Y, set))
+            && !r.Exits.Any(e => x < e.X + e.Width && x + 2 > e.X && y < e.Y + e.Height && y + 2 > e.Y);
+    }
+
     /// <summary>The same game, but starting in this room: where the player would arrive, or else the first free space.</summary>
     public static Project StartIn(Project project, string roomId)
     {
@@ -137,9 +146,8 @@ public static class ProjectEdit
         var arrival = project.Rooms.Values.SelectMany(r => r.Exits).FirstOrDefault(e => e.To == roomId);
         if (arrival is not null) return SetPlayerStart(project, roomId, arrival.ToX, arrival.ToY);
         var room = project.Rooms[roomId];
-        var set = project.Tilesets[room.Tileset];
         foreach (var (x, y) in RoomEdit.Cells(new(0, 0, room.Width - 1, room.Height - 1)))
-            if (RoomEdit.Cells(new(x, y, 2, 2)).All(c => !room.IsSolid(c.X, c.Y, set)) && !room.Exits.Any(e => x < e.X + e.Width && x + 2 > e.X && y < e.Y + e.Height && y + 2 > e.Y))
+            if (CanStand(project, roomId, x, y))
                 return SetPlayerStart(project, roomId, x, y);
         return SetPlayerStart(project, roomId, 1, 1); // the checks before a build explain that there is no room to stand
     }
@@ -171,6 +179,43 @@ public static class ProjectEdit
     }
 
     // ---- Things in rooms, and the events that name them
+
+    /// <summary>Puts a copy of an object into a room, as near to a place as fits. The way it walks comes along.</summary>
+    public static Room PasteObject(Room room, PlacedObject o, int x, int y)
+    {
+        x = Math.Clamp(x, 0, room.Width - 2);
+        y = Math.Clamp(y, 0, room.Height - 2);
+        var path = o.Path.Select(p => new MapPosition(Math.Clamp(p.X + x - o.X, 0, room.Width - 2), Math.Clamp(p.Y + y - o.Y, 0, room.Height - 2)));
+        return room with { Objects = room.Objects.Add(o with { Name = CopyName(o.Name, room.Objects.Select(x => x.Name)), X = x, Y = y, Path = [.. path] }) };
+    }
+
+    public static Room PasteTrigger(Room room, Trigger t, int x, int y)
+    {
+        var (w, h) = (Math.Min(t.Width, room.Width), Math.Min(t.Height, room.Height));
+        return room with { Triggers = room.Triggers.Add(new(CopyName(t.Name, room.Triggers.Select(x => x.Name)), Math.Clamp(x, 0, room.Width - w), Math.Clamp(y, 0, room.Height - h), w, h)) };
+    }
+
+    /// <summary>A copy of "Crate 2" is the next free crate, not "Crate 2 2".</summary>
+    public static string CopyName(string name, IEnumerable<string> taken)
+    {
+        var used = taken.ToHashSet();
+        if (!used.Contains(name)) return name;
+        int space = name.LastIndexOf(' ');
+        return NewName(space > 0 && int.TryParse(name.AsSpan(space + 1), System.Globalization.NumberStyles.None, null, out _) ? name[..space] : name, used);
+    }
+
+    /// <summary>What an event's rules name that its room does not have: objects, areas and tiles.</summary>
+    public static ImmutableArray<string> Missing(Project project, string? roomId, IEnumerable<EventRule> rules)
+    {
+        var room = roomId is null ? null : project.Rooms.GetValueOrDefault(roomId);
+        return [.. rules.SelectMany(r => r.If.Add(r.When).AddRange(r.Then)).SelectMany(p => (EventCatalogue.Find(p.Is)?.Fields ?? []).Where(f => p[f.Name].Length > 0 && f.Type switch
+        {
+            FieldType.Object => room?.Objects.Any(o => o.Name == p[f.Name]) != true,
+            FieldType.Trigger => room?.Triggers.Any(t => t.Name == p[f.Name]) != true,
+            FieldType.Tile => room is null || ProjectStore.FindTile(project.Tilesets[room.Tileset], p[f.Name]) is null,
+            _ => false,
+        }).Select(f => p[f.Name])).Distinct()];
+    }
 
     /// <summary>"Crate", then "Crate 2", and so on.</summary>
     public static string NewName(string name, IEnumerable<string> taken)

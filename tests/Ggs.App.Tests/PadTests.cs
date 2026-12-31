@@ -103,6 +103,8 @@ public class PadTests
     {
         public event Action<Keys>? Held;
         public event Action<string?>? Found;
+        public event Action<string>? Pressed;
+        public void Push(string button) => Pressed?.Invoke(button);
         public bool Listening { get; private set; }
         public void Start() => Listening = true;
         public void Dispose() => Listening = false;

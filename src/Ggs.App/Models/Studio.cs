@@ -27,7 +27,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     /// <param name="pads">Which game controllers to listen to. Those of this computer unless a test gives another.</param>
     public Studio(AppSettings settings, Func<ISoundStream?>? sound = null, IUpdates? updates = null, Func<IPads?>? pads = null)
     {
-        OpenPads = pads ?? (() => new Pads());
+        OpenPads = pads ?? (() => new Pads(settings.Buttons));
         Settings = settings;
         _sound = sound ?? SoundOut.Open;
         Rooms = new RoomEditor(this);
@@ -264,6 +264,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         _recoveryTimer.Stop();
         Music.Stop();
         StopPoints.Clear();
+        Copied = null;
         if (Session is not null) { Session.Changed -= OnSessionChanged; Session.GroupEnded -= OnGroupEnded; }
         (Folder, Session, _report, _reported, Budget) = (null, null, null, null, []);
         (Exported, CannotMeasure) = ("", false);
@@ -330,6 +331,11 @@ public sealed partial class Studio : ObservableObject, IDisposable
     private void KeepRecoveryCopy()
     {
         if (!_recoveryWrite.IsCompleted) return; // still writing; the timer comes round again
+        if (Settings.AutoSave && Session is { IsChanged: true, IsGrouping: var drawing } && !_autoSaving)
+        {
+            if (!drawing) _ = AutoSaveAsync(); // or else the timer comes round again
+            return;
+        }
         _recoveryTimer.Stop();
         if (Session is not { IsChanged: true } || ReferenceEquals(_recovered, Project)) return;
         var (folder, project) = (Folder!, Project);
@@ -339,6 +345,19 @@ public sealed partial class Studio : ObservableObject, IDisposable
             try { Recovery.Write(folder, project); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // Save reports disk trouble; this copy is only a net
         });
+    }
+
+    private bool _autoSaving;
+    /// <summary>Saves a moment after a change, if the preferences ask for it. After a failure it waits for the next change, and the recovery copy is kept meanwhile.</summary>
+    private async Task AutoSaveAsync()
+    {
+        _autoSaving = true;
+        try
+        {
+            _recoveryTimer.Stop();
+            if (!await SaveAsync()) KeepRecoveryCopy();
+        }
+        finally { _autoSaving = false; }
     }
 
     public async Task<bool> SaveAsync()
@@ -369,6 +388,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public async Task<bool> MayLeaveAsync()
     {
         if (Session is not { IsChanged: true }) return true;
+        if (Settings.AutoSave && await SaveAsync()) return true;
         switch (await Shell.AskAsync("Save your changes?", $"{ProjectName} has changes that are not saved.", "Save", "Don't save"))
         {
             case Answer.Yes: return await SaveAsync();
@@ -445,6 +465,19 @@ public sealed partial class Studio : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>What was copied last in this project: tiles, an object, an area, an event or a rule. Another project has other tiles and kinds, so it does not go there.</summary>
+    public object? Copied { get; private set; }
+
+    /// <param name="words">What other programs get if it is pasted there.</param>
+    public async Task CopyAsync(object thing, string words, string note)
+    {
+        Copied = thing;
+        await Shell.CopyWordsAsync(words);
+        Events.CopiedChanged();
+        RefreshCommands();
+        Shell.Notify(note);
+    }
+
     /// <summary>Raised when a game has started to run.</summary>
     public event Action? Played;
 
@@ -452,11 +485,17 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public HashSet<string> StopPoints { get; } = [];
 
     /// <param name="both">Runs the game on both consoles at once, side by side.</param>
-    public async Task PlayAsync(string? fromRoom = null, bool both = false)
+    /// <param name="spot">Where in the room to start, in tiles, if not where the player would arrive.</param>
+    public async Task PlayAsync(string? fromRoom = null, bool both = false, MapPosition? spot = null)
     {
         if (Session is null) return;
         Session.EndGroup();
-        var project = fromRoom is null ? Project : ProjectEdit.StartIn(Project, fromRoom) is var there ? there with { Screens = there.Screens.Remove(ScreenKind.Title) } : there; // straight into the room
+        var project = Project;
+        if (fromRoom is not null)
+        {
+            project = spot is { } s ? ProjectEdit.SetPlayerStart(project, fromRoom, s.X, s.Y) : ProjectEdit.StartIn(project, fromRoom);
+            project = project with { Screens = project.Screens.Remove(ScreenKind.Title) }; // straight into the room
+        }
         Music.Stop();
         var builds = new List<BuildResult>();
         // The console chosen at the top comes last, so that the report on screen is about that one.
@@ -566,6 +605,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
             PlayBoth = new("Play on both consoles", "Play", () => PlayAsync(both: true), () => IsOpen && Project.Settings.Targets.Length > 1, new(Key.F5, KeyModifiers.Shift)),
             Export = new("Export the game", "Export", ExportAsync, Ready, new(Key.E, ctrl)),
             PlayHere = new("Play from this room", "Flag", () => PlayAsync(Rooms.RoomId), Ready, new(Key.F6)),
+            PlaySpot = new("Play from a spot you click", "Flag", () => { Rooms.ShowMap = false; Rooms.PickingSpot = !Rooms.PickingSpot; }, InRooms, new(Key.F6, KeyModifiers.Shift)),
             Build = new("Build ROM", "Build", async () => { if (await BuildAsync() is { Succeeded: true }) Section = Section.Build; }, Ready, new(Key.B, ctrl)),
             Undo = new("Undo", "Undo", () => Session!.Undo(), () => Session?.CanUndo == true && Section != Section.Code, new(Key.Z, ctrl)),
             Redo = new("Redo", "Redo", () => Session!.Redo(), () => Session?.CanRedo == true && Section != Section.Code, new(Key.Y, ctrl)),
@@ -582,6 +622,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
             Guide = new("User guide", "Info", () => Shell.ShowGuide(), null, new(Key.F1)),
             Search = new("Search everything", "Search", () => Shell.ShowDialogAsync(new SearchDialog(this)), null, new(Key.K, ctrl)),
             Preferences = new("Preferences", "Settings", async () => { await Shell.ShowDialogAsync(new PreferencesDialog(this)); Settings.Save(); }, null, new(Key.OemComma, ctrl)),
+            PlayButtons = new("Keys and controller", "Play", () => Shell.ShowDialogAsync(new ButtonsDialog(this))),
             CheckForUpdates = new("Check for updates", "Refresh", () => Updates.CheckAsync()),
             WhatsNew = new("What's new", "Star", () => Shell.ShowDialogAsync(new NewsDialog(this, [News.All[0]]))),
             ProjectDetails = new("Project details", "Pencil", () => Shell.ShowDialogAsync(new ProjectDialog(this)), Ready),
@@ -590,8 +631,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             new("Copy this room", "Copy", Rooms.DuplicateRoom, Ready),
             new("Delete this room", "Delete", () => Rooms.DeleteRoomAsync(), () => IsOpen && Rooms.CanDeleteRoom),
             new("Import a reference image", "Image", () => Rooms.ImportReferenceAsync(), InRooms),
-            new("Paste", "Copy", () => Rooms.PasteAsync(), InRooms, new(Key.V, ctrl)),
-            new("Copy selection", "Copy", Rooms.CopySelection, () => InRooms() && Rooms.Selection is not null, new(Key.C, ctrl)),
+            new("Paste", "Copy", () => Section == Section.Events ? Events.PasteAsync() : Rooms.PasteAsync(), () => InRooms() || IsOpen && Section == Section.Events && Events.CanPaste, new(Key.V, ctrl)),
+            new("Copy", "Copy", () => Section == Section.Events ? Events.CopySheetAsync() : Rooms.CopyAsync(), () => InRooms() && Rooms.CanCopy || IsOpen && Section == Section.Events && Events.HasSheet, new(Key.C, ctrl)),
             new("Show or hide the reference image", "Eye", () => Rooms.ReferenceVisible = !Rooms.ReferenceVisible, () => InRooms() && Rooms.HasReference, new(Key.H, ctrl)),
             new("Go to rooms", "Rooms", () => Section = Section.Rooms, Ready, new(Key.D1, ctrl)),
             new("Go to sprites and tiles", "Sprites", () => Section = Section.Sprites, Ready, new(Key.D2, ctrl)),
@@ -629,6 +670,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command PlayBoth { get; private set; } = null!;
     public Command Export { get; private set; } = null!;
     public Command PlayHere { get; private set; } = null!;
+    public Command PlaySpot { get; private set; } = null!;
     public Command Build { get; private set; } = null!;
     public Command Undo { get; private set; } = null!;
     public Command Redo { get; private set; } = null!;
@@ -642,6 +684,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command Port { get; private set; } = null!;
     public Command Search { get; private set; } = null!;
     public Command Preferences { get; private set; } = null!;
+    public Command PlayButtons { get; private set; } = null!;
     public Command CheckForUpdates { get; private set; } = null!;
     public Command WhatsNew { get; private set; } = null!;
     public Command ProjectDetails { get; private set; } = null!;
@@ -652,6 +695,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         if (oldValue == Section.Code) _ = Code.WriteAsync();
         if (newValue == Section.Code) Code.Load();
         if (oldValue == Section.Music) Music.Stop();
+        Rooms.PickingSpot = false;
         RefreshSection();
         RefreshCommands();
     }

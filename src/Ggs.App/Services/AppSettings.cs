@@ -26,6 +26,9 @@ public sealed class AppSettings
     /// <summary>Show the picture before this one, faintly, while drawing.</summary>
     public bool SeePrevious { get; set; }
     public bool ReferenceNoteSeen { get; set; }
+    /// <summary>Save by itself, a moment after each change.</summary>
+    public bool AutoSave { get; set; }
+    public Buttons Buttons { get; set; } = new();
     /// <summary>How far the lesson is in each project that has one, by folder.</summary>
     public Dictionary<string, int> Lessons { get; set; } = [];
     public List<string> Recent { get; set; } = [];
@@ -46,6 +49,9 @@ public sealed class AppSettings
                 found.Recent ??= [];
                 found.Lessons ??= [];
                 found.Own ??= new();
+                found.Buttons ??= new();
+                found.Buttons.Keyboard ??= [];
+                found.Buttons.Controller ??= [];
                 found.Folded ??= new(StringComparer.Ordinal);
                 if (!Enum.IsDefined(found.Theme)) found.Theme = LookChoice.Dark;
                 return found;

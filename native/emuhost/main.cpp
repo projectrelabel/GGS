@@ -17,6 +17,8 @@
 //   restore <bytes>        followed by save memory to put back
 //   read <hex address> <count>     work RAM only
 //   frame                  RGBA picture of the last frame
+//   moment                 everything the console holds now
+//   return <bytes>         followed by a moment of the same ROM to go back to; held keys stay held
 //   reset | quit
 
 #include <algorithm>
@@ -36,7 +38,7 @@ bool g_mcp_stdio_mode = true; // keeps the core's log out of our replies
 
 namespace {
 constexpr size_t kSaveSize = 8 * 1024, kSecond = 44100 * 2;
-constexpr size_t kMaxRom = 4 * 1024 * 1024;
+constexpr size_t kMaxRom = 4 * 1024 * 1024, kMaxMoment = 1024 * 1024;
 constexpr GS_Keys kKeys[] = { Key_Up, Key_Down, Key_Left, Key_Right, Key_1, Key_2, Key_Start };
 
 void Reply(const std::string& text) { std::cout << text << '\n' << std::flush; }
@@ -79,7 +81,7 @@ int main()
         }
         if (command == "hello")
         {
-            Reply("ok ggs-emuhost 2");
+            Reply("ok ggs-emuhost 3");
             continue;
         }
         if (command == "rom")
@@ -176,6 +178,28 @@ int main()
             if (!std::cin.read(saved.data(), static_cast<std::streamsize>(size))) return 1;
             MemoryRule* rule = core->GetMemory()->GetCurrentRule();
             std::copy_n(saved.begin(), std::min(size, rule->GetCartRamSize()), rule->GetCartRam());
+            Reply("ok");
+        }
+        else if (command == "moment")
+        {
+            size_t size = 0;
+            if (!core->SaveState(nullptr, size) || size == 0) { Reply("error the moment could not be kept"); continue; }
+            std::vector<u8> moment(size);
+            if (!core->SaveState(moment.data(), size)) { Reply("error the moment could not be kept"); continue; }
+            ReplyBytes("data", moment.data(), size);
+        }
+        else if (command == "return")
+        {
+            size_t size = 0;
+            in >> size;
+            if (!in || size == 0 || size > kMaxMoment) { Reply("error bad return command"); return 1; }
+            std::vector<u8> moment(size);
+            if (!std::cin.read(reinterpret_cast<char*>(moment.data()), static_cast<std::streamsize>(size))) return 1;
+            if (!core->LoadState(moment.data(), size)) { Reply("error the moment could not be returned to"); continue; }
+            // The buttons that were down then may not be now.
+            for (GS_Keys key : kKeys)
+                if (held & key) core->KeyPressed(Joypad_1, key); else core->KeyReleased(Joypad_1, key);
+            heard.clear();
             Reply("ok");
         }
         else if (command == "read")

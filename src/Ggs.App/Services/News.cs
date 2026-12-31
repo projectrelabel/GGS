@@ -8,6 +8,18 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.9.0",
+        [
+            ("Smoother games", "Busy rooms drop far fewer frames, and going from room to room is quicker. A button pressed while the game is busy is no longer missed. Build a game again to get this."),
+            ("Much shorter builds", "The first build takes a little over half the time. After that, a change to variables or objects takes seconds, because only what changed is compiled."),
+            ("Copy and paste", "Ctrl+C and Ctrl+V now work for objects, areas and whole events. In Events, each rule has a copy button too. Paste in the same room or another one."),
+            ("Start where you click", "\"Play from a spot you click\", or Shift+F6, starts the game at any place in the room."),
+            ("Keep a moment", "While you play, F2 remembers the moment and F3 goes back to it, as often as you like. F7 runs the game four times as fast."),
+            ("How fast the player walks", "Choose the player in Rooms: slow, normal, quick or fast."),
+            ("Your own keys and buttons", "Preferences, then \"Keys and controller\", chooses the keyboard's keys and a controller's buttons for the play window."),
+            ("Names for sprites and tiles", "Sprites and sets of tiles can be renamed. Everything that uses them follows."),
+            ("Save by itself", "Turn on \"Save by itself as you work\" in Preferences, and GGS saves two seconds after each change."),
+        ]),
         new("0.8.0",
         [
             ("Your first game, step by step", "Eleven short steps from an empty meadow to a game with an ending. GGS points at what to use and notices when a step is done. It is on the welcome screen and in the project menu."),

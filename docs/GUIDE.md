@@ -38,7 +38,8 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 - Ctrl+K searches everything: rooms, objects, events, music, and every action by name.
 - Ctrl+1 to Ctrl+7 go to Rooms, Sprites, Events, Music, Screens, Code and Build.
 - Ctrl+Z undoes and Ctrl+Y does it again. Code has its own undo.
-- Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time.
+- Ctrl+C and Ctrl+V copy and paste tiles, objects, areas and events within a project.
+- Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time. With **Save by itself as you work**, in Preferences, GGS saves two seconds after each change instead, and you can still undo.
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
 - Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it. A hardware limit that is passed still shows when its section is folded.
 - Preferences also has larger text, taller controls and less motion.
@@ -67,7 +68,9 @@ Under **Objects** you can add:
 - **Areas**, which players cannot see. Events use them to know where something happens.
 - **Objects**, such as crates, coins and enemies. **New kind of object** makes one that is ready to use, or one of your own.
 
-The player's starting place is in one room. Drag the player to move it.
+Copy the chosen object or area with Ctrl+C. Ctrl+V puts a copy under the mouse, in this room or another. An object's path comes along.
+
+The player's starting place is in one room. Drag the player to move it. When the player is chosen, **Walks** on the right sets how fast they walk in the whole game: slow, normal, quick or fast.
 
 **Reference image** lets you trace a sketch or a photo. Drop one on the room. It never goes into the game.
 
@@ -163,6 +166,8 @@ Draw with the pencil, line, rectangle and fill tools. Colour 0 is see-through in
 
 The two consoles have different colours: 4096 on the Game Gear and 64 on the Master System. Each colour in a palette has one value for each console, shown side by side. **Match the Game Gear colour** finds the closest one for the Master System.
 
+**Name**, at the top right, renames the sprite or the set of tiles. Everything that uses it follows, apart from your own code: GGS tells you which scripts use names that changed.
+
 **Import a picture** turns a PNG into tiles or a sprite. You see the result before anything changes.
 
 ### Tiles that move
@@ -201,6 +206,8 @@ An event is a list of rules. Each rule says when something happens, what must be
 - **When** is what starts it, such as the player walking into an area, an object moving onto one, or button 1 pressed in front of something.
 - **If** is optional. Every condition must be true.
 - **Then** is done in order: show words, change a tile, hide an object, play a sound, go to a room, save the game.
+
+**Copy event** and the copy button on each rule let you use them again. A rule is pasted at the end of the event you are looking at. An event is pasted into the room it came from, or into the room that is open if you paste in Rooms. If the new room lacks something the copy names, GGS says what to choose again.
 
 A variable is a number from 0 to 255 that the game remembers. Use one for things like "how many plates are pressed".
 
@@ -268,10 +275,13 @@ The panel on the right lists what the engine can do. **Names, as C** lists the n
 ## Playing and testing
 
 - F5 plays from the start. F6 plays from the room you are editing.
+- Shift+F6, or **Play from a spot you click**, starts at any place in the room. Click where the player should stand.
 - Shift+F5 plays on both consoles at once.
-- The keys are the arrows, Z for button 1, X for button 2 and Enter for Start or Pause.
+- The keys are the arrows, Z for button 1, X for button 2 and Enter for Start or Pause. **Keys and controller**, in Preferences, changes them, and a controller's buttons too.
 - A game controller works too, also when you plug it in while the game runs. The left stick or the direction buttons walk. The lower and left buttons are button 1, the right and upper ones are button 2, and Start is Start. The play window says which controller it found.
 - In the play window, F8 freezes the game and F9 runs one frame.
+- F2 keeps the moment you are at, and F3 goes back to it as often as you like. It is forgotten when the window closes.
+- F7 runs the game four times as fast, without sound. Press it again to go back.
 - You can watch variables change, set them, and stop the game when a chosen rule runs.
 
 The **Hardware budget** shows how much of the console the game uses. It warns you before something no longer fits, and says which room or sprite to change.

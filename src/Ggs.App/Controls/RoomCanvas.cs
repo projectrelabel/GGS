@@ -84,9 +84,13 @@ public sealed class RoomCanvas : Control
             (_drag, _boxFromKeys) = (Drag.None, false);
             Fit();
         }
+        // Esc and the arrow keys work at once, whatever was used to ask for this.
+        if (Editor?.PickingSpot == true && !_picking) Focus();
+        _picking = Editor?.PickingSpot == true;
         UpdateCursorText();
         InvalidateVisual();
     }
+    private bool _picking;
 
     // ---- View
 
@@ -199,16 +203,20 @@ public sealed class RoomCanvas : Control
 
         var start = project.Settings.Player;
         if (start.Room != editor.RoomId || !project.Sprites.TryGetValue(start.Sprite, out var sprite)) return;
-        if (_player.Sprite != sprite || _player.Target != target)
-        {
-            var cell = sprite.Animations.TryGetValue("down", out var walk) ? walk[0] : default;
-            _player = (sprite, target, Pictures.From(Picture.DrawFrame(project, sprite, cell, target), sprite.FrameWidth, sprite.FrameHeight));
-        }
         var feet = CellRect(start.X, start.Y, 2, 2);
         var body = new Rect(feet.X, feet.Bottom - sprite.FrameHeight * _zoom, sprite.FrameWidth * _zoom, sprite.FrameHeight * _zoom);
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
-            context.DrawImage(_player.Picture!, body);
+            context.DrawImage(PlayerPicture(project, sprite, target), body);
         if (active) context.DrawRectangle(new Pen(this.Token("Accent"), editor.Chosen == ObjectChoice.Player ? 3 : 1.5), feet.Deflate(1));
+    }
+
+    private Bitmap PlayerPicture(Project project, Sprite sprite, Target target)
+    {
+        if (_player.Picture is { } drawn && _player.Sprite == sprite && _player.Target == target) return drawn;
+        var cell = sprite.Animations.TryGetValue("down", out var walk) ? walk[0] : default;
+        var picture = Pictures.From(Picture.DrawFrame(project, sprite, cell, target), sprite.FrameWidth, sprite.FrameHeight);
+        _player = (sprite, target, picture);
+        return picture;
     }
 
     private void Label(DrawingContext context, string text, Rect r)
@@ -320,6 +328,21 @@ public sealed class RoomCanvas : Control
         var dark = new Pen(Brushes.Black, 4);
         void Outline(Rect r) { context.DrawRectangle(dark, r); context.DrawRectangle(light, r); } // shows on any tile
 
+        if (editor.PickingSpot)
+        {
+            if (!_pointerInside && !_keyboardCursor || !Inside(_cursor)) return;
+            var (x, y) = (Math.Min(_cursor.X, room.Width - 2), Math.Min(_cursor.Y, room.Height - 2));
+            bool fits = ProjectEdit.CanStand(project, editor.RoomId, x, y);
+            var place = CellRect(x, y, 2, 2);
+            if (fits && project.Sprites.TryGetValue(project.Settings.Player.Sprite, out var hero))
+                using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+                using (context.PushOpacity(0.75))
+                    context.DrawImage(PlayerPicture(project, hero, target), new(place.X, place.Bottom - hero.FrameHeight * _zoom, hero.FrameWidth * _zoom, hero.FrameHeight * _zoom));
+            Outline(place);
+            if (!fits) { var cross = new Pen(this.Token("Error"), 3); context.DrawLine(cross, place.TopLeft, place.BottomRight); context.DrawLine(cross, place.TopRight, place.BottomLeft); }
+            return;
+        }
+
         if (editor.Selection is { } area) Outline(CellRect(area.X, area.Y, area.Width, area.Height));
         if (_drag is Drag.Box or Drag.NewThing || _boxFromKeys)
         {
@@ -364,7 +387,8 @@ public sealed class RoomCanvas : Control
         if (point.Properties.IsMiddleButtonPressed || _spaceHeld) { (_drag, _dragOrigin) = (Drag.Pan, _origin); Cursor = new(StandardCursorType.SizeAll); return; }
         if (point.Properties.IsRightButtonPressed) { PickTile(); return; }
         if (!point.Properties.IsLeftButtonPressed) return;
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt)) PickTile();
+        if (editor.PickingSpot) editor.PlayFrom(_cursor.X, _cursor.Y);
+        else if (e.KeyModifiers.HasFlag(KeyModifiers.Alt)) PickTile();
         else if (editor.Layer == Layer.Reference) BeginReferenceDrag(editor);
         else if (editor.Layer == Layer.Objects) BeginObjectDrag(editor);
         else if (editor.Tool is Tool.Rectangle or Tool.Select) { (_drag, _anchor) = (Drag.Box, _cursor); if (editor.Tool == Tool.Select) editor.Selection = null; }
@@ -497,6 +521,7 @@ public sealed class RoomCanvas : Control
     {
         base.OnPointerExited(e);
         _pointerInside = false;
+        if (Editor is { } editor) editor.Pointer = null;
         UpdateCursorText();
         InvalidateVisual();
     }
@@ -580,8 +605,9 @@ public sealed class RoomCanvas : Control
     private void UseToolAtCursor(RoomEditor editor)
     {
         _keyboardCursor = true;
-        if (editor.Layer == Layer.Reference) return;
+        if (editor.Layer == Layer.Reference && !editor.PickingSpot) return;
         bool box = editor.Layer == Layer.Objects || editor.Tool is Tool.Rectangle or Tool.Select;
+        if (editor.PickingSpot) { editor.PlayFrom(_cursor.X, _cursor.Y); return; }
         if (box && _boxFromKeys)
         {
             _boxFromKeys = false;
@@ -610,7 +636,8 @@ public sealed class RoomCanvas : Control
 
     private void Escape(RoomEditor editor)
     {
-        if (_boxFromKeys) _boxFromKeys = false;
+        if (editor.PickingSpot) editor.PickingSpot = false;
+        else if (_boxFromKeys) _boxFromKeys = false;
         else if (_drag is Drag.Box or Drag.NewThing) _drag = Drag.None;
         else if (editor.Stamp is not null) editor.Stamp = null;
         else if (editor.HasStop) editor.ChosenStop = -1;
@@ -621,6 +648,7 @@ public sealed class RoomCanvas : Control
     private void MoveCursor((int X, int Y) cell)
     {
         _cursor = cell;
+        if (Editor is { HasRoom: true } editor) editor.Pointer = _pointerInside && Inside(cell) ? new(cell.X, cell.Y) : null;
         UpdateCursorText();
         InvalidateVisual();
     }

@@ -97,6 +97,27 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.9.0: done
+
+Works, checked by tests that use the real window, and by tests that play the games in an emulator on both consoles:
+- The engine is ten C files instead of one. They are compiled side by side, and each only when something it uses has changed. On the computer used for development, a first build of Clockwork Fair for one console takes 15 seconds instead of 26, and a build after adding a variable 4 instead of 26.
+- The parts that run most are optimised harder. The same button presses were played on the old and the new engine in 11 games and rooms on both consoles. The games ran alike, frame for frame, until a room change, which is quicker now. The new engine dropped fewer frames everywhere.
+- A room that uses the same tiles as the one before it no longer loads them again.
+- A button pressed during a slow frame now counts.
+- The player can walk at four speeds. Tests check walls, doors on every side and crates at each of them.
+- Copy and paste for objects, areas, events and rules.
+- Playing from a spot in the room, keeping a moment and going back to it, and running four times as fast.
+- Keys and controller buttons of your own.
+- Renaming sprites and sets of tiles, with everything that uses them.
+- Saving by itself, if it is turned on.
+
+Good to know:
+- The faster engine is slightly larger: about 400 bytes of the 32 KB for code in Clockwork Fair.
+- A controller's shoulder triggers cannot be chosen, only its buttons.
+- Copies stay inside a project, because another project has other tiles, kinds and rooms.
+- On a European Master System, which shows 50 frames a second, games still run about a sixth slower.
+- **Not tried with a real controller**, on a real Windows desktop, or on a real console.
+
 ## Version 0.8.0: done
 
 Works, checked by tests that use the real window, and by tests that play the games in an emulator on both consoles:
@@ -110,7 +131,6 @@ Works, checked by tests that use the real window, and by tests that play the gam
 
 Good to know:
 - The lesson looks at the project, not at how it was made. Work that happens to match a step counts.
-- Controller buttons cannot be chosen by the user yet.
 - **Not tried with a real controller**, on a real Windows desktop, or on a real console.
 
 ## Version 0.7.0: done

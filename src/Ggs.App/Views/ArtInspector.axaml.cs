@@ -14,6 +14,16 @@ public sealed partial class ArtInspector : UserControl
         // A tile's name is used by events, so it changes once the name is finished.
         TileName.LostFocus += (_, _) => _art?.RenameTile(TileName.Text ?? "");
         TileName.KeyDown += (_, e) => { if (e.Key == Key.Enter) { _art?.RenameTile(TileName.Text ?? ""); e.Handled = true; } };
+        // The same goes for the name of the whole sprite or set.
+        ArtName.LostFocus += (_, _) => Rename();
+        ArtName.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Rename(); e.Handled = true; } };
+    }
+
+    private void Rename()
+    {
+        if (_art is null) return;
+        _art.Rename(ArtName.Text ?? "");
+        ArtName.Text = _art.Id;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -25,7 +35,15 @@ public sealed partial class ArtInspector : UserControl
         Show();
     }
 
-    private void Show() { if (_art is not null && !TileName.IsKeyboardFocusWithin) TileName.Text = _art.TileName; }
+    private string _shown = "";
+    private void Show()
+    {
+        if (_art is null) return;
+        if (!TileName.IsKeyboardFocusWithin) TileName.Text = _art.TileName;
+        // Another one was opened while its name was being typed: the new name was not meant for that one.
+        if (!ArtName.IsKeyboardFocusWithin || _shown != _art.Id) ArtName.Text = _art.Id;
+        _shown = _art.Id;
+    }
     private void Match(object? sender, RoutedEventArgs e) => _art?.MatchMasterSystem();
     private void AddStep(object? sender, RoutedEventArgs e) => _art?.AddStep();
     private void AddPicture(object? sender, RoutedEventArgs e) => _art?.AddPicture();

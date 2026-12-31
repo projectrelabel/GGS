@@ -28,6 +28,7 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
     private const int MostSoundWaiting = 8;
     /// <summary>In frames. A game that is busy for a frame or two, such as while saving, would miss a shorter one.</summary>
     private const int ShortestTap = 3;
+    public const int FastTimes = 4;
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentQueue<Func<CancellationToken, Task>> _requests = [];
     private readonly ImmutableArray<string> _rooms = [.. project.Rooms.Values.Select(r => r.Name)];
@@ -51,6 +52,20 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
     public void Hold(Keys keys) => _keys.Enqueue(keys);
     public bool Frozen { get => _paused; set { _paused = value; if (value) sound?.Clear(); } }
     public bool Muted { get; set { field = value; if (value) sound?.Clear(); } }
+    /// <summary>Runs several times as fast, without sound.</summary>
+    public bool Fast { get => _fast; set { _fast = value; if (value) sound?.Clear(); } }
+    private volatile bool _fast;
+    /// <summary>Keeps this moment of the game, in place of the last one that was kept.</summary>
+    public void KeepMoment() => _requests.Enqueue(async cancel => _moment = await emulator.KeepMomentAsync(cancel));
+    /// <summary>Goes back to the moment that was kept. A frozen game stays frozen there.</summary>
+    public void ReturnToMoment() => _requests.Enqueue(async cancel =>
+    {
+        if (_moment is null) return;
+        await emulator.ReturnToAsync(_moment, cancel);
+        sound?.Clear();
+        if (_paused) _step = true; // one frame, to see it
+    });
+    private byte[]? _moment;
     /// <summary>Runs one more frame, then stays frozen.</summary>
     public void Step() { _paused = true; _step = true; }
     public void Reset() => _requests.Enqueue(async cancel =>
@@ -98,8 +113,8 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
                 // After a stall, run a few frames to catch up but never race to make up a long one.
                 double now = clock.Elapsed.TotalSeconds;
                 if (now - due > 0.25) due = now;
-                int frames = 0;
-                while (due <= now && frames < 4) { due += 1 / FramesPerSecond; frames++; }
+                int frames = 0, times = _fast ? FastTimes : 1;
+                while (due <= now && frames < 4 * times) { due += 1 / FramesPerSecond; frames += times; } // still one picture for each
                 if (_step) (frames, _step) = (1, false);
                 if (frames > 0)
                 {
@@ -109,7 +124,7 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
                     FrameReady?.Invoke(await emulator.GetFrameAsync(cancel));
                     var heard = await emulator.GetSoundAsync(cancel);
                     // When the computer's clock runs behind the console's, sound would pile up and lag.
-                    if (sound is not null && !Muted && !_paused && sound.Waiting < MostSoundWaiting) sound.Add(heard, 2);
+                    if (sound is not null && !Muted && !_paused && !_fast && sound.Waiting < MostSoundWaiting) sound.Add(heard, 2);
                     await LookAsync(cancel);
                     if (at is not null && StopPoints.FirstOrDefault(p => build.Symbols[p.Symbol] == at) is { } point) Stopped?.Invoke(point);
                     if (project.Saves && (sinceSave += frames) >= 30) { sinceSave = 0; await KeepSaveAsync(cancel); }

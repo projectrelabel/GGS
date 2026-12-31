@@ -137,6 +137,8 @@
         <StackPanel Spacing="8" IsVisible="{Binding IsPlayerChosen}">
           <TextBlock Classes="title" Text="Player" />
           <TextBlock Classes="body muted" TextWrapping="Wrap" Text="The game starts here. Drag the player, or use the arrow keys, to move the starting place." />
+          <TextBlock Classes="muted" Text="Walks" />
+          <ComboBox ItemsSource="{x:Static m:RoomEditor.WalkNames}" SelectedIndex="{Binding PlayerSpeed}" AutomationProperties.Name="How fast the player walks" />
         </StackPanel>
         <!-- Room -->
         <c:Fold Header="Room" Key="room-room" IsVisible="{Binding ShowsRoom}">
@@ -152,6 +154,7 @@
             <u:NumericIntUpDown Grid.Column="2" Value="{Binding RoomHeight}" Minimum="4" Maximum="28" InnerLeftContent="High" AutomationProperties.Name="Height in tiles" />
           </Grid>
           <Button HorizontalAlignment="Stretch" Click="PlayHere" ToolTip.Tip="F6">Play from this room</Button>
+          <ToggleButton Name="PlaySpot" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsChecked="{Binding PickingSpot}" ToolTip.Tip="Shift+F6. Then click the room where the game should start.">Play from a spot you click</ToggleButton>
         </StackPanel>
         </c:Fold>
       </StackPanel>

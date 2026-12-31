@@ -268,6 +268,23 @@ public sealed class ArtEditor(Studio studio) : ObservableObject
         Open(id, true);
     }
 
+    /// <summary>What the set or sprite is called everywhere: in lists, in scripts and as a file. Scripts are the user's own, so they are only pointed at.</summary>
+    public void Rename(string typed)
+    {
+        typed = typed.Trim();
+        if (!studio.IsOpen || typed.Length == 0 || typed == Id) return;
+        var (id, tiles) = (Id, IsTiles);
+        (Project Project, string Id) Renamed(Project p) => tiles ? ArtEdit.RenameTileset(p, id, typed) : ArtEdit.RenameSprite(p, id, typed);
+        string now = Renamed(studio.Project).Id;
+        if (now == id) return;
+        var scripts = tiles ? ArtEdit.ScriptsNaming(studio.Project, id) : [];
+        // It is known by its new name before anything is drawn again.
+        if (tiles) _set = now; else _sprite = now;
+        studio.Edit(tiles ? "Rename the set of tiles" : "Rename the sprite", p => Renamed(p).Project);
+        if (!scripts.IsEmpty) studio.Shell.Notify($"The code in {string.Join(", ", scripts.Select(s => s + ".c"))} uses names that begin with {Shout(id)}. Change them to {Shout(now)}, or the game will not build.");
+        static string Shout(string name) => $"TILE_{name.ToUpperInvariant().Replace('-', '_')}_";
+    }
+
     public string DeleteText => IsTiles ? "Delete this set" : "Delete this sprite";
     public async Task DeleteArtAsync()
     {

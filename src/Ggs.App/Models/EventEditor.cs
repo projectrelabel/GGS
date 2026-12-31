@@ -111,6 +111,39 @@ public sealed class EventEditor(Studio studio) : ObservableObject
         studio.Edit("Delete the event", p => p with { Events = p.Events.Remove(id) });
     }
 
+    // ---- Copies
+
+    public bool CanPaste => studio.Copied is EventSheet || HasRuleToPaste;
+    public bool HasRuleToPaste => studio.Copied is EventRule && HasSheet;
+    internal void CopiedChanged() => Changed?.Invoke();
+
+    public Task CopySheetAsync() => Sheet is { } sheet ? studio.CopyAsync(sheet, sheet.Name + "\n\n" + Reading, "Event copied. Paste it here, or while a room is open to put it there.") : Task.CompletedTask;
+    public Task CopyRuleAsync(int rule) => Sheet is { } sheet ? studio.CopyAsync(sheet.Rules[rule], EventCatalogue.Describe(sheet.Rules[rule].When), "Rule copied. Paste it into this event or another.") : Task.CompletedTask;
+
+    /// <summary>A copied event becomes a new one, and a copied rule goes to the end of the event on screen.</summary>
+    /// <param name="room">Where the event goes, or null for where it was copied from.</param>
+    public Task PasteAsync(string? room = null)
+    {
+        ImmutableArray<string> missing = [];
+        if (studio.Copied is EventSheet sheet)
+        {
+            room ??= sheet.Room is { } from && studio.Project.Rooms.ContainsKey(from) ? from : null;
+            string name = ProjectEdit.CopyName(sheet.Name, studio.Project.Events.Values.Select(e => e.Name));
+            string id = ProjectEdit.NewId(name, studio.Project.Events.ContainsKey, "event");
+            missing = ProjectEdit.Missing(studio.Project, room, sheet.Rules);
+            studio.Edit("Paste the event", p => p with { Events = p.Events.Add(id, sheet with { Name = name, Room = room }) });
+            Open(id);
+        }
+        else if (studio.Copied is EventRule rule)
+        {
+            if (Sheet is null) { studio.Shell.Notify("Open an event to paste the rule into."); return Task.CompletedTask; }
+            missing = ProjectEdit.Missing(studio.Project, Sheet.Room, [rule]);
+            Edit("Paste the rule", s => s with { Rules = s.Rules.Add(rule) });
+        }
+        if (!missing.IsEmpty) studio.Shell.Notify($"This room has no {string.Join(" or ", missing.Take(3).Select(m => $"\"{m}\""))}{(missing.Length > 3 ? " and more" : "")}. Choose what the {(studio.Copied is EventRule ? "rule" : "event")} should use instead.");
+        return Task.CompletedTask;
+    }
+
     private void Edit(string label, Func<EventSheet, EventSheet> edit, string? mergeKey = null)
     {
         if (Sheet is null) return;

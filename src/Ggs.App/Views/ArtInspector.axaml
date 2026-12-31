@@ -3,6 +3,10 @@
              x:Class="Ggs.App.Views.ArtInspector" x:DataType="m:Studio">
   <ScrollViewer>
     <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Art}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="muted" Text="Name" />
+        <TextBox Name="ArtName" MaxLength="32" AutomationProperties.Name="Name of the sprite or set of tiles" />
+      </StackPanel>
       <c:Fold Header="Colours" Key="art-colours">
       <StackPanel Spacing="8">
         <c:PaletteGrid Name="Palette" AutomationProperties.Name="Palette" />

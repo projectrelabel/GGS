@@ -17,20 +17,19 @@ namespace Ggs.App.Views;
 
 /// <summary>
 /// The running game, on one console or on both side by side with the same buttons held.
-/// Arrow keys move, Z and X are the two buttons, Enter is Start or Pause. Game controllers work too.
+/// Unless the preferences say otherwise, arrow keys move, Z and X are the two buttons and Enter is Start or Pause.
+/// Game controllers work too.
 /// </summary>
 public sealed class PlayWindow : Window
 {
-    private static readonly Dictionary<Key, Keys> Pad = new()
-    {
-        [Key.Up] = Keys.Up, [Key.Down] = Keys.Down, [Key.Left] = Keys.Left, [Key.Right] = Keys.Right,
-        [Key.Z] = Keys.One, [Key.X] = Keys.Two, [Key.Enter] = Keys.Start,
-    };
+    private readonly Buttons _buttons;
     private const double PanelWidth = 280;
     private readonly IReadOnlyList<PlaySession> _sessions;
     private readonly HashSet<string> _stops;
     private readonly TextBlock _hint = new() { Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly ToggleButton _freeze = new() { Classes = { "quiet" }, Content = "Freeze", Focusable = false };
+    private readonly ToggleButton _fast = new() { Classes = { "quiet" }, Content = "Fast", Focusable = false };
+    private readonly Button _return;
     private readonly TextBlock _where = new() { Classes = { "number" } };
     private readonly List<NumericIntUpDown> _values = [];
     private readonly Border _inside;
@@ -68,9 +67,9 @@ public sealed class PlayWindow : Window
     }
 
     /// <param name="stops">The names of the places to stop at. The window changes this, so that they last until the next play.</param>
-    public PlayWindow(IReadOnlyList<PlaySession> sessions, HashSet<string> stops, IPads? pads = null)
+    public PlayWindow(IReadOnlyList<PlaySession> sessions, HashSet<string> stops, IPads? pads = null, Buttons? buttons = null)
     {
-        (_sessions, _stops, _pads) = (sessions, stops, pads);
+        (_sessions, _stops, _pads, _buttons) = (sessions, stops, pads, buttons ?? new());
         bool both = sessions.Count > 1;
         var screens = new Grid { ColumnDefinitions = new(string.Join(',', sessions.Select(s => $"{HardwareProfile.For(s.Target).ViewWidth}*"))) };
         double wide = 0, high = 0;
@@ -105,19 +104,24 @@ public sealed class PlayWindow : Window
             session.Stopped += point => Dispatcher.UIThread.Post(() => OnStopped(session, point));
         }
         Title = both ? $"{sessions[0].Title} and {HardwareProfile.For(sessions[1].Target).DisplayName}" : sessions[0].Title;
-        (Width, Height) = (wide + 16, high + (both ? 100 : 76));
+        (Width, Height) = (wide + 16, high + (both ? 128 : 104));
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _hint.Text = _keys = _keyboard = $"Arrows move, Z is 1, X is 2, Enter is {(both ? "Start or Pause" : sessions[0].Target == Target.GameGear ? "Start" : "Pause")}";
+        _hint.Text = _keys = _keyboard = _buttons.Line(both ? "Start or Pause" : sessions[0].Target == Target.GameGear ? "Start" : "Pause");
 
         _freeze.IsCheckedChanged += (_, _) => Freeze(_freeze.IsChecked == true);
         ToolTip.SetTip(_freeze, "F8");
+        _fast.IsCheckedChanged += (_, _) => { foreach (var s in sessions) s.Fast = _fast.IsChecked == true; };
+        ToolTip.SetTip(_fast, $"Run {PlaySession.FastTimes} times as fast, without sound (F7)");
+        var keep = Quiet("Keep moment", "Remember this moment of the game, in place of the last one (F2)", Keep);
+        _return = Quiet("Go back", "Go back to the moment you kept (F3)", Return);
+        _return.IsEnabled = false;
         var step = Quiet("Step", "Run one more frame, then freeze (F9)", Step);
         var reset = Quiet("Restart", "Switch the console off and on. Its saved game is kept.", () => { foreach (var s in sessions) s.Reset(); });
         var look = new ToggleButton { Classes = { "quiet" }, Content = "Look inside", Focusable = false };
         ToolTip.SetTip(look, "Watch and change the game's variables, and choose where it stops");
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { look, _freeze, step, reset } };
-        var bar = new DockPanel { Margin = new(12, 4), Children = { right, _hint } };
-        DockPanel.SetDock(right, Avalonia.Controls.Dock.Right);
+        var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Children = { look, keep, _return, _fast, _freeze, step, reset } };
+        _hint.HorizontalAlignment = HorizontalAlignment.Center;
+        var bar = new StackPanel { Margin = new(12, 4, 12, 8), Spacing = 4, Children = { row, _hint } };
         DockPanel.SetDock(bar, Avalonia.Controls.Dock.Bottom);
         _inside = new() { Classes = { "panel" }, Width = PanelWidth, IsVisible = false, CornerRadius = default, Child = new ScrollViewer { Content = Inside() } };
         DockPanel.SetDock(_inside, Avalonia.Controls.Dock.Right);
@@ -219,6 +223,20 @@ public sealed class PlayWindow : Window
         foreach (var s in _sessions) s.Step();
     }
 
+    private void Keep()
+    {
+        foreach (var s in _sessions) s.KeepMoment();
+        _return.IsEnabled = true;
+        _hint.Text = "Kept this moment. F3 goes back to it.";
+    }
+
+    private void Return()
+    {
+        if (!_return.IsEnabled) return;
+        foreach (var s in _sessions) s.ReturnToMoment();
+        _hint.Text = _keys;
+    }
+
     private void Hold() { foreach (var s in _sessions) s.Hold(_held | _padHeld); }
 
     protected override void OnOpened(EventArgs e) { base.OnOpened(e); foreach (var s in _sessions) s.Start(); _pads?.Start(); }
@@ -230,10 +248,13 @@ public sealed class PlayWindow : Window
         switch (e.Key)
         {
             case Key.Escape: Close(); return;
+            case Key.F2: Keep(); return;
+            case Key.F3: Return(); return;
+            case Key.F7: _fast.IsChecked = _fast.IsChecked != true; return;
             case Key.F8: _freeze.IsChecked = !IsFrozen; return;
             case Key.F9: Step(); return;
         }
-        if (!Pad.TryGetValue(e.Key, out var key)) return;
+        if (_buttons.ButtonOf(e.Key) is var key && key == Keys.None) return;
         _held |= key;
         Hold();
         e.Handled = true;
@@ -242,7 +263,7 @@ public sealed class PlayWindow : Window
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
-        if (!Pad.TryGetValue(e.Key, out var key)) return;
+        if (_buttons.ButtonOf(e.Key) is var key && key == Keys.None) return;
         _held &= ~key;
         Hold();
     }
