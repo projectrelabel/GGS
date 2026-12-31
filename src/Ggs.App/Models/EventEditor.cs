@@ -1,3 +1,4 @@
+using Ggs.Compiler;
 using System.Collections.Immutable;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,6 +27,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
         if (studio.IsOpen && Sheet is null) SheetId = studio.Project.Events.Keys.FirstOrDefault();
         OnPropertyChanged(string.Empty);
         Changed?.Invoke();
+        TalkChanged?.Invoke();
     }
 
     // ---- Events
@@ -106,14 +108,68 @@ public sealed class EventEditor(Studio studio) : ObservableObject
         role switch { PartRole.When => rule with { When = parts[0] }, PartRole.If => rule with { If = parts }, _ => rule with { Then = parts } };
 
     /// <summary>What can be chosen here. Parts about areas, objects and tiles need an event that belongs to one room.</summary>
-    public IEnumerable<PartKind> KindsFor(PartRole role) => EventCatalogue.Kinds.Where(k => k.Role == role && (Room is not null || !k.NeedsRoom));
+    public IEnumerable<PartKind> KindsFor(PartRole role) => EventCatalogue.Kinds.Where(k => k.Role == role && (Room is not null || !k.NeedsRoom) && !(k.Id is EventCatalogue.IfAnswer or EventCatalogue.AfterAnswer));
+
+    /// <summary>What can be done at the end of a rule, or after one answer. Another question inside an answer would take over the answers below it, so only the last one can have it.</summary>
+    public IEnumerable<PartKind> ActionsFor(int rule, int divider = -1)
+    {
+        var then = Sheet!.Rules[rule].Then;
+        bool inside = divider >= 0 && BranchEnd(then, divider) < then.Length;
+        var kinds = KindsFor(PartRole.Then).Where(k => k.Id != "ask" || !inside);
+        return divider < 0 && UnusedAnswer(then) > 0 ? kinds.Append(EventCatalogue.Find(EventCatalogue.IfAnswer)!) : kinds;
+    }
+
+    private static int LastQuestion(ImmutableArray<EventPart> then) => EventCatalogue.QuestionFor(then, then.Length);
+    /// <summary>The first answer to the last question that nothing waits for yet, or 0.</summary>
+    private static int UnusedAnswer(ImmutableArray<EventPart> then)
+    {
+        int ask = LastQuestion(then);
+        if (ask < 0) return 0;
+        var used = then.Skip(ask).Where(p => p.Is == EventCatalogue.IfAnswer).Select(p => p.Number("answer")).ToHashSet();
+        return Enumerable.Range(1, EventCatalogue.Answers(then[ask]).Length).FirstOrDefault(n => !used.Contains(n));
+    }
+    private static int BranchEnd(ImmutableArray<EventPart> then, int divider)
+    {
+        int end = divider + 1;
+        while (end < then.Length && !EventCatalogue.IsDivider(then[end])) end++;
+        return end;
+    }
+    /// <summary>Whether a line is only done after one answer.</summary>
+    public static bool IsInBranch(ImmutableArray<EventPart> then, int index)
+    {
+        if (EventCatalogue.IsDivider(then[index])) return false;
+        while (--index >= 0) if (EventCatalogue.IsDivider(then[index])) return then[index].Is == EventCatalogue.IfAnswer;
+        return false;
+    }
+
+    private static EventPart IfAnswer(int answer) => EventCatalogue.Find(EventCatalogue.IfAnswer)!.Create().With("answer", answer.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Adds an action at the end of what follows an answer, or at the end of the rule, where it is done after any answer.</summary>
+    public void AddAction(int rule, PartKind kind, int divider = -1) => Insert("Add an action", kind, (r, part) =>
+    {
+        var then = r.Then;
+        if (kind.Id == EventCatalogue.IfAnswer)
+        {
+            int after = LastQuestion(then) + 1;
+            while (after < then.Length && then[after].Is != EventCatalogue.AfterAnswer) after++;
+            return r with { Then = then.Insert(after, IfAnswer(UnusedAnswer(then))) };
+        }
+        int at = divider < 0 ? then.Length : BranchEnd(then, divider);
+        var added = ImmutableArray.Create(part);
+        if (kind.Id == "ask") added = [part, IfAnswer(1), IfAnswer(2)];
+        if (divider < 0 && then.Length > 0 && (then[^1].Is == EventCatalogue.IfAnswer || IsInBranch(then, then.Length - 1))) added = added.Insert(0, EventCatalogue.Find(EventCatalogue.AfterAnswer)!.Create());
+        return r with { Then = then.InsertRange(at, added) };
+    }, rule);
 
     public void ChooseWhen(int rule, PartKind kind)
     {
         if (Sheet!.Rules[rule].When.Is != kind.Id) Insert("Change when it happens", kind, (p, part) => WithParts(p, PartRole.When, [part]), rule);
     }
-    public void AddPart(int rule, PartRole role, PartKind kind) =>
-        Insert(role == PartRole.If ? "Add a condition" : "Add an action", kind, (r, part) => WithParts(r, role, Parts(r, role).Add(part)), rule);
+    public void AddPart(int rule, PartRole role, PartKind kind)
+    {
+        if (role == PartRole.Then) AddAction(rule, kind);
+        else Insert("Add a condition", kind, (r, part) => r with { If = r.If.Add(part) }, rule);
+    }
 
     private void Insert(string label, PartKind kind, Func<EventRule, EventPart, EventRule> place, int rule)
     {
@@ -158,7 +214,14 @@ public sealed class EventEditor(Studio studio) : ObservableObject
         return part;
     }
 
-    public void RemovePart(int rule, PartRole role, int index) => EditRule(role == PartRole.If ? "Remove the condition" : "Remove the action", rule, r => WithParts(r, role, Parts(r, role).RemoveAt(index)));
+    public void RemovePart(int rule, PartRole role, int index)
+    {
+        if (Sheet is null) return;
+        if (role == PartRole.Then && Sheet.Rules[rule].Then[index].Is == "ask")
+            // Its answers go with it. What followed them stays, for the user to keep or remove.
+            EditRule("Remove the question", rule, r => r with { Then = [.. r.Then.Where((p, i) => i != index && !(EventCatalogue.IsDivider(p) && EventCatalogue.QuestionFor(r.Then, i) == index))] });
+        else EditRule(role == PartRole.If ? "Remove the condition" : "Remove the action", rule, r => WithParts(r, role, Parts(r, role).RemoveAt(index)));
+    }
 
     public void MovePart(int rule, PartRole role, int index, int by) => EditRule("Reorder", rule, r =>
     {
@@ -169,10 +232,66 @@ public sealed class EventEditor(Studio studio) : ObservableObject
     public void SetField(int rule, PartRole role, int index, string field, string value)
     {
         if (Sheet is null || Parts(Sheet.Rules[rule], role)[index][field] == value) return;
+        if (value == SomeoneNew)
+        {
+            string id = SheetId!;
+            studio.Edit("Add a person", p =>
+            {
+                (p, string who) = WithSomeone(p);
+                var sheet = p.Events[id];
+                return p with { Events = p.Events.SetItem(id, sheet with { Rules = sheet.Rules.SetItem(rule, WithParts(sheet.Rules[rule], role, Parts(sheet.Rules[rule], role).SetItem(index, Parts(sheet.Rules[rule], role)[index].With(field, who)))) }) };
+            });
+            return;
+        }
         EditRule("Change the event", rule, r => WithParts(r, role, Parts(r, role).SetItem(index, Parts(r, role)[index].With(field, value))), $"{rule}-{role}-{index}-{field}");
     }
 
+    // ---- The words that are being written, as they look in the game
+
+    private (int Rule, int Index)? _look;
+    private int _page;
+    /// <summary>Raised when the picture of the words may have changed.</summary>
+    public event Action? TalkChanged;
+
+    /// <summary>Shows the words of this line. Until one is chosen, it is the first of the event.</summary>
+    public void Look(int rule, int index)
+    {
+        if (_look == (rule, index)) return;
+        (_look, _page) = ((rule, index), 0);
+        TalkChanged?.Invoke();
+    }
+    public void TurnPage() { _page++; TalkChanged?.Invoke(); }
+
+    public (uint[] Pixels, int Width, int Height, int Page, int Pages)? Talk
+    {
+        get
+        {
+            if (Sheet is not { } sheet) return null;
+            static bool Speaks(EventPart p) => p.Is is "say" or "ask";
+            var part = _look is var (r, i) && r < sheet.Rules.Length && i < sheet.Rules[r].Then.Length && Speaks(sheet.Rules[r].Then[i]) ? sheet.Rules[r].Then[i] : sheet.Rules.SelectMany(x => x.Then).FirstOrDefault(Speaks);
+            var p = studio.Project;
+            string room = sheet.Room ?? p.Settings.Player.Room;
+            if (part is null || !p.Rooms.TryGetValue(room, out var at) || !p.Tilesets.TryGetValue(at.Tileset, out var tiles) || !p.Palettes.ContainsKey(tiles.Palette)) return null;
+            string who = part["who"];
+            if (p.Speakers.GetValueOrDefault(who)?.Sprite is { } look && !p.Sprites.ContainsKey(look)) who = "";
+            int pages = Dialogue.Pages(part["text"], p.Speakers.GetValueOrDefault(who)?.Sprite is not null).Length;
+            _page %= pages;
+            var (w, h) = ScreenPicture.Size(studio.Target);
+            return (ScreenPicture.DrawWords(p, room, studio.Target, who, part["text"], _page, part.Is == "ask" ? EventCatalogue.Answers(part) : []), w, h, _page, pages);
+        }
+    }
+
     // ---- What fields can hold
+
+    private const string SomeoneNew = "+";
+    /// <summary>What a field of one line can hold. Answers have the words of the question above it.</summary>
+    public ImmutableArray<(string Value, string Label)> ChoicesAt(FieldType type, int rule, int index)
+    {
+        if (type != FieldType.Answer) return Choices(type);
+        var then = Sheet!.Rules[rule].Then;
+        int ask = EventCatalogue.QuestionFor(then, index);
+        return ask < 0 ? [] : [.. EventCatalogue.Answers(then[ask]).Select((a, i) => ((i + 1).ToString(CultureInfo.InvariantCulture), a))];
+    }
 
     public ImmutableArray<(string Value, string Label)> Choices(FieldType type) => Choices(type, Room);
     private ImmutableArray<(string Value, string Label)> Choices(FieldType type, Room? room)
@@ -192,6 +311,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
             FieldType.Screen => [.. p.Cards.Select(c => (c.Key, c.Value.Title))],
             FieldType.Song => [.. p.Songs.Select(s => (s.Key, s.Value.Name))],
             FieldType.Button => [Same("1"), Same("2")],
+            FieldType.Speaker => [("", "nobody"), .. p.Speakers.Select(s => (s.Key, s.Value.Name)), (SomeoneNew, "someone new")],
             FieldType.Script => [.. EventCatalogue.FunctionsIn(p).Select(Same)],
             _ => [],
         };
@@ -206,15 +326,64 @@ public sealed class EventEditor(Studio studio) : ObservableObject
         {
             if (Sheet is not { } sheet) return "";
             string Say(EventPart p) => EventCatalogue.Describe(
-                p.Is == "go-to" && studio.Project.Rooms.TryGetValue(p["room"], out var to) ? p.With("room", to.Name)
+                p["who"].Length > 0 && studio.Project.Speakers.TryGetValue(p["who"], out var who) ? p.With("who", who.Name)
+                : p.Is == "go-to" && studio.Project.Rooms.TryGetValue(p["room"], out var to) ? p.With("room", to.Name)
                 : p.Is == "player-touches-any" && studio.Project.Objects.TryGetValue(p["kind"], out var kind) ? p.With("kind", kind.Name)
                 : p.Is == "play-music" && studio.Project.Songs.TryGetValue(p["song"], out var song) ? p.With("song", song.Name)
                 : p.Is == "show-screen" && studio.Project.Cards.TryGetValue(p["screen"], out var card) ? p.With("screen", card.Title)
                 : p.Is == "play-sound" && studio.Project.Sounds.TryGetValue(p["sound"], out var sound) ? p.With("sound", sound.Name) : p);
             return string.Join("\n\n", sheet.Rules.Select(r =>
-                $"When {Say(r.When)}{(r.If.IsEmpty ? "" : $", if {string.Join(" and ", r.If.Select(Say))}")}, " + (r.Then.IsEmpty ? "nothing happens yet." : string.Join(", then ", r.Then.Select(Say)) + (r.Then[^1].Is == "say" ? "" : "."))));
+                $"When {Say(r.When)}{(r.If.IsEmpty ? "" : $", if {string.Join(" and ", r.If.Select(Say))}")}, " + (r.Then.IsEmpty ? "nothing happens yet." : Steps(r.Then))));
+
+            // Each answer begins a sentence of its own.
+            string Steps(ImmutableArray<EventPart> then)
+            {
+                var text = new System.Text.StringBuilder();
+                bool first = true;
+                for (int i = 0; i < then.Length; i++)
+                {
+                    var p = then[i];
+                    if (EventCatalogue.IsDivider(p))
+                    {
+                        int ask = EventCatalogue.QuestionFor(then, i);
+                        var answers = ask < 0 ? [] : EventCatalogue.Answers(then[ask]);
+                        text.Append(p.Is == EventCatalogue.AfterAnswer ? "\nWhatever the answer, " : $"\nIf the answer is \"{(p.Number("answer") is > 0 and var n && n <= answers.Length ? answers[n - 1] : "?")}\", ");
+                        if (i + 1 == then.Length || EventCatalogue.IsDivider(then[i + 1])) text.Append("nothing more happens.");
+                        first = true;
+                        continue;
+                    }
+                    text.Append(first ? "" : ", then ").Append(Say(p));
+                    first = false;
+                    if (i + 1 == then.Length || EventCatalogue.IsDivider(then[i + 1])) text.Append(p.Is == "say" && p["who"].Length == 0 ? "" : ".");
+                }
+                return text.ToString();
+            }
         }
     }
+
+    // ---- People who speak
+
+    public IEnumerable<KeyValuePair<string, Speaker>> People => studio.IsOpen ? studio.Project.Speakers : [];
+    public bool CanAddPerson => studio.IsOpen && studio.Project.Speakers.Count < Speaker.Most;
+    /// <summary>Sprites that fit beside the words.</summary>
+    public IReadOnlyList<string> Portraits => studio.IsOpen ? [.. studio.Project.Sprites.Where(s => s.Value is { FrameWidth: 16, FrameHeight: 16 }).Select(s => s.Key)] : [];
+
+    private static (Project Project, string Id) WithSomeone(Project p)
+    {
+        string id = ProjectEdit.NewId("someone", p.Speakers.ContainsKey);
+        return (p with { Speakers = p.Speakers.Add(id, new(ProjectEdit.NewName("Someone", p.Speakers.Values.Select(s => s.Name)))) }, id);
+    }
+    public void AddPerson() { if (CanAddPerson) studio.Edit("Add a person", p => WithSomeone(p).Project); }
+    public void ChangePerson(string id, Func<Speaker, Speaker> change)
+    {
+        if (studio.Project.Speakers.TryGetValue(id, out var now) && change(now) != now) studio.Edit("Change a person", p => p with { Speakers = p.Speakers.SetItem(id, change(p.Speakers[id])) });
+    }
+    public void RenamePerson(string id, string typed)
+    {
+        typed = typed.Trim();
+        if (typed.Length > 0 && studio.Project.Speakers.TryGetValue(id, out var now) && now.Name != typed) studio.Edit("Rename the person", p => ProjectEdit.RenameSpeaker(p, id, typed));
+    }
+    public void DeletePerson(string id) => studio.Edit("Delete the person", p => ProjectEdit.DeleteSpeaker(p, id));
 
     // ---- Variables
 

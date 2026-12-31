@@ -258,6 +258,16 @@
       },
       "then": [
         {
+          "is": "ask",
+          "text": "DO NOT PRESS. It looks very sure.",
+          "first": "Leave it",
+          "second": "Press it"
+        },
+        {
+          "is": "if-answer",
+          "answer": "2"
+        },
+        {
           "is": "play-sound",
           "sound": "ouch"
         },
@@ -271,51 +281,6 @@
         },
         {
           "is": "game-over"
-        }
-      ],
-      "if": [
-        {
-          "is": "variable-is",
-          "variable": "button",
-          "compare": "equal to",
-          "value": "1"
-        }
-      ]
-    },
-    {
-      "when": {
-        "is": "player-uses",
-        "object": "Button"
-      },
-      "then": [
-        {
-          "is": "set",
-          "variable": "button",
-          "value": "1"
-        },
-        {
-          "is": "say",
-          "text": "DO NOT PRESS. It looks very sure of itself. Press it anyway?"
-        }
-      ],
-      "if": [
-        {
-          "is": "variable-is",
-          "variable": "button",
-          "compare": "equal to",
-          "value": "0"
-        }
-      ]
-    },
-    {
-      "when": {
-        "is": "room-starts"
-      },
-      "then": [
-        {
-          "is": "set",
-          "variable": "button",
-          "value": "0"
         }
       ]
     }

@@ -14,6 +14,8 @@ namespace Ggs.App.Views;
 public sealed class BudgetPanel : UserControl
 {
     private readonly StackPanel _lines = new() { Spacing = 8 };
+    private readonly StackPanel _alerts = new() { Spacing = 8 };
+    private readonly Fold _fold;
     private readonly ScrollViewer _scroll = new() { Margin = new(0, 0, -12, 0) };
     private Studio? _studio;
 
@@ -21,11 +23,13 @@ public sealed class BudgetPanel : UserControl
     {
         _lines.Margin = new(0, 0, 12, 0); // room for the scroll bar
         _scroll.Content = _lines;
+        _fold = new() { Header = "Hardware budget", Key = "budget", Content = _scroll };
+        _fold.PropertyChanged += (_, e) => { if (e.Property == Fold.IsOpenProperty) Show(); };
         Content = new StackPanel
         {
             Margin = new(12),
             Spacing = 8,
-            Children = { new Border { Classes = { "divider" }, Margin = new(0, 0, 0, 4) }, new TextBlock { Classes = { "title" }, Text = "Hardware budget" }, _scroll },
+            Children = { new Border { Classes = { "divider" }, Margin = new(0, 0, 0, 4) }, _fold, _alerts },
         };
     }
 
@@ -43,9 +47,12 @@ public sealed class BudgetPanel : UserControl
     private void Show()
     {
         _lines.Children.Clear();
+        _alerts.Children.Clear();
         _scroll.MaxHeight = _studio?.IsBuild == true ? 520 : 300;
         if (_studio is null) return;
         if (_studio.Budget.IsEmpty) { _lines.Children.Add(new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = "Fix the problems in the project to measure it." }); return; }
+        // What is too much is said even when the rest is folded away.
+        if (!_fold.IsOpen) { foreach (var line in _studio.Budget.Where(l => l.Level == BudgetLevel.Over)) _alerts.Children.Add(Row(line)); return; }
         // The build page has room for everything. Elsewhere, what is fine and rarely matters stays out of the way.
         foreach (var line in _studio.Budget)
             if (_studio.IsBuild || line.Level != BudgetLevel.Fine || line.Name is not ("Sprites in a room" or "Work RAM")) _lines.Children.Add(Row(line));

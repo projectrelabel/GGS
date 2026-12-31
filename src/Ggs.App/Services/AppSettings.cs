@@ -26,6 +26,8 @@ public sealed class AppSettings
     public bool ReferenceNoteSeen { get; set; }
     public List<string> Recent { get; set; } = [];
     public string? Layout { get; set; }
+    /// <summary>Sections of the side panels that are folded away.</summary>
+    public SortedSet<string> Folded { get; set; } = new(StringComparer.Ordinal);
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private static string FilePath => Path.Combine(Toolchain.DataFolder, "settings.json");
@@ -39,6 +41,7 @@ public sealed class AppSettings
                 found.Scale = Math.Clamp(found.Scale, 100, 200);
                 found.Recent ??= [];
                 found.Own ??= new();
+                found.Folded ??= new(StringComparer.Ordinal);
                 if (!Enum.IsDefined(found.Theme)) found.Theme = LookChoice.Dark;
                 return found;
             }
@@ -51,6 +54,11 @@ public sealed class AppSettings
     {
         try { ProjectStore.WriteAtomic(FilePath, JsonSerializer.SerializeToUtf8Bytes(this, Json)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // preferences are not worth interrupting work for
+    }
+
+    public void KeepFold(string key, bool folded)
+    {
+        if (folded ? Folded.Add(key) : Folded.Remove(key)) Save();
     }
 
     public void Remember(string folder)

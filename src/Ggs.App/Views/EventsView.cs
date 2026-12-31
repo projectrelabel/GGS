@@ -125,20 +125,27 @@ public sealed partial class EventsView : UserControl
         if (EventCatalogue.Find(r.When.Is) is { Fields.Length: > 0 }) body.Children.Add(PartLine("", rule, PartRole.When, 0, r.When, editor));
         for (int i = 0; i < r.If.Length; i++) body.Children.Add(PartLine(i == 0 ? "If" : "and", rule, PartRole.If, i, r.If[i], editor));
         for (int i = 0; i < r.Then.Length; i++) body.Children.Add(PartLine(i == 0 ? "Then" : "", rule, PartRole.Then, i, r.Then[i], editor));
-        body.Children.Add(Line("", new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { Adder("Add an action", PartRole.Then), Adder("Add a condition", PartRole.If) } }, []));
+        body.Children.Add(Line("", new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { Adder(editor, "Add an action", rule), Adder(editor, "Add a condition", rule, role: PartRole.If) } }, []));
         return new Border { Classes = { "note" }, Child = body };
+    }
 
-        Button Adder(string text, PartRole role)
+    private Button Adder(EventEditor editor, string text, int rule, int divider = -1, PartRole role = PartRole.Then)
+    {
+        var menu = new MenuFlyout();
+        // What can be added changes while the answers of a question are typed.
+        _updates.Add(() =>
         {
-            var menu = new MenuFlyout();
-            foreach (var kind in editor.KindsFor(role))
+            var kinds = (role == PartRole.Then ? editor.ActionsFor(rule, divider) : editor.KindsFor(role)).ToList();
+            if (menu.Items.OfType<MenuItem>().Select(i => i.Header as string).SequenceEqual(kinds.Select(k => k.Label))) return;
+            menu.Items.Clear();
+            foreach (var kind in kinds)
             {
                 var item = new MenuItem { Header = kind.Label };
-                item.Click += (_, _) => editor.AddPart(rule, role, kind);
+                item.Click += (_, _) => { if (role == PartRole.Then) editor.AddAction(rule, kind, divider); else editor.AddPart(rule, role, kind); };
                 menu.Items.Add(item);
             }
-            return new Button { Content = text, Flyout = menu, Classes = { "outline" } };
-        }
+        });
+        return new Button { Content = text, Flyout = menu, Classes = { "outline" } };
     }
 
     private static DockPanel Line(string word, Control content, Control[] buttons)
@@ -166,13 +173,17 @@ public sealed partial class EventsView : UserControl
         if (EventCatalogue.Find(part.Is) is { } kind)
         {
             // "set {variable} to {value}" becomes a word, a control, a word and a control.
-            foreach (string piece in Pieces().Split(kind.Sentence.Replace("\"", "")).Where(s => s.Trim().Length > 0))
+            foreach (string piece in Pieces().Split(kind.Sentence.Replace("\"", "").Replace("[", "").Replace("]", "")).Where(s => s.Trim().Length > 0))
                 words.Children.Add(piece[0] == '{' ? Field(kind.Fields.First(f => f.Name == piece.Trim('{', '}'))) : new TextBlock { Text = piece.Trim(), VerticalAlignment = VerticalAlignment.Center });
         }
-        else words.Children.Add(new TextBlock { Text = $"This version of GGS does not know \"{part.Is}\".", Classes = { "error" } });
+        if (EventCatalogue.Find(part.Is) is { Fields.Length: 0 }) words.VerticalAlignment = VerticalAlignment.Center;
+        if (EventCatalogue.IsDivider(part)) words.Children.Add(Adder(editor, "Add an action", rule, index));
+        if (part.Is is "say" or "ask") words.AddHandler(GotFocusEvent, (_, _) => editor.Look(rule, index), handledEventsToo: true);
+        if (EventCatalogue.Find(part.Is) is null) words.Children.Add(new TextBlock { Text = $"This version of GGS does not know \"{part.Is}\".", Classes = { "error" } });
         Control[] buttons = role == PartRole.When ? []
             : [.. role == PartRole.Then ? new Control[] { Small("ArrowUp", "Do this earlier", () => editor.MovePart(rule, role, index, -1)), Small("ArrowDown", "Do this later", () => editor.MovePart(rule, role, index, 1)) } : [],
                Small("Delete", "Remove this line", () => editor.RemovePart(rule, role, index))];
+        if (role == PartRole.Then && EventEditor.IsInBranch(editor.Sheet!.Rules[rule].Then, index)) words.Margin = new(24, 0, 0, 0);
         return Line(word, words, buttons);
 
         Control Field(EventField f)
@@ -187,9 +198,16 @@ public sealed partial class EventsView : UserControl
                 _updates.Add(() => { int now = EventEditor.Parts(editor.Sheet!.Rules[rule], role)[index].Number(f.Name); if (box.Value != now) box.Value = now; });
                 made = box;
             }
+            else if (f.Type == FieldType.Text && f.Most <= Dialogue.LongestAnswer)
+            {
+                var box = new Avalonia.Controls.TextBox { MaxLength = f.Most, Width = 112, PlaceholderText = f.Optional ? "no more" : "" };
+                box.TextChanged += (_, _) => Store(box.Text ?? "");
+                _updates.Add(() => { if ((box.Text ?? "") != Value()) box.Text = Value(); });
+                made = box;
+            }
             else if (f.Type == FieldType.Text)
             {
-                var box = new Avalonia.Controls.TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = f.Most, MinWidth = 260, MaxWidth = 420 };
+                var box = new Avalonia.Controls.TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = f.Most, MinWidth = 180, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
                 box.TextChanged += (_, _) => Store((box.Text ?? "").Replace("\r", ""));
                 _updates.Add(() => { if (box.Text != Value()) box.Text = Value(); });
                 made = box;
@@ -198,10 +216,10 @@ public sealed partial class EventsView : UserControl
             {
                 Kept labels = default;
                 var box = new Avalonia.Controls.ComboBox { MinWidth = 96, HorizontalAlignment = HorizontalAlignment.Left, PlaceholderText = "Choose" };
-                box.SelectionChanged += (_, _) => { if (!_updating && box.SelectedIndex >= 0) Store(editor.Choices(f.Type)[box.SelectedIndex].Value); };
+                box.SelectionChanged += (_, _) => { if (!_updating && box.SelectedIndex >= 0) Store(editor.ChoicesAt(f.Type, rule, index)[box.SelectedIndex].Value); };
                 _updates.Add(() =>
                 {
-                    var choices = editor.Choices(f.Type);
+                    var choices = editor.ChoicesAt(f.Type, rule, index);
                     box.ItemsSource = labels.Of(choices.Select(c => c.Label));
                     box.SelectedIndex = choices.ToList().FindIndex(c => c.Value == Value());
                 });
@@ -216,14 +234,16 @@ public sealed partial class EventsView : UserControl
     private static partial Regex Pieces();
 }
 
-/// <summary>The list of events, and the variables they share.</summary>
+/// <summary>The list of events, and the variables and people they share.</summary>
 public sealed class EventsSide : UserControl
 {
     private readonly StackPanel _variables = new() { Spacing = 8 };
     private readonly Avalonia.Controls.ListBox _list = new() { Name = "EventList" };
     private EventEditor? _editor;
-    private string _shape = "";
+    private string _shape = "", _peopleShape = "";
     private bool _updating;
+    private readonly StackPanel _people = new() { Name = "People", Spacing = 8 };
+    private readonly Button _addPerson = new() { Content = "Add a person", HorizontalAlignment = HorizontalAlignment.Stretch };
 
     public EventsSide()
     {
@@ -233,6 +253,7 @@ public sealed class EventsSide : UserControl
         add.Click += (_, _) => _editor?.Add(_editor.Studio.Rooms.RoomId);
         var addVariable = new Button { Content = "Add a variable", HorizontalAlignment = HorizontalAlignment.Stretch };
         addVariable.Click += (_, _) => _editor?.AddVariable();
+        _addPerson.Click += (_, _) => _editor?.AddPerson();
         var status = new StatusLine { Margin = new(0, 12, 0, 0) };
         DockPanel.SetDock(status, Avalonia.Controls.Dock.Bottom);
         Content = new DockPanel
@@ -243,13 +264,16 @@ public sealed class EventsSide : UserControl
                 status,
                 new ScrollViewer
                 {
+                    Margin = new(0, 0, -12, 0),
                     Content = new StackPanel
                     {
+                        Margin = new(0, 0, 12, 0), // room for the scroll bar
                         Spacing = 16,
                         Children =
                         {
                             new StackPanel { Spacing = 8, Children = { _list, add } },
-                            new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "title" }, Text = "Variables" }, new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = "Numbers the game remembers, from 0 to 255. The box is where each one starts." }, _variables, addVariable } },
+                            new Fold { Header = "People who speak", Key = "events-people", Content = new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = "A name over the words, and if you like a picture beside them and a sound while they appear." }, _people, _addPerson } } },
+                            new Fold { Header = "Variables", Key = "events-variables", Content = new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = "Numbers the game remembers, from 0 to 255. The box is where each one starts." }, _variables, addVariable } } },
                         },
                     },
                 },
@@ -273,11 +297,59 @@ public sealed class EventsSide : UserControl
         _list.ItemsSource = _editor.SheetNames;
         _list.SelectedIndex = _editor.SheetIndex;
         _updating = false;
+        ShowPeople();
         string shape = string.Join('|', _editor.Variables);
         if (shape == _shape) return;
         _shape = shape;
         _variables.Children.Clear();
         foreach (var v in _editor.Variables) _variables.Children.Add(Row(_editor, v));
+    }
+
+    private void ShowPeople()
+    {
+        _addPerson.IsEnabled = _editor!.CanAddPerson;
+        var sounds = _editor.Choices(FieldType.Sound);
+        string shape = string.Join('|', _editor.People) + "/" + string.Join('|', _editor.Portraits) + "/" + string.Join('|', sounds);
+        if (shape == _peopleShape) return;
+        _peopleShape = shape;
+        _people.Children.Clear();
+        foreach (var (id, person) in _editor.People) _people.Children.Add(Person(_editor, id, person, sounds));
+    }
+
+    private static Border Person(EventEditor editor, string id, Speaker person, IReadOnlyList<(string Value, string Label)> sounds)
+    {
+        var name = new Avalonia.Controls.TextBox { Text = person.Name, MaxLength = Speaker.LongestName };
+        AutomationProperties.SetName(name, "Name of the person");
+        name.LostFocus += (_, _) => editor.RenamePerson(id, name.Text ?? "");
+        name.KeyDown += (_, e) => { if (e.Key == Key.Enter) { editor.RenamePerson(id, name.Text ?? ""); e.Handled = true; } };
+        var delete = new Button { Classes = { "icon", "quiet" }, Content = new Icon { Kind = "Delete" } };
+        ToolTip.SetTip(delete, "Delete this person. Their words stay.");
+        AutomationProperties.SetName(delete, $"Delete {person.Name}");
+        delete.Click += (_, _) => editor.DeletePerson(id);
+        Grid.SetColumn(delete, 1);
+        var looks = editor.Portraits;
+        return new()
+        {
+            Child = new StackPanel
+            {
+                Spacing = 4,
+                Children =
+                {
+                    new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4, Children = { name, delete } },
+                    Choice("Picture", "No picture", looks, looks.ToList().IndexOf(person.Sprite ?? ""), i => editor.ChangePerson(id, s => s with { Sprite = i < 0 ? null : looks[i] })),
+                    Choice("Voice", "No voice", [.. sounds.Select(s => s.Label)], sounds.ToList().FindIndex(s => s.Value == person.Voice), i => editor.ChangePerson(id, s => s with { Voice = i < 0 ? null : sounds[i].Value })),
+                },
+            },
+        };
+
+        Grid Choice(string label, string none, IReadOnlyList<string> all, int now, Action<int> choose)
+        {
+            var box = new Avalonia.Controls.ComboBox { ItemsSource = new[] { none }.Concat(all).ToList(), SelectedIndex = now + 1, HorizontalAlignment = HorizontalAlignment.Stretch };
+            AutomationProperties.SetName(box, $"{label} of {person.Name}");
+            box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) choose(box.SelectedIndex - 1); };
+            Grid.SetColumn(box, 1);
+            return new() { ColumnDefinitions = new("56,*"), ColumnSpacing = 4, Children = { new TextBlock { Text = label, Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center }, box } };
+        }
     }
 
     private static Grid Row(EventEditor editor, Variable v)
@@ -301,13 +373,13 @@ public sealed class EventsSide : UserControl
     }
 }
 
-/// <summary>The event read back as sentences, so it can be checked at a glance.</summary>
+/// <summary>A picture of the words being written, and the event read back as sentences, so it can be checked at a glance.</summary>
 public sealed class EventsReading : UserControl
 {
     private readonly SelectableTextBlock _text = new() { Classes = { "body" }, TextWrapping = TextWrapping.Wrap };
     private EventEditor? _editor;
 
-    public EventsReading() => Content = new ScrollViewer { Content = new Border { Padding = new(12), Child = _text } };
+    public EventsReading() => Content = new ScrollViewer { Content = new Border { Padding = new(12), Child = new StackPanel { Spacing = 12, Children = { new TalkPreview(), _text } } } };
 
     protected override void OnDataContextChanged(EventArgs e)
     {

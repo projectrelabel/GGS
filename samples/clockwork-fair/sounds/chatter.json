@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Chatter",
+  "settings": {
+    "kind": "tone",
+    "length": 3,
+    "volume": 8,
+    "from": 58,
+    "to": 62,
+    "fade": 2
+  }
+}

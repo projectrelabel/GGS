@@ -13,7 +13,19 @@
     "y": 9
   },
   "author": "GGS",
-  "version": "1.0",
+  "version": "1.1",
+  "wordPace": "steady",
+  "people": {
+    "bolt": {
+      "name": "Bolt",
+      "sprite": "bear",
+      "voice": "chatter"
+    },
+    "madam-tock": {
+      "name": "Madam Tock",
+      "voice": "chime"
+    }
+  },
   "variables": {
     "health": 5,
     "springs": 0,
@@ -29,7 +41,6 @@
     "fortune": 0,
     "blink": 0,
     "sorted": 0,
-    "button": 0,
     "lights-won": 0,
     "tune": 0,
     "levers": 0,

@@ -185,6 +185,19 @@ public static class ProjectEdit
         }, FieldType.Variable, null, from, to);
     }
 
+    /// <summary>Gives someone another name, and the short name that events and scripts use with it.</summary>
+    public static Project RenameSpeaker(Project project, string id, string name)
+    {
+        var speaker = project.Speakers[id] with { Name = name };
+        var others = project.Speakers.Remove(id);
+        string to = NewId(name, others.ContainsKey, "person");
+        return RenameInEvents(project with { Speakers = others.Add(to, speaker) }, FieldType.Speaker, null, id, to);
+    }
+
+    /// <summary>Takes someone out of the game. Their words stay, spoken by nobody.</summary>
+    public static Project DeleteSpeaker(Project project, string id) =>
+        RenameInEvents(project with { Speakers = project.Speakers.Remove(id) }, FieldType.Speaker, null, id, "");
+
     // ---- Chapter screens
 
     /// <summary>Adds an event that shows a chapter screen when a room starts. One without choices is shown only the first time.</summary>

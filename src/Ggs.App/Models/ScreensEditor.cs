@@ -308,6 +308,18 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
         get => HasHealth ? studio.Project.Variables.FirstOrDefault(v => v.Name == studio.Project.Health)?.Start : null;
         set { if (HasHealth && value is { } v && v != FullHealth) studio.Events.SetStart(studio.Project.Health!, (byte)Math.Clamp(v, 1, 99)); }
     }
+    public static IReadOnlyList<string> PaceNames { get; } = ["Quickly", "Steadily", "Slowly"];
+    private static readonly WordPace[] Paces = [WordPace.Quick, WordPace.Steady, WordPace.Slow];
+    public int PaceIndex
+    {
+        get => studio.IsOpen ? Array.IndexOf(Paces, studio.Project.WordPace) : -1;
+        set { if (studio.IsOpen && value >= 0 && value != PaceIndex) studio.Edit("Change how fast words appear", p => p with { WordPace = Paces[value] }); }
+    }
+    public bool Fades
+    {
+        get => studio.IsOpen && studio.Project.Fades;
+        set { if (studio.IsOpen && value != Fades) studio.Edit(value ? "Fade between rooms" : "Cut between rooms", p => p with { Fades = value }); }
+    }
     public ImmutableArray<HudItem> Counts => studio.IsOpen ? studio.Project.Hud : [];
     public bool CanAddCount => studio.IsOpen && Counts.Length < HudItem.Most;
     public static IReadOnlyList<string> IconNames { get; } = ["Heart", "Key", "Coin", "Gem", "Star", "No picture"];

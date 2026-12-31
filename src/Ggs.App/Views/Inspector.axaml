@@ -7,8 +7,8 @@
     <ScrollViewer IsVisible="{Binding IsRooms}">
       <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Rooms}">
         <!-- Reference -->
-        <StackPanel Spacing="8" IsVisible="{Binding ShowsRoom}">
-          <TextBlock Classes="title" Text="Reference image" />
+        <c:Fold Header="Reference image" Key="room-reference" IsVisible="{Binding ShowsRoom}">
+        <StackPanel Spacing="8">
           <StackPanel Spacing="8" IsVisible="{Binding HasNoReference}">
             <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Trace over a sketch or photo. Drop one on the room, paste it, or choose a file." />
             <Button HorizontalAlignment="Stretch" Click="ImportReference">Choose an image</Button>
@@ -36,10 +36,10 @@
             </Expander>
           </StackPanel>
         </StackPanel>
-        <Border Classes="divider" IsVisible="{Binding ShowsRoom}" />
+        </c:Fold>
         <!-- Exit -->
-        <StackPanel Spacing="8" IsVisible="{Binding HasExit}">
-          <TextBlock Classes="title" Text="Exit" />
+        <c:Fold Header="Exit" Key="room-exit" IsVisible="{Binding HasExit}">
+        <StackPanel Spacing="8">
           <TextBlock Classes="muted" Text="Leads to" />
           <ComboBox ItemsSource="{Binding OtherRoomNames}" SelectedIndex="{Binding ExitRoomIndex}" AutomationProperties.Name="Leads to" />
           <TextBlock Classes="muted" Text="The player arrives at" />
@@ -50,9 +50,10 @@
           <Button HorizontalAlignment="Stretch" Click="OpenExitRoom">Go to that room</Button>
           <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete exit</Button>
         </StackPanel>
+        </c:Fold>
         <!-- Object -->
-        <StackPanel Spacing="8" IsVisible="{Binding HasObject}">
-          <TextBlock Classes="title" Text="Object" />
+        <c:Fold Header="Object" Key="room-object" IsVisible="{Binding HasObject}">
+        <StackPanel Spacing="8">
           <TextBox Text="{Binding ObjectName}" MaxLength="30" AutomationProperties.Name="Object name" />
           <StackPanel Spacing="8" IsVisible="{Binding HasPath}">
             <TextBlock Classes="muted" Text="Walks to" />
@@ -65,9 +66,10 @@
           <Button HorizontalAlignment="Stretch" Click="MakeEvent">Make an event for it</Button>
           <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteObject">Delete object</Button>
         </StackPanel>
+        </c:Fold>
         <!-- Kind of object, for the one that is chosen or about to be added -->
-        <StackPanel Spacing="8" IsVisible="{Binding HasKind}">
-          <TextBlock Classes="title" Text="Kind of object" />
+        <c:Fold Header="Kind of object" Key="room-kind" IsVisible="{Binding HasKind}">
+        <StackPanel Spacing="8">
           <TextBox Text="{Binding KindName}" MaxLength="30" AutomationProperties.Name="Kind name" />
           <TextBlock Classes="muted" Text="Looks like" />
           <ComboBox ItemsSource="{Binding KindSprites}" SelectedIndex="{Binding KindSprite}" AutomationProperties.Name="Looks like" />
@@ -93,9 +95,10 @@
           <Button HorizontalAlignment="Stretch" Click="DrawKind">Draw it</Button>
           <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteKind" IsVisible="{Binding KindUnused}">Delete this kind</Button>
         </StackPanel>
+        </c:Fold>
         <!-- Area -->
-        <StackPanel Spacing="8" IsVisible="{Binding HasArea}">
-          <TextBlock Classes="title" Text="Area" />
+        <c:Fold Header="Area" Key="room-area" IsVisible="{Binding HasArea}">
+        <StackPanel Spacing="8">
           <TextBox Text="{Binding AreaName}" MaxLength="30" AutomationProperties.Name="Area name" />
           <TextBlock Classes="muted" Text="Size in tiles" />
           <Grid ColumnDefinitions="*,8,*">
@@ -106,14 +109,15 @@
           <Button HorizontalAlignment="Stretch" Click="MakeEvent">Make an event for it</Button>
           <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete area</Button>
         </StackPanel>
+        </c:Fold>
         <!-- Player -->
         <StackPanel Spacing="8" IsVisible="{Binding IsPlayerChosen}">
           <TextBlock Classes="title" Text="Player" />
           <TextBlock Classes="body muted" TextWrapping="Wrap" Text="The game starts here. Drag the player, or use the arrow keys, to move the starting place." />
         </StackPanel>
         <!-- Room -->
-        <StackPanel Spacing="8" IsVisible="{Binding ShowsRoom}">
-          <TextBlock Classes="title" Text="Room" />
+        <c:Fold Header="Room" Key="room-room" IsVisible="{Binding ShowsRoom}">
+        <StackPanel Spacing="8">
           <TextBox Text="{Binding RoomName}" MaxLength="40" AutomationProperties.Name="Room name" />
           <TextBlock Classes="muted" Text="Tiles" />
           <ComboBox ItemsSource="{Binding TilesetNames}" SelectedIndex="{Binding TilesetIndex}" AutomationProperties.Name="Tiles of the room" />
@@ -126,6 +130,7 @@
           </Grid>
           <Button HorizontalAlignment="Stretch" Click="PlayHere" ToolTip.Tip="F6">Play from this room</Button>
         </StackPanel>
+        </c:Fold>
       </StackPanel>
     </ScrollViewer>
     <v:ArtInspector IsVisible="{Binding IsSprites}" />

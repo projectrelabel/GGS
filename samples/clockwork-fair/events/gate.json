@@ -46,12 +46,55 @@
         },
         {
           "is": "say",
-          "text": "\"I am Bolt! I walk about by myself, but I stop to talk. The workshop is behind the first tent. Its parcels want sorting.\""
+          "text": "I am Bolt! I walk about by myself, but I stop to talk.",
+          "who": "bolt"
         },
         {
           "is": "set",
           "variable": "met-bolt",
           "value": "1"
+        },
+        {
+          "is": "ask",
+          "text": "What do you want to know?",
+          "who": "bolt",
+          "first": "Where to go",
+          "second": "The coins",
+          "third": "Nothing"
+        },
+        {
+          "is": "if-answer",
+          "answer": "1"
+        },
+        {
+          "is": "say",
+          "text": "The workshop is behind the first tent. Its parcels want sorting.",
+          "who": "bolt"
+        },
+        {
+          "is": "if-answer",
+          "answer": "2"
+        },
+        {
+          "is": "say",
+          "text": "A coin buys a ride on the cannon, or your fortune. The one here always comes back.",
+          "who": "bolt"
+        },
+        {
+          "is": "if-answer",
+          "answer": "3"
+        },
+        {
+          "is": "play-sound",
+          "sound": "blip"
+        },
+        {
+          "is": "after-answer"
+        },
+        {
+          "is": "say",
+          "text": "Mind the clown!",
+          "who": "bolt"
         },
         {
           "is": "start-object",
@@ -137,6 +180,17 @@
       },
       "then": [
         {
+          "is": "ask",
+          "text": "Your fortune for one coin, dear?",
+          "who": "madam-tock",
+          "first": "Yes",
+          "second": "No"
+        },
+        {
+          "is": "if-answer",
+          "answer": "1"
+        },
+        {
           "is": "subtract",
           "variable": "coins",
           "value": "1"
@@ -179,7 +233,8 @@
         },
         {
           "is": "say",
-          "text": "\"A present is on its way!\""
+          "text": "A present is on its way!",
+          "who": "madam-tock"
         },
         {
           "is": "add",
@@ -208,7 +263,8 @@
       "then": [
         {
           "is": "say",
-          "text": "\"One hedge is only paint. Go east from the pond.\""
+          "text": "One hedge is only paint. Go east from the pond.",
+          "who": "madam-tock"
         }
       ],
       "if": [

@@ -28,6 +28,11 @@ public sealed record Project(
     public ImmutableSortedDictionary<ScreenKind, Screen> Screens { get; init; } = ImmutableSortedDictionary<ScreenKind, Screen>.Empty;
     /// <summary>Screens that events show during the game, such as the story before a chapter or a list of chapters.</summary>
     public ImmutableSortedDictionary<string, Screen> Cards { get; init; } = ImmutableSortedDictionary<string, Screen>.Empty.WithComparers(StringComparer.Ordinal);
+    /// <summary>People who speak in the game's words.</summary>
+    public ImmutableSortedDictionary<string, Speaker> Speakers { get; init; } = ImmutableSortedDictionary<string, Speaker>.Empty.WithComparers(StringComparer.Ordinal);
+    public WordPace WordPace { get; init; } = WordPace.Quick;
+    /// <summary>Whether the picture fades out and in between rooms and screens.</summary>
+    public bool Fades { get; init; } = true;
     /// <summary>Variables that the player can always see, at most <see cref="HudItem.Most"/>.</summary>
     public ImmutableArray<HudItem> Hud { get; init; } = [];
     /// <summary>The variable that is the player's health, or null. It starts full, and the game is over when it reaches 0.</summary>

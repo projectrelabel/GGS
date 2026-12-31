@@ -162,7 +162,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         if (!await MayLeaveAsync()) return null;
         string folder = Path.Combine(parent, ProjectEdit.NewId(name, id => Directory.Exists(Path.Combine(parent, id)), "game"));
         var starter = ProjectStore.Load(StarterFolder).Project ?? throw new InvalidOperationException("The starter project is missing. Reinstall GGS.");
-        var project = starter with { Settings = starter.Settings with { Name = name, Author = "", Date = DateOnly.FromDateTime(DateTime.Today), Targets = targets } };
+        var project = starter with { WordPace = WordPace.Steady, Settings = starter.Settings with { Name = name, Author = "", Date = DateOnly.FromDateTime(DateTime.Today), Targets = targets } };
         try
         {
             await Task.Run(() =>

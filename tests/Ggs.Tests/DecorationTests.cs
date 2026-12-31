@@ -35,7 +35,7 @@ public class DecorationTests
         };
     }
 
-    private static async Task TapAsync(Game game, Keys key, int rest = 50)
+    private static async Task TapAsync(Game game, Keys key, int rest = 75)
     {
         await game.Emulator.PressAsync(key, 3);
         await game.Emulator.RunAsync(rest);

@@ -97,6 +97,22 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.6.0: done
+
+Works, checked by tests that use the real window, and by comparing the preview with the emulator's picture on both consoles:
+- People with a name, a portrait and a voice. Words appear at one of three speeds, and a mark blinks when there is more to read.
+- Questions with two to four answers, each with its own actions. The room comes back exactly as it was.
+- Rooms and screens fade out and in, or cut, as the project says.
+- Sections of the side panels fold, and stay folded after a restart.
+- Clockwork Fair uses all of these, and can still be finished on both consoles.
+
+Good to know:
+- Games made before now fade as well, once they are built again. Their words appear as fast as before.
+- A portrait uses the player's 16 colours, as every sprite does.
+- A project that uses people, questions or the new settings does not open in an older GGS.
+- A question inside another one works only under the last answer.
+- Not tried on a real console. How the voices sound has not been judged by ear.
+
 ## Version 0.5.0: done
 
 Works, checked by tests that use the real window, and by comparing the preview with the emulator's picture dot for dot on both consoles:

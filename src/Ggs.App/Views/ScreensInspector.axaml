@@ -3,8 +3,8 @@
              x:Class="Ggs.App.Views.ScreensInspector" x:DataType="m:Studio">
   <ScrollViewer>
     <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Screens}">
-      <StackPanel Spacing="8" IsVisible="{Binding HasScreen}">
-        <TextBlock Classes="title" Text="{Binding Title}" />
+      <c:Fold Header="Words" Key="screen-words" IsVisible="{Binding HasScreen}">
+      <StackPanel Spacing="8">
         <StackPanel Spacing="8" IsVisible="{Binding IsCard}">
           <TextBlock Classes="muted" Text="Name" />
           <TextBox Name="CardNameBox" MaxLength="40" ToolTip.Tip="Only you see this" AutomationProperties.Name="Name of the screen" />
@@ -19,20 +19,28 @@
           <TextBlock Classes="muted" Text="{Binding SecondLabel}" />
           <TextBox Text="{Binding Second}" MaxLength="14" AutomationProperties.Name="Second choice" />
         </StackPanel>
-        <StackPanel Spacing="8" IsVisible="{Binding IsCard}">
-          <TextBlock Classes="muted" Text="Things to choose from" />
+      </StackPanel>
+      </c:Fold>
+      <c:Fold Header="Things to choose from" Key="screen-entries" IsVisible="{Binding IsCard}">
+        <StackPanel Spacing="8">
           <StackPanel Name="EntryRows" Spacing="12" />
           <Button Name="AddEntryButton" HorizontalAlignment="Stretch" Click="AddEntry" IsEnabled="{Binding CanAddEntry}">Add an entry</Button>
         </StackPanel>
+      </c:Fold>
+      <c:Fold Header="Background and music" Key="screen-back" IsVisible="{Binding HasScreen}">
+      <StackPanel Spacing="8">
         <TextBlock Classes="muted" Text="Behind the words" />
         <ComboBox ItemsSource="{Binding RoomNames}" SelectedIndex="{Binding RoomIndex}" AutomationProperties.Name="Behind the words" />
         <TextBlock Classes="muted" Text="Music" />
         <ComboBox ItemsSource="{Binding MusicNames}" SelectedIndex="{Binding MusicIndex}" AutomationProperties.Name="Music of the screen" />
+      </StackPanel>
+      </c:Fold>
+      <StackPanel Spacing="8" IsVisible="{Binding HasScreen}">
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding Note}" />
         <Button Name="ShowItButton" HorizontalAlignment="Stretch" Click="ShowIt" IsVisible="{Binding IsNotShown}">Make an event that shows it</Button>
       </StackPanel>
-      <StackPanel Spacing="8" IsVisible="{Binding HasScreen}">
-        <TextBlock Classes="title" Text="Decoration" />
+      <c:Fold Header="Decoration" Key="screen-decoration" IsVisible="{Binding HasScreen}">
+      <StackPanel Spacing="8">
         <TextBlock Classes="muted" Text="Frame" />
         <ComboBox Name="FrameBox" ItemsSource="{x:Static m:ScreensEditor.FrameNames}" SelectedIndex="{Binding FrameIndex}" AutomationProperties.Name="Frame" />
         <StackPanel Spacing="8" IsVisible="{Binding HasOwnPalette}">
@@ -50,18 +58,28 @@
         <Button Name="CopyLookButton" HorizontalAlignment="Stretch" Click="CopyLook" IsVisible="{Binding HasOthers}">Decorate every screen like this</Button>
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding TilesNote}" IsVisible="{Binding TilesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
-      <StackPanel Spacing="8" IsVisible="{Binding IsPlay}">
-        <TextBlock Classes="title" Text="Health" />
+      </c:Fold>
+      <c:Fold Header="Words and rooms" Key="play-words" IsVisible="{Binding IsPlay}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="muted" Text="Words appear" />
+        <ComboBox ItemsSource="{x:Static m:ScreensEditor.PaceNames}" SelectedIndex="{Binding PaceIndex}" AutomationProperties.Name="How fast words appear" />
+        <CheckBox Name="FadesBox" IsChecked="{Binding Fades}">Fade between rooms and screens</CheckBox>
+      </StackPanel>
+      </c:Fold>
+      <c:Fold Header="Health" Key="play-health" IsVisible="{Binding IsPlay}">
+      <StackPanel Spacing="8">
         <CheckBox IsChecked="{Binding HasHealth}">The player has health</CheckBox>
         <u:NumericIntUpDown Value="{Binding FullHealth}" Minimum="1" Maximum="99" InnerLeftContent="Full health" IsVisible="{Binding HasHealth}" AutomationProperties.Name="Full health" />
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Things that hurt the player take health away. At 0 the game is over." />
       </StackPanel>
-      <StackPanel Spacing="8" IsVisible="{Binding IsPlay}">
-        <TextBlock Classes="title" Text="Counts on screen" />
+      </c:Fold>
+      <c:Fold Header="Counts on screen" Key="play-counts" IsVisible="{Binding IsPlay}">
+      <StackPanel Spacing="8">
         <StackPanel Name="Counts" Spacing="8" />
         <Button HorizontalAlignment="Stretch" Click="AddCount" IsEnabled="{Binding CanAddCount}">Add a count</Button>
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Up to four, in the top corners. Numbers above 99 show as 99." />
       </StackPanel>
+      </c:Fold>
       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
         <c:Icon Kind="Error" Classes="error" VerticalAlignment="Top" />
         <TextBlock Name="ProblemText" Classes="body" TextWrapping="Wrap" MaxWidth="210" Text="{Binding Problem}" />

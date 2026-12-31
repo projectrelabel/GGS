@@ -8,6 +8,13 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.6.0",
+        [
+            ("People who speak", "Give someone a name, a picture and a voice under Events, then choose who says each line. A picture on the right shows the words as they will look in the game."),
+            ("Questions", "\"Ask a question\" gives the player two to four answers, and each answer has its own actions."),
+            ("Fades", "Rooms and screens now fade out and in, also in games you made before. To turn that off, or to change how fast words appear, go to Screens, then During play."),
+            ("Panels that fold", "Click the title of a section in a side panel to fold it away. It stays that way until you open it again."),
+        ]),
         new("0.5.0",
         [
             ("Decorate every screen", "The title, game over and ending screens can each have a frame, their own colours, and up to 12 ornaments that you drag into place. Use the 14 that come with GGS or your own sprites."),

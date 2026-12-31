@@ -167,6 +167,8 @@ public sealed class CodeEditor : ObservableObject
     public static readonly IReadOnlyList<(string Call, string Help)> Calls =
     [
         ("ggs_say(\"Words\");", "Shows words and waits for button 1."),
+        ("ggs_speak(SPEAKER_NAN, \"Words\");", "The same, spoken by someone from the list of people, by their name in capitals."),
+        ("ggs_ask(GGS_NOBODY, \"Open it?\", \"Yes\\nNo\")", "Asks, and gives 1 for the first answer, 2 for the second and so on. Instead of nobody, it can be someone from the list of people."),
         ("ggs_wait(60);", "Waits. 60 is one second."),
         ("ggs_vars[VAR_COUNTER]", "A variable, by its name in capitals."),
         ("ggs_set_tile(x, y, tile, solid);", "Changes one tile of the room."),

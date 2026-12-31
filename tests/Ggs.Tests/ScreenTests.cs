@@ -33,7 +33,7 @@ public class ScreenTests
         return (b[7], b[1], b[2], await game.Emulator.ReadRamAsync(game.Symbol("_ggs_vars"), 3));
     }
 
-    private static async Task TapAsync(Game game, Keys key, int rest = 50)
+    private static async Task TapAsync(Game game, Keys key, int rest = 75)
     {
         await game.Emulator.PressAsync(key, 3);
         await game.Emulator.RunAsync(rest);

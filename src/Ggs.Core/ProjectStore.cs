@@ -42,7 +42,7 @@ public static partial class ProjectStore
 
     // ---- File shapes. Property order here is the order in the file.
 
-    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null, string? Health = null, HudItem[]? OnScreen = null, Dictionary<string, ScreenDto>? Screens = null, Dictionary<string, ScreenDto>? ChapterScreens = null);
+    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null, string? Health = null, HudItem[]? OnScreen = null, Dictionary<string, ScreenDto>? Screens = null, Dictionary<string, ScreenDto>? ChapterScreens = null, Dictionary<string, Speaker>? People = null, WordPace? WordPace = null, bool? Fades = null);
     private sealed record ScreenDto(string Heading, string? Words = null, string? First = null, string? Second = null, string? Room = null, string? Music = null, string? Name = null, LookDto? Look = null, EntryDto[]? Entries = null);
     private sealed record LookDto(FrameKind? Frame = null, bool? Box = null, string? Palette = null, int? Paper = null, int? Words = null, int? Line = null, OrnamentDto[]? Ornaments = null);
     private sealed record OrnamentDto(int X, int Y, OrnamentPicture? Picture = null, string? Sprite = null, bool? Flip = null);
@@ -138,7 +138,8 @@ public static partial class ProjectStore
                 }
             return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms) { References = references, Objects = objects, Events = events, Scripts = scripts, Songs = songs, Sounds = sounds,
                 Variables = [.. (dto!.Variables ?? []).Select(v => new Variable(v.Key, v.Value))],
-                Health = dto.Health, Hud = [.. dto.OnScreen ?? []], Screens = ToScreens(dto.Screens ?? []), Cards = ToCards(dto.ChapterScreens ?? []) };
+                Health = dto.Health, Hud = [.. dto.OnScreen ?? []], Screens = ToScreens(dto.Screens ?? []), Cards = ToCards(dto.ChapterScreens ?? []),
+                Speakers = ToSpeakers(dto.People ?? []), WordPace = dto.WordPace is { } pace && Enum.IsDefined(pace) ? pace : WordPace.Quick, Fades = dto.Fades ?? true };
         }
 
         private ImmutableSortedDictionary<ScreenKind, Screen> ToScreens(Dictionary<string, ScreenDto> all)
@@ -154,6 +155,13 @@ public static partial class ProjectStore
         {
             foreach (string id in all.Keys.Where(id => !IsValidId(id))) Error("GGS005", ProjectFile, $"\"{id}\" is not a usable name for a chapter screen.", "Use lower-case letters, digits and hyphens, starting with a letter.");
             return all.Where(c => IsValidId(c.Key)).ToImmutableSortedDictionary(c => c.Key, c => ToScreen(c.Value) with { Title = c.Value.Name ?? c.Key }, StringComparer.Ordinal);
+        }
+
+        private ImmutableSortedDictionary<string, Speaker> ToSpeakers(Dictionary<string, Speaker> all)
+        {
+            foreach (string id in all.Keys.Where(id => !IsValidId(id))) Error("GGS005", ProjectFile, $"\"{id}\" is not a usable name for a person.", "Use lower-case letters, digits and hyphens, starting with a letter.");
+            // Someone without a name is reported by the checker.
+            return all.Where(c => IsValidId(c.Key)).ToImmutableSortedDictionary(c => c.Key, c => c.Value is { Name: not null } s ? s : new Speaker("", c.Value?.Sprite, c.Value?.Voice), StringComparer.Ordinal);
         }
 
         private static Screen ToScreen(ScreenDto d) => new(d.Heading, d.Words ?? "", d.First ?? "", d.Second ?? "")
@@ -527,7 +535,8 @@ public static partial class ProjectStore
             project.Variables.IsEmpty ? null : project.Variables.ToDictionary(v => v.Name, v => v.Start),
             project.Health, project.Hud.IsEmpty ? null : [.. project.Hud],
             project.Screens.IsEmpty ? null : project.Screens.ToDictionary(x => ScreenNames.First(n => n.Kind == x.Key).Name, x => ToDto(x.Value)),
-            project.Cards.IsEmpty ? null : project.Cards.ToDictionary(x => x.Key, x => ToDto(x.Value))));
+            project.Cards.IsEmpty ? null : project.Cards.ToDictionary(x => x.Key, x => ToDto(x.Value)),
+            project.Speakers.IsEmpty ? null : project.Speakers.ToDictionary(), project.WordPace == WordPace.Quick ? null : project.WordPace, project.Fades ? null : false));
         foreach (var (id, p) in project.Palettes)
             Add($"palettes/{id}.json", new PaletteDto(f, [.. p.GameGear.Select(c => c.ToShortString())], [.. p.MasterSystem.Select(c => c.ToString())]));
         foreach (var (id, t) in project.Tilesets)

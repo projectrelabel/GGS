@@ -27,11 +27,15 @@ public sealed record EventRule(EventPart When, ImmutableArray<EventPart> If, Imm
 public sealed record EventSheet(string Name, string? Room, ImmutableArray<EventRule> Rules);
 
 public enum PartRole { When, If, Then }
-public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script, Sound, Song, Kind, Screen }
+public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script, Sound, Song, Kind, Screen, Speaker, Answer }
 
-public sealed record EventField(string Name, FieldType Type, string Default = "", int Least = 0, int Most = 255);
+public sealed record EventField(string Name, FieldType Type, string Default = "", int Least = 0, int Most = 255)
+{
+    /// <summary>It may be left empty, and then the part of the sentence in square brackets is left out.</summary>
+    public bool Optional { get; init; }
+}
 
-/// <param name="Sentence">Plain words, with each field's name in braces where its value goes.</param>
+/// <param name="Sentence">Plain words, with each field's name in braces where its value goes. Square brackets hold what goes away with an empty field.</param>
 public sealed record PartKind(string Id, PartRole Role, string Label, string Sentence, params EventField[] Fields)
 {
     /// <summary>Triggers, objects and tiles belong to one room, so these parts cannot be used for every room.</summary>
@@ -42,6 +46,9 @@ public sealed record PartKind(string Id, PartRole Role, string Label, string Sen
 /// <summary>Everything an event can say. The checker, the C generator and the editor all work from this list.</summary>
 public static partial class EventCatalogue
 {
+    /// <summary>These two split the steps after a question: what follows is only done after that answer, or after any.</summary>
+    public const string IfAnswer = "if-answer", AfterAnswer = "after-answer";
+    private static EventField Answer(string name, string start = "") => new(name, FieldType.Text, start, 1, Dialogue.LongestAnswer);
     private static EventField Number(string name, int start, int least = 0, int most = 255) => new(name, FieldType.Number, start.ToString(CultureInfo.InvariantCulture), least, most);
 
     public static readonly ImmutableArray<PartKind> Kinds =
@@ -71,7 +78,12 @@ public static partial class EventCatalogue
         new("set", PartRole.Then, "Set a variable", "set {variable} to {value}", new EventField("variable", FieldType.Variable), Number("value", 1)),
         new("add", PartRole.Then, "Add to a variable", "add {value} to {variable}", new EventField("variable", FieldType.Variable), Number("value", 1)),
         new("subtract", PartRole.Then, "Subtract from a variable", "subtract {value} from {variable}", new EventField("variable", FieldType.Variable), Number("value", 1)),
-        new("say", PartRole.Then, "Show words", "say \"{text}\"", new EventField("text", FieldType.Text, "Hello.", 1, 400)),
+        new("say", PartRole.Then, "Show words", "say \"{text}\"[ spoken by {who}]", new EventField("text", FieldType.Text, "Hello.", 1, 400), new EventField("who", FieldType.Speaker) { Optional = true }),
+        new("ask", PartRole.Then, "Ask a question", "ask \"{text}\"[ spoken by {who}] with the answers \"{first}\" and \"{second}\"[ and \"{third}\"][ and \"{fourth}\"]",
+            new EventField("text", FieldType.Text, "Are you sure?", 1, 400), new EventField("who", FieldType.Speaker) { Optional = true },
+            Answer("first", "Yes"), Answer("second", "No"), Answer("third") with { Optional = true }, Answer("fourth") with { Optional = true }),
+        new(IfAnswer, PartRole.Then, "If the answer is", "if the answer is {answer}", new EventField("answer", FieldType.Answer, "1")),
+        new(AfterAnswer, PartRole.Then, "After any answer", "whatever the answer"),
         new("wait", PartRole.Then, "Wait", "wait {tenths} tenths of a second", Number("tenths", 10, 1, 250)),
         new("set-tile", PartRole.Then, "Change a tile", "change the tile at {x}, {y} to {tile}", Number("x", 0, 0, 31), Number("y", 0, 0, 27), new EventField("tile", FieldType.Tile)),
         new("move-object", PartRole.Then, "Put an object somewhere", "put {object} at {x}, {y}", new EventField("object", FieldType.Object), Number("x", 0, 0, 30), Number("y", 0, 0, 26)),
@@ -102,8 +114,23 @@ public static partial class EventCatalogue
 
     /// <summary>The part in plain words.</summary>
     public static string Describe(EventPart part) => Find(part.Is) is not { } kind ? part.Is
-        : FieldName().Replace(kind.Sentence, m => part[m.Groups[1].Value] is { Length: > 0 } v ? v : "...");
+        : FieldName().Replace(Bracketed().Replace(kind.Sentence, m => part[FieldName().Match(m.Value).Groups[1].Value].Length > 0 ? m.Groups[1].Value : ""), m => part[m.Groups[1].Value] is { Length: > 0 } v ? v : "...");
 
+    /// <summary>Whether what comes after this line is only done for some answers, or no longer.</summary>
+    public static bool IsDivider(EventPart part) => part.Is is IfAnswer or AfterAnswer;
+
+    /// <summary>The nearest question above a line, or -1.</summary>
+    public static int QuestionFor(ImmutableArray<EventPart> then, int index)
+    {
+        while (--index >= 0 && then[index].Is != "ask") { }
+        return index;
+    }
+
+    /// <summary>What the player can choose from.</summary>
+    public static ImmutableArray<string> Answers(EventPart ask) => [.. new[] { "first", "second", "third", "fourth" }.Select(f => ask[f]).TakeWhile(a => a.Length > 0)];
+
+    [GeneratedRegex(@"\[([^\]]*)\]")]
+    private static partial Regex Bracketed();
     [GeneratedRegex(@"\{(\w+)\}")]
     private static partial Regex FieldName();
     /// <summary>A function that takes nothing and returns nothing, at the start of a line.</summary>
@@ -130,6 +157,16 @@ public static partial class EventCatalogue
                 CheckPart(rule.When, PartRole.When);
                 foreach (var p in rule.If) CheckPart(p, PartRole.If);
                 foreach (var p in rule.Then) CheckPart(p, PartRole.Then);
+                for (int i = 0; i < rule.Then.Length; i++)
+                {
+                    void Wrong(string message, string? fix = null) => found.Add(new(Severity.Error, "GGS165", $"\"{sheet.Name}\", rule {r + 1}: {message}", file, Fix: fix));
+                    var p = rule.Then[i];
+                    if (p.Is == "ask" && p["third"].Length == 0 && p["fourth"].Length > 0) Wrong("the question has a fourth answer but no third.", "Move it to the third box.");
+                    if (!IsDivider(p)) continue;
+                    int question = QuestionFor(rule.Then, i);
+                    if (question < 0) Wrong($"\"{Find(p.Is)!.Label}\" has no question above it.", "Put it below \"Ask a question\", or remove it.");
+                    else if (p.Is == IfAnswer && (p.Number("answer") < 1 || p.Number("answer") > Answers(rule.Then[question]).Length)) Wrong("a step waits for an answer that the question no longer has.", "Choose another answer for it, or remove it.");
+                }
 
                 void CheckPart(EventPart part, PartRole role)
                 {
@@ -140,6 +177,7 @@ public static partial class EventCatalogue
                     foreach (var f in kind.Fields)
                     {
                         string v = part[f.Name];
+                        if (v.Length == 0 && f.Optional) continue;
                         if (v.Length == 0) { Error("GGS153", $"\"{kind.Label}\" still needs its {f.Name}."); continue; }
                         switch (f.Type)
                         {
@@ -148,8 +186,9 @@ public static partial class EventCatalogue
                                 break;
                             case FieldType.Text:
                                 if (v.Length > f.Most) Error("GGS155", $"The words are {v.Length} characters long; at most {f.Most} fit.");
-                                if (v.FirstOrDefault(c => c is (< ' ' or > '~') and not '\n') is var odd and not '\0') Error("GGS156", $"The game's letters do not include \"{odd}\".", "Use plain English letters, digits and punctuation.");
+                                if (v.FirstOrDefault(c => c is (< ' ' or > '~') and not '\n' || c == '\n' && f.Most == Dialogue.LongestAnswer) is var odd and not '\0') Error("GGS156", $"The game's letters do not include \"{odd}\".", "Use plain English letters, digits and punctuation.");
                                 break;
+                            case FieldType.Speaker: Exists(project.Speakers.ContainsKey(v), "person"); break;
                             case FieldType.Variable: Exists(project.Variables.Any(x => x.Name == v), "variable"); break;
                             case FieldType.Trigger: Exists(room!.Triggers.Any(t => t.Name == v), $"area in \"{room.Name}\""); break;
                             case FieldType.Object: Exists(room!.Objects.Any(o => o.Name == v), $"object in \"{room.Name}\""); break;

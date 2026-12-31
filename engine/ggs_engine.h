@@ -64,6 +64,7 @@ typedef struct {
   unsigned int tile_bytes;
   const void *palette;
   unsigned char dark, light;    /* palette entries for the words box */
+  unsigned char behind;         /* and the entry of the sprites' palette nearest to it, for portraits */
 } ggs_tileset;
 
 typedef struct {
@@ -94,6 +95,14 @@ typedef struct {
   const unsigned char *tune;
   unsigned char channels;       /* PSGlib's SFX_CHANNEL bits */
 } ggs_sound;
+
+typedef struct {
+  const char *name;
+  unsigned char portrait;       /* a picture in ggs_portraits, or GGS_NO_PORTRAIT */
+#define GGS_NO_PORTRAIT 255
+  unsigned char voice;          /* a sound, or GGS_NO_SOUND */
+} ggs_speaker;
+#define GGS_NOBODY 255
 
 typedef struct {
   unsigned char counter;        /* a variable */
@@ -158,6 +167,10 @@ unsigned char ggs_player_touches_any(unsigned char kind);    /* use the KIND_ na
 unsigned char ggs_random(void);         /* 0 to 255 */
 
 void ggs_say(const char *words);        /* wraps, and waits for button 1 after every two lines */
+void ggs_speak(unsigned char who, const char *words);   /* the same, spoken by someone: use the SPEAKER_ names */
+/* Says the words, then waits for a choice. The answers are up to four, on lines of their own: "Yes\nNo".
+   Returns 1 for the first, 2 for the second and so on. Without a name to show, who is GGS_NOBODY. */
+unsigned char ggs_ask(unsigned char who, const char *words, const char *answers);
 void ggs_wait(unsigned int frames);     /* 60 frames are a second */
 void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned char solid);
 unsigned char ggs_is_solid(unsigned char x, unsigned char y);   /* a tile that stops the player */

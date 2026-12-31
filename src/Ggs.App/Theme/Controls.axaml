@@ -225,6 +225,28 @@
   <Style Selector="ListBox.cards ListBoxItem"><Setter Property="Padding" Value="6" /><Setter Property="Margin" Value="0 0 4 4" /></Style>
 
   <!-- A message inside a page -->
+  <!-- A section of a side panel that folds away. The arrow stands at the right, so titles line up with what is under them. -->
+  <Style Selector="c|Fold">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="4">
+          <Button Name="PART_Head" Classes="quiet fold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <DockPanel>
+              <Panel DockPanel.Dock="Right" VerticalAlignment="Center">
+                <c:Icon Kind="ChevronDown" IsVisible="{TemplateBinding IsOpen}" />
+                <c:Icon Name="PART_Folded" Kind="ChevronRight" />
+              </Panel>
+              <TextBlock Classes="title" Text="{TemplateBinding Header}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Button>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" IsVisible="{TemplateBinding IsOpen}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="c|Fold[IsOpen=True] /template/ c|Icon#PART_Folded"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="Button.fold"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="8 0" /><Setter Property="Margin" Value="-8 0" /></Style>
   <Style Selector="Border.note">
     <Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     <Setter Property="Padding" Value="{DynamicResource PanelPadding}" />

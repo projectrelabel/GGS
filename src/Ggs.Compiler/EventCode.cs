@@ -29,7 +29,7 @@ public static class EventCode
                 string name = RuleName(id, i);
                 functions.Append($"\n/* {Comment(sheet.Name)}, rule {i + 1}: when {Comment(EventCatalogue.Describe(rule.When))} */\nvoid {name}(void) {{\n");
                 foreach (var part in rule.If) functions.Append($"  if (!({Condition(part)})) return;  /* if {Comment(EventCatalogue.Describe(part))} */\n");
-                foreach (var part in rule.Then) functions.Append(Action(part));
+                Steps(rule.Then);
                 functions.Append("}\n");
 
                 var when = rule.When;
@@ -65,6 +65,28 @@ public static class EventCode
                 all.Append(room is null ? $"  /* {Comment(sheet.Name)} */\n{here}" : $"  if (ggs_state.room == ROOM_{Upper(sheet.Room!)}) {{  /* {Comment(sheet.Name)} */\n{here}  }}\n");
             }
 
+            // Each question keeps its answer, and what depends on it goes between braces.
+            void Steps(System.Collections.Immutable.ImmutableArray<EventPart> then)
+            {
+                int asked = 0;
+                bool inside = false;
+                foreach (var _ in then.Where(p => p.Is == "ask")) functions.Append($"  unsigned char answer_{++asked} = 0;\n");
+                asked = 0;
+                for (int i = 0; i < then.Length; i++)
+                {
+                    var p = then[i];
+                    if (EventCatalogue.IsDivider(p))
+                    {
+                        if (inside) functions.Append("  }\n");
+                        inside = p.Is == EventCatalogue.IfAnswer;
+                        if (inside) functions.Append($"  if (answer_{asked} == {p.Number("answer")}) {{  /* {Comment(EventCatalogue.Answers(then[EventCatalogue.QuestionFor(then, i)])[p.Number("answer") - 1])} */\n");
+                    }
+                    else if (p.Is == "ask") functions.Append($"  answer_{++asked} = ggs_ask({Who(p)}, {CodeGenerator.Text(p["text"])}, {CodeGenerator.Text(string.Join('\n', EventCatalogue.Answers(p)))});\n");
+                    else functions.Append(Action(p));
+                }
+                if (inside) functions.Append("  }\n");
+            }
+            string Who(EventPart p) => p["who"].Length == 0 ? "GGS_NOBODY" : $"SPEAKER_{Upper(p["who"])}";
             string Object(EventPart p) => Index(room!.Objects.Select(o => o.Name), p["object"]);
             string Area(EventPart p) => room!.Triggers.First(t => t.Name == p["trigger"]) is var t ? $"{t.X}, {t.Y}, {t.Width}, {t.Height}" : "";
             string Condition(EventPart p) => p.Is switch
@@ -82,7 +104,7 @@ public static class EventCode
                 // Variables stop at 0 and 255 instead of wrapping round, which nobody expects.
                 "add" => $"  {Variable(p)} = {Variable(p)} > {255 - p.Number("value")} ? 255 : {Variable(p)} + {p.Number("value")};\n",
                 "subtract" => $"  {Variable(p)} = {Variable(p)} < {p.Number("value")} ? 0 : {Variable(p)} - {p.Number("value")};\n",
-                "say" => $"  ggs_say({CodeGenerator.Text(p["text"])});\n",
+                "say" => p["who"].Length == 0 ? $"  ggs_say({CodeGenerator.Text(p["text"])});\n" : $"  ggs_speak({Who(p)}, {CodeGenerator.Text(p["text"])});\n",
                 "wait" => $"  ggs_wait({p.Number("tenths") * 6});\n",
                 "set-tile" => SetTile(p),
                 "move-object" => $"  ggs_move_object({Object(p)}, {p.Number("x")}, {p.Number("y")});  /* {Comment(p["object"])} */\n",

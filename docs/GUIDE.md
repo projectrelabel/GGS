@@ -22,6 +22,7 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 - Ctrl+Z undoes and Ctrl+Y does it again. Code has its own undo.
 - Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time.
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
+- Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it. A hardware limit that is passed still shows when its section is folded.
 - Preferences also has larger text, taller controls and less motion.
 
 ## Themes
@@ -85,7 +86,7 @@ The **Screens** section has three screens. Each is optional. Change the words, c
 - **Game over** shows when health runs out, or when an event ends the game. **Try again** starts the room afresh with full health.
 - **The end** shows when an event does **Show the ending**.
 
-**During play** turns the player's health on, sets how much is full, and chooses up to four counts for the top corners.
+**During play** turns the player's health on, sets how much is full, and chooses up to four counts for the top corners. It also sets how fast words appear, and whether the picture fades between rooms and screens.
 
 F6 skips the title screen and goes straight into the room.
 
@@ -148,6 +149,22 @@ An event is a list of rules. Each rule says when something happens, what must be
 
 A variable is a number from 0 to 255 that the game remembers. Use one for things like "how many plates are pressed".
 
+### People who speak
+
+Under **People who speak**, on the left, add a person and give them a name of up to 12 letters. A picture and a voice are optional. The picture is any 16x16 sprite, and the voice is a sound that repeats while the words appear. Then choose who says each line, in **spoken by**.
+
+The picture on the right shows the words as they will look in the game, a page at a time. In the game, button 1 finishes the page at once, or goes on to the next.
+
+### Questions
+
+**Ask a question** shows words and lets the player choose an answer. There can be two to four, of up to 12 letters each.
+
+- Under **if the answer is**, add what happens after that answer. An answer with nothing under it just closes the words.
+- To add an answer, type it in the next empty box. Then choose **Add an action** at the bottom of the rule, and **If the answer is**.
+- Anything else you add at the bottom goes under **whatever the answer**, so it happens every time.
+
+Put a safe answer first. That is the one a player gets by pressing the button too quickly.
+
 Three recipes:
 
 - **A door that opens.** Then: change the tile at the door's place to one that is not solid.
@@ -203,9 +220,9 @@ The welcome screen opens your own copy of two finished games.
 
 **Clockwork Fair** uses every kind of event, movement, sound and screen in this guide at least once. Look here to see how something is done:
 
-- **Fair gate**: a story page at the start, a bear that wanders, a coin that comes back, saving and loading, chance, lamps that blink on a timer, and a picture to draw over.
+- **Fair gate**: a story page at the start, a bear that wanders and answers questions, a coin that comes back, saving and loading, chance, lamps that blink on a timer, and a picture to draw over.
 - **Midway**: a room larger than the screen, locked doors, music that changes in one area, a cannon and a boat that move the player, and a hedge that can be walked through. The sign by the pond opens a list of rides, with a star and a lock.
-- **Workshop**: parcels to push onto plates, a lever that puts them back, and a button that ends the game.
+- **Workshop**: parcels to push onto plates, a lever that puts them back, and a button that asks before it ends the game.
 - **Ghost train**: a soldier on a path, a ghost that follows the player, and a lever that stops a cart.
 - **Arcade**: a puzzle in C, and a jukebox.
 - **Big wheel**: a script that ends the game with a show.

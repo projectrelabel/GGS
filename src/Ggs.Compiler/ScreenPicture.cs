@@ -118,6 +118,55 @@ public static partial class ScreenPicture
         }
     }
 
+    /// <summary>A page of words over a room, as they are once they have all appeared.</summary>
+    /// <param name="page">From 0. The answers belong to the last page.</param>
+    public static uint[] DrawWords(Project project, string roomId, Target target, string who, string words, int page, IReadOnlyList<string> answers)
+    {
+        var room = project.Rooms[roomId];
+        var pixels = DrawRoom(project, room, target);
+        var (w, h) = Size(target);
+        var colours = Picture.Colours(project.Palettes[project.Tilesets[room.Tileset].Palette], target);
+        var ink = GameData.Ink(project, room.Tileset);
+        uint dark = colours[ink.Dark], light = colours[ink.Light];
+        int left = w / 16 - Dialogue.Width / 2, top = h / 8 - Dialogue.Height;
+        var speaker = project.Speakers.GetValueOrDefault(who);
+        var portrait = speaker?.Sprite is { } id ? project.Sprites.GetValueOrDefault(id) : null;
+        Block(0, 0, Dialogue.Width, Dialogue.Height);
+        if (speaker is not null)
+        {
+            string name = speaker.Name[..Math.Min(speaker.Name.Length, Speaker.LongestName)];
+            Block(0, -1, name.Length + 2, 1);
+            Line(name, 1, -1);
+        }
+        if (portrait is { FrameWidth: 16, FrameHeight: 16 })
+        {
+            var art = Picture.DrawFrame(project, portrait, Still(portrait), target);
+            uint behind = Picture.Colours(project.Palettes[project.Sprites[project.Settings.Player.Sprite].Palette], target)[GameData.BehindPortrait(project, room.Tileset, target)];
+            for (int i = 0; i < 256; i++) pixels[((top + 1) * 8 + i / 16) * w + (left + 1) * 8 + i % 16] = art[i] == 0 ? behind : art[i];
+        }
+        var pages = Dialogue.Pages(words, portrait is not null);
+        var lines = pages[Math.Clamp(page, 0, pages.Length - 1)];
+        for (int i = 0; i < lines.Length; i++) Line(lines[i], Dialogue.Width - 1 - Dialogue.LineLength(portrait is not null), 1 + i);
+        if (answers.Count > 0 && page >= pages.Length - 1)
+        {
+            int width = Math.Min(Dialogue.LongestAnswer, answers.Max(a => a.Length)), column = Dialogue.Width - 3 - width, row = -3 - answers.Count;
+            Block(column, row, width + 3, answers.Count + 2);
+            Line(">", column + 1, row + 1);
+            for (int i = 0; i < answers.Count; i++) Line(answers[i][..Math.Min(answers[i].Length, width)], column + 2, row + 1 + i);
+        }
+        return pixels;
+
+        void Block(int column, int row, int wide, int high)
+        {
+            for (int y = (top + row) * 8; y < (top + row + high) * 8; y++) Array.Fill(pixels, dark, y * w + (left + column) * 8, wide * 8);
+        }
+        void Line(string text, int column, int row)
+        {
+            for (int n = 0; n < text.Length; n++)
+                for (int i = 0; i < 64; i++) pixels[((top + row) * 8 + i / 8) * w + (left + column + n) * 8 + i % 8] = Dot(text[n], i % 8, i / 8) ? light : dark;
+        }
+    }
+
     private static uint[] DrawRoom(Project project, Room room, Target target)
     {
         var (w, h) = Size(target);

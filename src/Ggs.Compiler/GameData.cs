@@ -33,7 +33,12 @@ public sealed record GameData(
     /// <summary>Tiles for the large letters of any screen that is drawn over a room with this set.</summary>
     public static int LargeTiles(Project project, string tileset) => Screen.All(project).Select(s => s.Screen)
         .Where(s => s.Room is { } r && project.Rooms.TryGetValue(r, out var room) && room.Tileset == tileset).Select(s => s.LargeLetters.Count() * 4).DefaultIfEmpty(0).Max();
-    public int BackgroundTiles => TilesetBytes.Count == 0 ? 0 : TilesetBytes.Max(t => t.Value / HardwareProfile.BytesPerTile + LargeTiles(Project, t.Key)) + Letters.Length;
+    /// <summary>Tiles kept below the letters: for large ones on a screen, or for a portrait during play. They are never there together.</summary>
+    public static int SpareTiles(Project project, string tileset) => Math.Max(LargeTiles(project, tileset), !ScreenStage.IsStage(tileset) && Portraits(project).Any() ? PortraitTiles : 0);
+    public const int PortraitTiles = 4;
+    /// <summary>The people who have a portrait, in the order their pictures are stored.</summary>
+    public static IEnumerable<string> Portraits(Project project) => project.Speakers.Where(s => s.Value.Sprite is not null).Select(s => s.Key);
+    public int BackgroundTiles => TilesetBytes.Count == 0 ? 0 : TilesetBytes.Max(t => t.Value / HardwareProfile.BytesPerTile + SpareTiles(Project, t.Key)) + Letters.Length;
     /// <summary>Tiles kept for the counts on screen: a picture and two digits for each, in pairs because sprites are tall.</summary>
     public static int HudTiles(Project project) => (Math.Min(project.Hud.Length, HudItem.Most) + 1) / 2 * 6;
     /// <summary>Everything in the sprites' half of tile memory.</summary>
@@ -78,11 +83,11 @@ public sealed record GameData(
             for (int i = 0; i < tiles.Length; i++)
                 if (tiles[i].Name is { } name && TileName(id, name) is var macro && project.Scripts.Values.Any(text => System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{macro}\b"))) used.Add(i);
             mapped[id] = [.. tiles.Select((t, i) => used.Contains(i) ? pool.Add(t.Pixels) : default)];
-            if (!measureOnly && pool.Tiles.Count + letters.Length + LargeTiles(project, id) > HardwareProfile.BackgroundTiles)
+            if (!measureOnly && pool.Tiles.Count + letters.Length + SpareTiles(project, id) > HardwareProfile.BackgroundTiles)
                 throw new ProjectException(ScreenStage.IsStage(id) ? new(Severity.Error, "GGS222",
                     $"{ScreenStage.NameOf(project, id)}: its picture and words need {pool.Tiles.Count + letters.Length + LargeTiles(project, id)} different tiles on the {HardwareProfile.For(target).DisplayName}; at most {HardwareProfile.BackgroundTiles} fit.",
                     ProjectStore.ProjectFile, Fix: "Use a plain colour or a simpler room behind it, turn on the box behind the words, or take out some ornaments.") : new(Severity.Error, "GGS220",
-                    $"Tileset \"{id}\" uses {pool.Tiles.Count} different tiles{(letters.Length > 0 ? $" and the game's words need {letters.Length} letters" : "")}{(LargeTiles(project, id) is > 0 and var large ? $", with {large} for large ones" : "")}; at most {HardwareProfile.BackgroundTiles} fit beside the sprites.",
+                    $"Tileset \"{id}\" uses {pool.Tiles.Count} different tiles{(letters.Length > 0 ? $" and the game's words need {letters.Length} letters" : "")}{(SpareTiles(project, id) is > 0 and var spare ? $", with {spare} more for large letters and portraits" : "")}; at most {HardwareProfile.BackgroundTiles} fit beside the sprites.",
                     $"tiles/{id}.json", Fix: "Reuse tiles, or move some rooms to another tileset."));
             var bytes = pool.ToBytes();
             sizes[id] = bytes.Length;
@@ -113,8 +118,9 @@ public sealed record GameData(
         // Only kinds that a room uses are worth their space.
         var (spriteBytes, frames, objects) = ConvertSprites(measureOnly, project, KindsIn(project));
         blocks.Add(new("sprites", "Sprites", spriteBytes, [("ggs_sprite_tiles", "unsigned char", 0)]));
+        if (Portraits(project).Any()) blocks.Add(new("portraits", "Portraits", [.. Portraits(project).SelectMany(id => project.Sprites[project.Speakers[id].Sprite!] is var s ? FrameTiles(s, ScreenPicture.Still(s)) : [])], [("ggs_portraits", "unsigned char", 0)]));
         var songs = Used(project, "SONG_", project.Songs.Keys, "play-music", "song", project.Rooms.Values.Select(r => r.Music).Concat(Screen.All(project).Select(x => x.Screen.Music)));
-        var sounds = Used(project, "SOUND_", project.Sounds.Keys, "play-sound", "sound", KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k]).Where(k => k.Touch != TouchAction.None).Select(k => k.Sound));
+        var sounds = Used(project, "SOUND_", project.Sounds.Keys, "play-sound", "sound", KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k]).Where(k => k.Touch != TouchAction.None).Select(k => k.Sound).Concat(project.Speakers.Values.Select(s => s.Voice)));
         foreach (string id in songs) blocks.Add(new($"song_{C(id)}", $"Music \"{id}\"", Tune.Of(project.Songs[id]).Bytes, [($"song_{C(id)}", "unsigned char", 0)]));
         foreach (string id in sounds) blocks.Add(new($"sound_{C(id)}", $"Sound \"{id}\"", Tune.Of(project.Sounds[id]).Bytes, [($"sound_{C(id)}", "unsigned char", 0)]));
         return new(target, project, BankAllocator.Plan(blocks), roomIds, tilesetIds, sizes, spriteBytes.Length / HardwareProfile.BytesPerTile, frames, objects) { Mapped = mapped, Letters = letters, SongIds = songs, Sounds = [.. sounds.Select(s => new SoundData(s, Tune.Of(project.Sounds[s]).Channels))] };
@@ -146,9 +152,40 @@ public sealed record GameData(
     public static string LettersFor(Project project)
     {
         // A script can say anything, so it gets every letter.
-        if (project.Scripts.Values.Any(s => s.Contains("ggs_say", StringComparison.Ordinal))) return new([.. Enumerable.Range(' ', 95).Select(c => (char)c)]);
-        var said = project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is == "say").SelectMany(p => p["text"]).Concat(Screen.All(project).SelectMany(s => s.Screen.Letters)).Where(c => c is > ' ' and <= '~').Distinct().Order().ToArray();
+        if (project.Scripts.Values.Any(ScriptSpeaks)) return new([.. Enumerable.Range(' ', 95).Select(c => (char)c)]);
+        var spoken = project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is is "say" or "ask").ToList();
+        // The marker shows that there is more to read, and which answer is chosen.
+        var said = spoken.SelectMany(p => p["text"]).Concat(spoken.Where(p => p.Is == "ask").SelectMany(p => EventCatalogue.Answers(p)).SelectMany(a => a)).Concat(spoken.Count > 0 ? ">" : "")
+            .Concat(spoken.Select(p => project.Speakers.GetValueOrDefault(p["who"])?.Name ?? "").SelectMany(n => n)).Concat(Screen.All(project).SelectMany(s => s.Screen.Letters)).Where(c => c is > ' ' and <= '~').Distinct().Order().ToArray();
         return said.Length == 0 ? "" : " " + new string(said);
+    }
+
+    internal static bool ScriptSpeaks(string script) => script.Contains("ggs_say", StringComparison.Ordinal) || script.Contains("ggs_speak", StringComparison.Ordinal) || script.Contains("ggs_ask", StringComparison.Ordinal);
+
+    /// <summary>One picture of a sprite. Tall sprites use pairs of tiles, one above the other, so it goes column by column.</summary>
+    private static List<byte> FrameTiles(Sprite sprite, Cell cell)
+    {
+        var bytes = new List<byte>();
+        var pixels = TileConverter.Flip(sprite.Frames[cell.Index], sprite.FrameWidth, cell.FlipX, cell.FlipY);
+        for (int column = 0; column < sprite.FrameWidth; column += 8)
+            for (int row = 0; row < sprite.FrameHeight; row += 8)
+            {
+                var tile = new byte[64];
+                for (int p = 0; p < 64; p++) tile[p] = pixels[(row + p / 8) * sprite.FrameWidth + column + p % 8];
+                bytes.AddRange(TileConverter.ToPlanar(tile));
+            }
+        return bytes;
+    }
+
+    /// <summary>
+    /// The entry of the sprites' palette that is nearest to the words box, and goes behind a portrait.
+    /// Entry 0 is the colour outside the picture, so it cannot be used.
+    /// </summary>
+    internal static int BehindPortrait(Project project, string tileset, Target target)
+    {
+        var box = project.Palettes[project.Tilesets[tileset].Palette].For(target)[Ink(project, tileset).Dark];
+        var sprites = project.Palettes[project.Sprites[project.Settings.Player.Sprite].Palette].For(target);
+        return Enumerable.Range(1, 15).MinBy(i => { int r = sprites[i].R - box.R, g = sprites[i].G - box.G, b = sprites[i].B - box.B; return r * r * 3 + g * g * 6 + b * b; });
     }
 
     /// <summary>
@@ -163,16 +200,7 @@ public sealed record GameData(
         {
             if (known.TryGetValue((id, cell), out int index)) return index;
             known[(id, cell)] = index = known.Count;
-            var sprite = project.Sprites[id];
-            var pixels = TileConverter.Flip(sprite.Frames[cell.Index], sprite.FrameWidth, cell.FlipX, cell.FlipY);
-            // Tall sprites use pairs of tiles, one above the other, so store column by column.
-            for (int column = 0; column < sprite.FrameWidth; column += 8)
-                for (int row = 0; row < sprite.FrameHeight; row += 8)
-                {
-                    var tile = new byte[64];
-                    for (int p = 0; p < 64; p++) tile[p] = pixels[(row + p / 8) * sprite.FrameWidth + column + p % 8];
-                    bytes.AddRange(TileConverter.ToPlanar(tile));
-                }
+            bytes.AddRange(FrameTiles(project.Sprites[id], cell));
             return index;
         }
 
@@ -233,6 +261,11 @@ public static class CodeGenerator
             s.Append($"#define {macro} {(p.Screens.ContainsKey(kind) ? p.Screens.Keys.ToList().IndexOf(kind).ToString() : "GGS_NO_SCREEN")}\n");
         s.Append($"#define ggs_first_card {p.Screens.Count}\n#define ggs_card_count {p.Cards.Count}\n#define ggs_card_cells {p.Rooms.Where(r => !ScreenStage.IsStage(r.Key)).Max(r => r.Value.Width * r.Value.Height)}   /* the largest room, which a chapter screen puts back */\n#define ggs_has_entries {(p.Cards.Values.Any(c => !c.Entries.IsEmpty) ? 1 : 0)}\n");
         foreach (var (i, id) in p.Cards.Keys.Index()) s.Append($"#define CARD_{GameData.C(id).ToUpperInvariant()} {i}\n");
+        bool asks = p.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Any(x => x.Is == "ask") || p.Scripts.Values.Any(x => x.Contains("ggs_ask", StringComparison.Ordinal));
+        s.Append($"#define ggs_fades {(p.Fades ? 1 : 0)}\n#define ggs_letter_frames {(int)p.WordPace}\n#define ggs_asks {(asks ? 1 : 0)}\n#define ggs_speaker_count {p.Speakers.Count}\n#define ggs_has_portraits {(GameData.Portraits(p).Any() ? 1 : 0)}\n");
+        if (GameData.Portraits(p).Any()) s.Append($"#define ggs_portrait_bank {d.Banks.BankOf["portraits"]}\nextern const unsigned char ggs_portraits[];\n");
+        if (p.Speakers.Count > 0) s.Append("extern const ggs_speaker ggs_speakers[];\n");
+        foreach (var (i, id) in p.Speakers.Keys.Index()) s.Append($"#define SPEAKER_{GameData.C(id).ToUpperInvariant()} {i}\n");
         s.Append($"#define ggs_gone_count {(GameData.Remembered(p) + 7) / 8}   /* bytes, with a bit for each object */\n\n");
         foreach (var (name, index) in ObjectNames(d)) s.Append($"#define {name} {index}\n");
         for (int i = 0; i < d.Objects.Length; i++) s.Append($"#define {GameData.KindName(d.Objects[i].Kind)} {i}\n");
@@ -301,7 +334,7 @@ public static class CodeGenerator
         foreach (string id in d.TilesetIds)
         {
             var ink = GameData.Ink(d.Project, id);
-            s.Append($"  {{ {d.Banks.BankOf[$"tiles_{GameData.C(id)}"]}, tiles_{GameData.C(id)}, {d.TilesetBytes[id]}, palette_{GameData.C(id)}, {ink.Dark}, {ink.Light} }}, /* {id} */\n");
+            s.Append($"  {{ {d.Banks.BankOf[$"tiles_{GameData.C(id)}"]}, tiles_{GameData.C(id)}, {d.TilesetBytes[id]}, palette_{GameData.C(id)}, {ink.Dark}, {ink.Light}, {GameData.BehindPortrait(d.Project, id, d.Target)} }}, /* {id} */\n");
         }
         s.Append("};\n");
 
@@ -372,6 +405,13 @@ public static class CodeGenerator
             s.Append('\n');
         }
         s.Append("};\n\n");
+        if (p.Speakers.Count > 0)
+        {
+            var portraits = GameData.Portraits(p).ToList();
+            s.Append("const ggs_speaker ggs_speakers[] = {\n");
+            foreach (var (id, x) in p.Speakers) s.Append($"  {{ {Text(x.Name)}, {(x.Sprite is null ? "GGS_NO_PORTRAIT" : portraits.IndexOf(id))}, {(x.Voice is null ? "GGS_NO_SOUND" : $"SOUND_{GameData.C(x.Voice).ToUpperInvariant()}")} }}, /* {id} */\n");
+            s.Append("};\n\n");
+        }
         var screens = Screen.All(p).ToList();
         foreach (var (i, x) in screens.Select(x => x.Screen).Index())
         {

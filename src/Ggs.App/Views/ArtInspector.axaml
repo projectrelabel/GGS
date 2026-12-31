@@ -3,6 +3,7 @@
              x:Class="Ggs.App.Views.ArtInspector" x:DataType="m:Studio">
   <ScrollViewer>
     <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Art}">
+      <c:Fold Header="Colours" Key="art-colours">
       <StackPanel Spacing="8">
         <c:PaletteGrid Name="Palette" AutomationProperties.Name="Palette" />
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding PaletteNote}" IsVisible="{Binding PaletteNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -44,7 +45,7 @@
         </StackPanel>
         <Button HorizontalAlignment="Stretch" Click="Match">Match the Game Gear colour</Button>
       </StackPanel>
-      <Border Classes="divider" />
+      </c:Fold>
       <Grid ColumnDefinitions="96,*" ColumnSpacing="12">
         <c:ArtPreview Name="Preview" AutomationProperties.Name="Preview" />
         <StackPanel Grid.Column="1" Spacing="8" IsVisible="{Binding IsTiles}">

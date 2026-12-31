@@ -19,6 +19,8 @@
 #define LOAD_SPRITE_PALETTE GG_loadSpritePalette
 #define DIM_BG_PALETTE GG_loadBGPaletteHalfBrightness
 #define DIM_SPRITE_PALETTE GG_loadSpritePaletteHalfBrightness
+#define SHADE_BG_PALETTE GG_loadBGPaletteafterColorSubtraction
+#define SHADE_SPRITE_PALETTE GG_loadSpritePaletteafterColorSubtraction
 #else
 #define VIEW_X 0
 #define VIEW_Y 0
@@ -28,6 +30,8 @@
 #define LOAD_SPRITE_PALETTE SMS_loadSpritePalette
 #define DIM_BG_PALETTE SMS_loadBGPaletteHalfBrightness
 #define DIM_SPRITE_PALETTE SMS_loadSpritePaletteHalfBrightness
+#define SHADE_BG_PALETTE SMS_loadBGPaletteafterColorSubtraction
+#define SHADE_SPRITE_PALETTE SMS_loadSpritePaletteafterColorSubtraction
 #endif
 
 #define SPRITE_TILE_BASE 256
@@ -206,6 +210,36 @@ static void load_palettes(void) {
   LOAD_SPRITE_PALETTE(ggs_player_palette);
 }
 
+#if ggs_fades
+/* The picture goes dark in steps, and comes back the same way while the game already runs. */
+#ifdef TARGET_GG
+#define DARKEST 5
+#define SHADE_FRAMES 2
+#define SHADE(n) ((unsigned int)(n) * 0x333)
+#else
+#define DARKEST 3
+#define SHADE_FRAMES 3
+#define SHADE(n) ((unsigned char)((n) * 0x15))
+#endif
+static unsigned char shade, shade_wait;
+
+static void show_shade(void) {
+  if (!shade) { load_palettes(); return; }
+  SHADE_BG_PALETTE(ggs_tilesets[room->tileset].palette, SHADE(shade));
+  SHADE_SPRITE_PALETTE(ggs_player_palette, SHADE(shade));
+}
+
+static void fade_out(void) {
+  unsigned char i;
+  if (dark) return;
+  while (shade != DARKEST) {
+    for (i = 0; i != SHADE_FRAMES; i++) SMS_waitForVBlank();
+    shade++;
+    show_shade();
+  }
+}
+#endif
+
 static void place_camera(void) {
   unsigned int centre;
   camera_x = 0;
@@ -374,8 +408,18 @@ static void frame(void) {
   if (dark) {
     SMS_displayOn();
     dark = 0;
+#if !ggs_fades
     ggs_state.ready = 0xA5;
+#endif
   }
+#if ggs_fades
+  if (shade && !--shade_wait) {
+    shade_wait = SHADE_FRAMES;
+    shade--;
+    show_shade();
+    if (!shade) ggs_state.ready = 0xA5;
+  }
+#endif
   ggs_state.ticks++;
   ggs_pressed = SMS_getKeysPressed();
   if (ggs_pressed) random_state ^= ggs_state.ticks | 0x100;   /* nobody presses on the same frame twice */
@@ -400,6 +444,9 @@ static void open_room(unsigned char index, unsigned char tile_x, unsigned char t
   const unsigned int *row;
   unsigned char y;
 
+#if ggs_fades
+  fade_out();
+#endif
   room = &ggs_rooms[index];
   set = &ggs_tilesets[room->tileset];
   room_w = (unsigned int)room->width << 3;
@@ -444,7 +491,13 @@ static void open_room(unsigned char index, unsigned char tile_x, unsigned char t
     SMS_loadTileMap(0, y, row, room->width << 1);
     row += room->width;
   }
+#if ggs_fades
+  shade = DARKEST;
+  shade_wait = SHADE_FRAMES;
+  show_shade();
+#else
   load_palettes();
+#endif
 }
 
 static void enter_room(void) {
@@ -878,13 +931,18 @@ void ggs_wait(unsigned int frames) {
 }
 
 #if ggs_letter_count
-/* The words box: 20 by 4 tiles at the bottom of the picture, with two lines of 18 letters.
-   It is drawn into the screen map in front of all sprites, then the map is put back. */
+/* The words box: 20 by 4 tiles at the bottom of the picture, with two lines of 18 letters. A name goes
+   in one more row above it, a portrait to the left of the words, and answers in a box of their own
+   above. All are drawn into the screen map in front of all sprites, then the map is put back. */
 #define BOX_W 20
 #define BOX_H 4
+#define BOX_LINES 2
 #define LINE_LENGTH 18
+#define PORTRAIT_LINE_LENGTH 15
 static unsigned int under_box[BOX_W * BOX_H];
 static unsigned char box_x, box_y;
+static unsigned char text_column, line_length;
+static unsigned char frames_said;
 
 static unsigned int letter_tile(char c) {
   unsigned char i;
@@ -892,50 +950,63 @@ static unsigned int letter_tile(char c) {
   return LETTER_TILE | TILE_PRIORITY;         /* the first letter is always the space */
 }
 
-static void put_letter(unsigned char column, unsigned char line, char c) {
-  unsigned char y = box_y + 1 + line;
-  if (y >= 28) y -= 28;
-  SMS_setTileatXY((box_x + 1 + column) & 31, y, letter_tile(c));
+/* Rows are counted from 8 above the box, so that they are never below 0. The map wraps round. */
+#define BOX_ROW 8
+static void box_tile(unsigned char column, unsigned char row, unsigned int tile) {
+  unsigned char y = box_y + 28 - BOX_ROW + row;
+  while (y >= 28) y -= 28;
+  SMS_setTileatXY((box_x + column) & 31, y, tile);
 }
 
-static void box(unsigned char open) {
-  unsigned char row, column, x, y = box_y;
-  unsigned int *cell = under_box;
-  const unsigned int space = LETTER_TILE | TILE_PRIORITY;
-  for (row = 0; row != BOX_H; row++) {
-    for (column = 0; column != BOX_W; column++, cell++) {
-      x = (box_x + column) & 31;
+static void box_words(unsigned char column, unsigned char row, const char *words) {
+  while (*words && *words != '\n') box_tile(column++, row, letter_tile(*words++));
+}
+
+/* Covers part of the map with a plain block and keeps what was there, or puts it back. */
+static void block(unsigned char column, unsigned char row, unsigned char width, unsigned char height, unsigned int *kept, unsigned char open) {
+  unsigned char x, y;
+  for (; height; height--, row++) {
+    y = box_y + 28 - BOX_ROW + row;
+    while (y >= 28) y -= 28;
+    for (x = 0; x != width; x++, kept++) {
       if (open) {
-        SMS_saveTileMapArea(x, y, cell, 1, 1);
-        SMS_setTileatXY(x, y, space);
-      } else SMS_setTileatXY(x, y, *cell);
+        SMS_saveTileMapArea((box_x + column + x) & 31, y, kept, 1, 1);
+        SMS_setTileatXY((box_x + column + x) & 31, y, LETTER_TILE | TILE_PRIORITY);
+      } else SMS_setTileatXY((box_x + column + x) & 31, y, *kept);
     }
-    if (++y == 28) y = 0;
   }
 }
 
+/* A mark in the corner blinks while the game waits for the player to read. */
 static void wait_for_button(void) {
-  do idle_frame(); while (!(ggs_pressed & GGS_BUTTON_1));
+  do {
+    idle_frame();
+    box_tile(BOX_W - 2, BOX_ROW + BOX_H - 1, letter_tile(ggs_state.ticks & 16 ? '>' : ' '));
+  } while (!(ggs_pressed & GGS_BUTTON_1));
+  box_tile(BOX_W - 2, BOX_ROW + BOX_H - 1, letter_tile(' '));
 }
 
-void ggs_say(const char *words) {
-  unsigned char column = 0, line = 0, length;
+/* Writes the words, a page at a time. Button 1 writes the rest of a page at once. The last page stays. */
+static void write_words(const char *words, unsigned char voice) {
+  unsigned char column = 0, line = 0, length, i, hurry = 0;
   const char *c;
-  idle_frame();                               /* settle the camera before measuring where the box goes */
-  box_x = ((camera_x + 256 - origin_x + (VIEW_W - BOX_W * 8) / 2 + 7) >> 3) & 31;
-  box_y = (unsigned char)(((camera_y + 224 - origin_y + VIEW_H - BOX_H * 8) >> 3) % 28);
-  box(1);
+#if !(ggs_has_sound && ggs_speaker_count)
+  (void)voice;
+#endif
+  frames_said = 0;
   while (*words) {
     for (length = 0, c = words; *c && *c != ' ' && *c != '\n'; c++) length++;
-    if (*words == '\n' || (column && length <= LINE_LENGTH && column + length > LINE_LENGTH) || column == LINE_LENGTH) {
+    if (*words == '\n' || (column && length <= line_length && column + length > line_length) || column == line_length) {
       column = 0;
       line++;
       if (*words == '\n' || *words == ' ') words++;
-      if (line == 2) {
+      if (line == BOX_LINES) {
         wait_for_button();
-        for (line = 0; line != 2; line++) for (column = 0; column != LINE_LENGTH; column++) put_letter(column, line, ' ');
+        for (line = 0; line != BOX_LINES; line++) for (column = 0; column != line_length; column++) box_tile(text_column + column, BOX_ROW + 1 + line, letter_tile(' '));
         line = 0;
         column = 0;
+        hurry = 0;
+        frames_said = 0;
       }
       continue;
     }
@@ -944,15 +1015,131 @@ void ggs_say(const char *words) {
       words++;
       continue;
     }
-    for (; length && column != LINE_LENGTH; length--) {
-      put_letter(column++, line, *words++);
-      idle_frame();
+    for (; length && column != line_length; length--) {
+      box_tile(text_column + column++, BOX_ROW + 1 + line, letter_tile(*words++));
+#if ggs_has_sound && ggs_speaker_count
+      if (!frames_said && !hurry && voice != GGS_NO_SOUND) ggs_play_sound(voice);
+#endif
+      for (i = 0; i != ggs_letter_frames && !hurry; i++) {
+        idle_frame();
+        if (++frames_said == 6) frames_said = 0;
+        if (ggs_pressed & GGS_BUTTON_1) hurry = 1;
+      }
     }
   }
-  wait_for_button();
-  box(0);
+}
+
+#if ggs_has_portraits
+#define PORTRAIT_TILE (LETTER_TILE - 4)
+/* The pictures are the sprites' own. Where they are see-through, the box shows. */
+static void put_portrait(unsigned char picture) {
+  static unsigned char rows[32];
+  const unsigned char *from = ggs_portraits + ((unsigned int)picture << 7);
+  unsigned char n, i, empty, colour = ggs_tilesets[room->tileset].behind;
+  for (n = 0; n != 4; n++, from += 32) {
+    SMS_mapROMBank(ggs_portrait_bank);
+    memcpy(rows, from, 32);
+    for (i = 0; i != 32; i += 4) {
+      empty = ~(rows[i] | rows[i + 1] | rows[i + 2] | rows[i + 3]);
+      if (colour & 1) rows[i] |= empty;
+      if (colour & 2) rows[i + 1] |= empty;
+      if (colour & 4) rows[i + 2] |= empty;
+      if (colour & 8) rows[i + 3] |= empty;
+    }
+    SMS_loadTiles(rows, PORTRAIT_TILE + n, 32);
+    box_tile(1 + (n >> 1), BOX_ROW + 1 + (n & 1), (PORTRAIT_TILE + n) | TILE_PRIORITY | TILE_USE_SPRITE_PALETTE);
+  }
+}
+#endif
+
+#if ggs_speaker_count
+static unsigned int under_name[14];
+#endif
+
+static void open_box(unsigned char who, const char *words) {
+  unsigned char voice = GGS_NO_SOUND;
+  idle_frame();                               /* settle the camera before measuring where the box goes */
+  box_x = ((camera_x + 256 - origin_x + (VIEW_W - BOX_W * 8) / 2 + 7) >> 3) & 31;
+  box_y = (unsigned char)(((camera_y + 224 - origin_y + VIEW_H - BOX_H * 8) >> 3) % 28);
+  text_column = 1;
+  line_length = LINE_LENGTH;
+  block(0, BOX_ROW, BOX_W, BOX_H, under_box, 1);
+#if ggs_speaker_count
+  if (who != GGS_NOBODY) {
+    const ggs_speaker *s = &ggs_speakers[who];
+    voice = s->voice;
+    block(0, BOX_ROW - 1, strlen(s->name) + 2, 1, under_name, 1);
+    box_words(1, BOX_ROW - 1, s->name);
+#if ggs_has_portraits
+    if (s->portrait != GGS_NO_PORTRAIT) {
+      put_portrait(s->portrait);
+      text_column = BOX_W - 1 - PORTRAIT_LINE_LENGTH;
+      line_length = PORTRAIT_LINE_LENGTH;
+    }
+#endif
+  }
+#else
+  (void)who;
+#endif
+  write_words(words, voice);
+}
+
+static void close_box(unsigned char who) {
+#if ggs_speaker_count
+  if (who != GGS_NOBODY) block(0, BOX_ROW - 1, strlen(ggs_speakers[who].name) + 2, 1, under_name, 0);
+#else
+  (void)who;
+#endif
+  block(0, BOX_ROW, BOX_W, BOX_H, under_box, 0);
   ggs_pressed = 0;                            /* the press that closed the box means nothing else */
 }
+
+void ggs_speak(unsigned char who, const char *words) {
+  open_box(who, words);
+  wait_for_button();
+  close_box(who);
+}
+
+void ggs_say(const char *words) { ggs_speak(GGS_NOBODY, words); }
+
+#if ggs_asks
+#define MOST_ANSWERS 4
+#define LONGEST_ANSWER 12
+static unsigned int under_answers[(LONGEST_ANSWER + 3) * (MOST_ANSWERS + 2)];
+
+unsigned char ggs_ask(unsigned char who, const char *words, const char *answers) {
+  unsigned char count = 0, width = 0, length, i, chosen = 0, column, top, wait = 15;
+  const char *a = answers;
+  open_box(who, words);
+  do {                                        /* how many there are, and how long */
+    for (length = 0; *a && *a != '\n'; a++) length++;
+    if (length > width) width = length;
+    count++;
+  } while (*a++ && count != MOST_ANSWERS);
+  if (width > LONGEST_ANSWER) width = LONGEST_ANSWER;
+  column = BOX_W - 3 - width;
+  top = BOX_ROW - 3 - count;
+  block(column, top, width + 3, count + 2, under_answers, 1);
+  for (i = 0, a = answers; i != count; i++) {
+    for (length = 0; *a && *a != '\n'; a++) if (length != width) box_tile(column + 2 + length++, top + 1 + i, letter_tile(*a));
+    a++;
+  }
+  for (;;) {
+    box_tile(column + 1, top + 1 + chosen, letter_tile('>'));
+    idle_frame();
+    if (wait) { wait--; continue; }           /* a press that hurried the words is not an answer */
+    if (ggs_pressed & GGS_BUTTON_1) break;
+    if (ggs_pressed & (PORT_A_KEY_UP | PORT_A_KEY_DOWN)) {
+      box_tile(column + 1, top + 1 + chosen, letter_tile(' '));
+      if (ggs_pressed & PORT_A_KEY_UP) chosen = chosen ? chosen - 1 : count - 1;
+      else if (++chosen == count) chosen = 0;
+    }
+  }
+  block(column, top, width + 3, count + 2, under_answers, 0);
+  close_box(who);
+  return chosen + 1;
+}
+#endif
 #endif
 
 #if ggs_screen_count
@@ -1162,6 +1349,9 @@ unsigned char ggs_show_card(unsigned char card) {
   unsigned char song = song_now;
 #endif
 
+#if ggs_fades
+  fade_out();
+#endif
   SMS_displayOff();
   dark = 1;
   for (row = 0; row != room->height; row++, map += room->width) SMS_saveTileMapArea(0, row, map, room->width, 1);
@@ -1258,6 +1448,9 @@ void main(void) {
     if (pause_pressed()) {
       ggs_state.paused ^= 1;
       if (ggs_state.paused) {
+#if ggs_fades
+        shade = 0;
+#endif
         DIM_BG_PALETTE(ggs_tilesets[room->tileset].palette);
         DIM_SPRITE_PALETTE(ggs_player_palette);
 #if ggs_has_sound

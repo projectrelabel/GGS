@@ -25,7 +25,7 @@ internal sealed class Walker(Game game, Project project)
     {
         for (int i = 0; i < 200; i++)
         {
-            int facing = (await game.StateAsync()).Facing, other = facing ^ 1;
+            int facing = (await game.StateAsync()).Facing, other = facing is 0 or 1 ? 2 : facing ^ 1; // up and down would choose another answer
             await game.Emulator.PressAsync(Way(other), 2);
             if ((await game.StateAsync()).Facing == other) return;
             await game.Emulator.PressAsync(Keys.One, 2);
@@ -279,7 +279,12 @@ public class DemoTests
 
         // The button that should not be pressed. Trying again starts the room afresh.
         await me.UseAsync(17, 5, Keys.Up);
+        await me.ReadAsync(); // the first answer leaves it alone
+        Assert.Equal(0, await ScreenAsync());
         await me.UseAsync(17, 5, Keys.Up);
+        await game.Emulator.RunAsync(150);
+        await me.ShotAsync("fair-3-ask");
+        await TapAsync(Keys.Down);
         for (int i = 0; i < 20 && await ScreenAsync() == 0; i++) await TapAsync(Keys.One);
         Assert.Equal(2, await ScreenAsync());
         await game.Emulator.RunAsync(40);
@@ -404,6 +409,9 @@ public class DemoTests
         Assert.Equal(HudItem.Most, p.Hud.Length);
         Assert.NotNull(p.Health);
         Assert.True(p.Saves);
+        Assert.Contains(p.Speakers.Values, s => s is { Sprite: not null, Voice: not null });
+        Assert.NotEqual(WordPace.Quick, p.WordPace);
+        Assert.True(p.Fades);
         Assert.NotEmpty(p.Scripts);
         Assert.Contains(p.Events.Values, e => e.Room is null);
         Assert.Empty(Enum.GetValues<Ggs.Core.Sound.SoundKind>().Except(p.Sounds.Values.Select(s => s.Kind)));

@@ -4,22 +4,21 @@
   <ScrollViewer>
     <Panel Margin="{DynamicResource PanelPadding}" DataContext="{Binding Music}">
       <StackPanel Spacing="16" IsVisible="{Binding HasTracks}">
+        <c:Fold Header="Timing" Key="music-timing">
         <StackPanel Spacing="8">
-          <TextBlock Classes="title" Text="Timing" />
           <Grid ColumnDefinitions="*,8,*">
             <u:NumericIntUpDown Value="{Binding Speed}" Minimum="1" Maximum="60" InnerLeftContent="Speed" ToolTip.Tip="Sixtieths of a second for each row. Lower is faster." AutomationProperties.Name="Speed" />
             <u:NumericIntUpDown Grid.Column="2" Value="{Binding Rows}" Minimum="1" Maximum="64" InnerLeftContent="Rows" ToolTip.Tip="How long this pattern is" AutomationProperties.Name="Rows in this pattern" />
           </Grid>
         </StackPanel>
-        <Border Classes="divider" />
+        </c:Fold>
+        <c:Fold Header="Instruments" Key="music-instruments">
         <StackPanel Spacing="8">
-          <TextBlock Classes="title" Text="Instruments" />
           <ListBox Name="Instruments" ItemsSource="{Binding InstrumentNames}" SelectedIndex="{Binding InstrumentIndex}" MaxHeight="190" AutomationProperties.Name="Instruments" />
           <Grid ColumnDefinitions="*,8,*">
             <Button HorizontalAlignment="Stretch" Click="Add" IsEnabled="{Binding CanAddInstrument}">Copy</Button>
             <Button Grid.Column="2" HorizontalAlignment="Stretch" Click="Remove" IsEnabled="{Binding CanRemoveInstrument}">Delete</Button>
           </Grid>
-        </StackPanel>
         <StackPanel Spacing="8">
           <TextBox Text="{Binding InstrumentName}" MaxLength="20" AutomationProperties.Name="Instrument name" />
           <DockPanel><TextBlock DockPanel.Dock="Right" Classes="muted" Text="Drag to draw" /><TextBlock Classes="muted" Text="Volume over time" /></DockPanel>
@@ -32,6 +31,8 @@
           </Grid>
           <Button HorizontalAlignment="Stretch" Click="Hear">Hear it</Button>
         </StackPanel>
+        </StackPanel>
+        </c:Fold>
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Click a piano key, or press Z to M and Q to P, to write a note. 1 stops a note. Space plays from the cursor." />
       </StackPanel>
       <StackPanel Spacing="8" IsVisible="{Binding HasSettings}">

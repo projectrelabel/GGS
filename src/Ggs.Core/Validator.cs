@@ -111,6 +111,7 @@ public static class Validator
             if (group.Count() > 1) Error("GGS161", main, $"Two variables are called \"{group.Key}\".");
         }
         if (project.Variables.Length > 255) Error("GGS162", main, "A project can have at most 255 variables.");
+        Speaker.Check(project, found);
         Screen.Check(project, found);
         EventCatalogue.Check(project, found);
         return found;
