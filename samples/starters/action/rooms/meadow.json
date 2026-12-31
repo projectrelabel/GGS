@@ -1,0 +1,78 @@
+{
+  "format": 2,
+  "name": "Meadow",
+  "tileset": "land",
+  "legend": {
+    "A": "bush-a1",
+    "B": "bush-a2",
+    "C": "bush-b1",
+    "D": "bush-b2",
+    "E": "flowers",
+    "F": "gate",
+    ".": "grass",
+    ":": "path",
+    "G": "pebbles",
+    "H": "tall-grass",
+    "I": "tree-a1",
+    "J": "tree-a2",
+    "K": "tree-b1",
+    "L": "tree-b2"
+  },
+  "tiles": [
+    "IJIJIJIJIJIJIJIJIJIJ",
+    "KLKLKLKLKLKLKLKLKLKL",
+    "IJIJIJIJIJIJIJIJIJIJ",
+    "KLKLKLKLKLKLKLKLKLKL",
+    "IJ..H......E....H.IJ",
+    "KL................KL",
+    "IJ....IJ......AB..IJ",
+    "KL....KL......CD..KL",
+    "IJ:::::::::::::::::F",
+    "KL:::G:::::::::G:::F",
+    "IJ......H.........IJ",
+    "KL................KL",
+    "IJ....AB......IJ..IJ",
+    "KL....CD......KL..KL",
+    "IJ..H........E....IJ",
+    "KL................KL",
+    "IJIJIJIJIJIJIJIJIJIJ",
+    "KLKLKLKLKLKLKLKLKLKL"
+  ],
+  "exits": [
+    {
+      "x": 19,
+      "y": 8,
+      "width": 1,
+      "height": 2,
+      "to": "ruins",
+      "toX": 2,
+      "toY": 8
+    }
+  ],
+  "objects": [
+    {
+      "name": "Blob 1",
+      "kind": "blob",
+      "x": 11,
+      "y": 5
+    },
+    {
+      "name": "Blob 2",
+      "kind": "blob",
+      "x": 11,
+      "y": 11
+    },
+    {
+      "name": "Blob 3",
+      "kind": "blob",
+      "x": 15,
+      "y": 14
+    }
+  ],
+  "triggers": [],
+  "map": {
+    "x": 0,
+    "y": 0
+  },
+  "music": "brave"
+}

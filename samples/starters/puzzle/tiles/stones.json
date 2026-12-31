@@ -1,0 +1,116 @@
+{
+  "format": 2,
+  "image": "stones.png",
+  "palette": "stones",
+  "tiles": [
+    {
+      "name": "floor"
+    },
+    {
+      "name": "moss"
+    },
+    {
+      "name": "cap",
+      "solid": true
+    },
+    {
+      "name": "ledge",
+      "solid": true
+    },
+    {
+      "name": "wall",
+      "solid": true
+    },
+    {
+      "name": "foot",
+      "solid": true
+    },
+    {
+      "name": "flame",
+      "solid": true,
+      "pictures": 3,
+      "pace": "fast"
+    },
+    {
+      "solid": true
+    },
+    {
+      "solid": true
+    },
+    {
+      "name": "pillar-a1",
+      "solid": true
+    },
+    {
+      "name": "pillar-a2",
+      "solid": true
+    },
+    {
+      "name": "pillar-b1",
+      "solid": true
+    },
+    {
+      "name": "pillar-b2",
+      "solid": true
+    },
+    {
+      "name": "plate-a1"
+    },
+    {
+      "name": "plate-a2"
+    },
+    {
+      "name": "plate-b1"
+    },
+    {
+      "name": "plate-b2"
+    },
+    {
+      "name": "sun-plate-a1"
+    },
+    {
+      "name": "sun-plate-a2"
+    },
+    {
+      "name": "sun-plate-b1"
+    },
+    {
+      "name": "sun-plate-b2"
+    },
+    {
+      "name": "moon-plate-a1"
+    },
+    {
+      "name": "moon-plate-a2"
+    },
+    {
+      "name": "moon-plate-b1"
+    },
+    {
+      "name": "moon-plate-b2"
+    },
+    {
+      "name": "gate",
+      "solid": true
+    },
+    {
+      "name": "statue-a1",
+      "solid": true
+    },
+    {
+      "name": "statue-a2",
+      "solid": true
+    },
+    {
+      "name": "statue-b1",
+      "solid": true
+    },
+    {
+      "name": "statue-b2",
+      "solid": true
+    },
+    {
+      "name": "light"
+    }
+  ]
+}

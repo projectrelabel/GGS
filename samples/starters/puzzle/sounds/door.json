@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Door",
+  "settings": {
+    "kind": "buzz",
+    "length": 26,
+    "volume": 11,
+    "from": 50,
+    "to": 62,
+    "rise": 2,
+    "fade": 10
+  }
+}

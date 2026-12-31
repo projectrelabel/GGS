@@ -1,0 +1,102 @@
+{
+  "format": 2,
+  "name": "Forest",
+  "tileset": "land",
+  "legend": {
+    "A": "cave-mouth",
+    "B": "cliff",
+    "C": "flowers",
+    ".": "grass",
+    ":": "path",
+    "D": "pebbles",
+    "E": "stump-a1",
+    "F": "stump-a2",
+    "G": "stump-b1",
+    "H": "stump-b2",
+    "I": "tall-grass",
+    "J": "tree-a1",
+    "K": "tree-a2",
+    "L": "tree-b1",
+    "M": "tree-b2"
+  },
+  "tiles": [
+    "JKJKJKJKJKJKJKJKJKJK",
+    "LMLMLMLMLMLMLMLMLMLM",
+    "BBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBAABBBBBBBBBB",
+    "JK......::......I.JK",
+    "LM..I...::........LM",
+    "JK......::...JK...JK",
+    "LM...C..::...LM...LM",
+    "::::::::::......C.JK",
+    ":::D::::::........LM",
+    "JK..........I...I.JK",
+    "LM................LM",
+    "JK.C...EF....JK...JK",
+    "LM.....GH....LM.I.LM",
+    "JK..JK......C.....JK",
+    "LM..LM............LM",
+    "JKJKJKJKJKJKJKJKJKJK",
+    "LMLMLMLMLMLMLMLMLMLM"
+  ],
+  "exits": [
+    {
+      "x": 0,
+      "y": 8,
+      "width": 1,
+      "height": 2,
+      "to": "village",
+      "toX": 16,
+      "toY": 8
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "width": 2,
+      "height": 1,
+      "to": "cave",
+      "toX": 9,
+      "toY": 14
+    }
+  ],
+  "objects": [
+    {
+      "name": "Cave door",
+      "kind": "locked-door",
+      "x": 8,
+      "y": 4
+    },
+    {
+      "name": "Pip",
+      "kind": "pip",
+      "x": 12,
+      "y": 8
+    },
+    {
+      "name": "Coin 1",
+      "kind": "coin",
+      "x": 16,
+      "y": 4
+    },
+    {
+      "name": "Coin 2",
+      "kind": "coin",
+      "x": 2,
+      "y": 14
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Stump",
+      "x": 6,
+      "y": 11,
+      "width": 4,
+      "height": 4
+    }
+  ],
+  "map": {
+    "x": 1,
+    "y": 0
+  },
+  "music": "meadow"
+}

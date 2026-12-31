@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Lantern",
+  "sprite": "lantern",
+  "solid": false,
+  "touch": {
+    "does": "collect",
+    "counter": "lantern",
+    "amount": 1,
+    "sound": "fanfare"
+  }
+}

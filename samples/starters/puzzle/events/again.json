@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "name": "Start a room again",
+  "rules": [
+    {
+      "when": {
+        "is": "button",
+        "button": "2"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "blip"
+        },
+        {
+          "is": "restart-room"
+        }
+      ]
+    }
+  ]
+}

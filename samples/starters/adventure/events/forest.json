@@ -1,0 +1,126 @@
+{
+  "format": 2,
+  "name": "Forest",
+  "rules": [
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Pip"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "Mind your step in the cave!",
+          "who": "pip"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "sold",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Pip"
+      },
+      "then": [
+        {
+          "is": "ask",
+          "text": "A key to the cave? Five coins.",
+          "who": "pip",
+          "first": "Buy it",
+          "second": "Not now"
+        },
+        {
+          "is": "if-answer",
+          "answer": "1"
+        },
+        {
+          "is": "subtract",
+          "variable": "coins",
+          "value": "5"
+        },
+        {
+          "is": "add",
+          "variable": "keys",
+          "value": "1"
+        },
+        {
+          "is": "set",
+          "variable": "sold",
+          "value": "1"
+        },
+        {
+          "is": "play-sound",
+          "sound": "coin"
+        },
+        {
+          "is": "say",
+          "text": "There you go.",
+          "who": "pip"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "coins",
+          "compare": "at least",
+          "value": "5"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Pip"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "I have a key to the cave. It costs five coins. Did you look in the old stump?",
+          "who": "pip"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Stump"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "stump",
+          "value": "1"
+        },
+        {
+          "is": "add",
+          "variable": "coins",
+          "value": "2"
+        },
+        {
+          "is": "play-sound",
+          "sound": "coin"
+        },
+        {
+          "is": "say",
+          "text": "Two coins in the hollow stump!"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "stump",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "forest"
+}

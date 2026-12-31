@@ -1,0 +1,66 @@
+{
+  "format": 2,
+  "name": "Adventure",
+  "date": "2026-12-31",
+  "targets": [
+    "gameGear",
+    "masterSystem"
+  ],
+  "player": {
+    "sprite": "hero",
+    "room": "village",
+    "x": 9,
+    "y": 11
+  },
+  "author": "GGS",
+  "version": "1.0",
+  "wordPace": "steady",
+  "variables": {
+    "coins": 0,
+    "keys": 0,
+    "lantern": 0,
+    "begun": 0,
+    "sold": 0,
+    "stump": 0
+  },
+  "people": {
+    "wren": {
+      "name": "Wren",
+      "sprite": "wren",
+      "voice": "talk"
+    },
+    "pip": {
+      "name": "Pip",
+      "sprite": "pip",
+      "voice": "talk"
+    }
+  },
+  "onScreen": [
+    {
+      "variable": "coins",
+      "icon": "coin"
+    },
+    {
+      "variable": "keys",
+      "icon": "key"
+    }
+  ],
+  "screens": {
+    "title": {
+      "heading": "Adventure",
+      "words": "",
+      "first": "New game",
+      "second": "Continue",
+      "room": "village",
+      "music": "meadow"
+    },
+    "ending": {
+      "heading": "The end",
+      "words": "The lantern shines again.",
+      "music": "meadow",
+      "look": {
+        "frame": "waves"
+      }
+    }
+  }
+}

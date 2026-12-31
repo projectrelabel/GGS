@@ -1,0 +1,28 @@
+{
+  "format": 2,
+  "image": "wren.png",
+  "palette": "people",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "idle": [
+      "#0"
+    ],
+    "down": [
+      "#0",
+      "#1"
+    ],
+    "left": [
+      "#4:x",
+      "#5:x"
+    ],
+    "right": [
+      "#4",
+      "#5"
+    ],
+    "up": [
+      "#2",
+      "#3"
+    ]
+  }
+}

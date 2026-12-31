@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "image": "sword.png",
+  "palette": "people",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "idle": [
+      "#0"
+    ],
+    "down": [
+      "#1"
+    ],
+    "up": [
+      "#1:y"
+    ],
+    "left": [
+      "#0:x"
+    ],
+    "right": [
+      "#0"
+    ]
+  }
+}

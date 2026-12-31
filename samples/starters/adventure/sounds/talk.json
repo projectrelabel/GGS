@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Talk",
+  "settings": {
+    "kind": "tone",
+    "length": 3,
+    "volume": 8,
+    "from": 60,
+    "to": 64,
+    "fade": 2
+  }
+}

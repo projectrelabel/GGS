@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Coin",
+  "sprite": "coin",
+  "solid": false,
+  "touch": {
+    "does": "collect",
+    "counter": "coins",
+    "amount": 1,
+    "sound": "coin"
+  }
+}

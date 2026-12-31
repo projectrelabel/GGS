@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Shot",
+  "settings": {
+    "kind": "hiss",
+    "length": 10,
+    "volume": 10,
+    "from": 70,
+    "to": 60,
+    "fade": 6
+  }
+}

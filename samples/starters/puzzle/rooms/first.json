@@ -1,0 +1,76 @@
+{
+  "format": 2,
+  "name": "First stone",
+  "tileset": "stones",
+  "legend": {
+    "#": "cap",
+    "A": "flame",
+    ".": "floor",
+    "B": "foot",
+    "C": "gate",
+    "D": "ledge",
+    "E": "moss",
+    "F": "pillar-a1",
+    "G": "pillar-a2",
+    "H": "pillar-b1",
+    "I": "pillar-b2",
+    "J": "plate-a1",
+    "K": "plate-a2",
+    "L": "plate-b1",
+    "M": "plate-b2",
+    "N": "wall"
+  },
+  "tiles": [
+    "DDDDDDDDDDDDDDDDDDDD",
+    "#NNNANNNNNNNNNNANNN#",
+    "#BBBBBBBBBBBBBBBBBB#",
+    "#..................#",
+    "#..................#",
+    "#....FG......FG....C",
+    "#....HI......HI....C",
+    "#..................#",
+    "#..................#",
+    "#............JK....#",
+    "#............LM....#",
+    "#..................#",
+    "#..................#",
+    "#....FG......FG..EE#",
+    "#....HI......HI..EE#",
+    "#EE................#",
+    "#EE................#",
+    "####################"
+  ],
+  "exits": [
+    {
+      "x": 19,
+      "y": 5,
+      "width": 1,
+      "height": 2,
+      "to": "second",
+      "toX": 2,
+      "toY": 13
+    }
+  ],
+  "objects": [
+    {
+      "name": "Stone",
+      "kind": "stone",
+      "x": 7,
+      "y": 9
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Plate",
+      "x": 13,
+      "y": 9,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 0,
+    "y": 0
+  },
+  "music": "quiet"
+}

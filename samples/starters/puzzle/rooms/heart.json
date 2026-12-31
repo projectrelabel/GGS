@@ -1,0 +1,69 @@
+{
+  "format": 2,
+  "name": "The quiet heart",
+  "tileset": "stones",
+  "legend": {
+    "#": "cap",
+    "A": "flame",
+    ".": "floor",
+    "B": "foot",
+    "C": "ledge",
+    "D": "light",
+    "E": "moss",
+    "F": "pillar-a1",
+    "G": "pillar-a2",
+    "H": "pillar-b1",
+    "I": "pillar-b2",
+    "J": "statue-a1",
+    "K": "statue-a2",
+    "L": "statue-b1",
+    "M": "statue-b2",
+    "N": "wall"
+  },
+  "tiles": [
+    "CCCCCCCCCCCCCCCCCCCC",
+    "#NNNANNNNNNNNNNANNN#",
+    "#BBBBBBBBBBBBBBBBBB#",
+    "#FG..............FG#",
+    "#HI..............HI#",
+    "#....FG......FG....#",
+    "#....HI......HI....#",
+    "#......DDJKDD......#",
+    "#......DDLMDD......#",
+    "#......DDDDDD......#",
+    "#......DDDDDD......#",
+    "#....FG......FG....#",
+    "#....HI......HI....#",
+    ".....EE............#",
+    ".....EE............#",
+    "#FG..............FG#",
+    "#HI..............HI#",
+    "####################"
+  ],
+  "exits": [
+    {
+      "x": 0,
+      "y": 13,
+      "width": 1,
+      "height": 2,
+      "to": "third",
+      "toX": 16,
+      "toY": 5
+    }
+  ],
+  "objects": [],
+  "triggers": [
+    {
+      "name": "Light",
+      "x": 7,
+      "y": 9,
+      "width": 6,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 3,
+    "y": 0
+  },
+  "music": "quiet"
+}

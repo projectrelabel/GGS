@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Heart",
+  "sprite": "heart",
+  "solid": false,
+  "touch": {
+    "does": "collect",
+    "counter": "health",
+    "amount": 1,
+    "sound": "coin"
+  }
+}

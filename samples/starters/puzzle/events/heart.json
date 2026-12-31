@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "name": "The quiet heart",
+  "rules": [
+    {
+      "when": {
+        "is": "player-enters",
+        "trigger": "Light"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "fanfare"
+        },
+        {
+          "is": "say",
+          "text": "The stones are at rest again."
+        },
+        {
+          "is": "ending"
+        }
+      ]
+    }
+  ],
+  "room": "heart"
+}

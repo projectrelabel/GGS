@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "name": "Shooter",
+  "sprite": "shooter",
+  "solid": true,
+  "touch": {
+    "does": "hurt",
+    "amount": 1,
+    "sound": "ouch"
+  },
+  "shoots": {
+    "sprite": "stone",
+    "sound": "shot"
+  },
+  "moves": {
+    "how": "none",
+    "pace": "slow",
+    "sight": 9
+  },
+  "beaten": {
+    "hits": 3,
+    "sound": "crash",
+    "leaves": "heart"
+  }
+}

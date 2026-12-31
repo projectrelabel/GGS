@@ -1,0 +1,39 @@
+{
+  "format": 2,
+  "name": "Meadow",
+  "tileset": "land",
+  "legend": {
+    ".": "grass",
+    "A": "tree-a1",
+    "B": "tree-a2",
+    "C": "tree-b1",
+    "D": "tree-b2"
+  },
+  "tiles": [
+    "ABABABABABABABABABAB",
+    "CDCDCDCDCDCDCDCDCDCD",
+    "AB................AB",
+    "CD................CD",
+    "AB................AB",
+    "CD................CD",
+    "AB................AB",
+    "CD................CD",
+    "AB................AB",
+    "CD................CD",
+    "AB................AB",
+    "CD................CD",
+    "AB................AB",
+    "CD................CD",
+    "AB................AB",
+    "CD................CD",
+    "ABABABABABABABABABAB",
+    "CDCDCDCDCDCDCDCDCDCD"
+  ],
+  "exits": [],
+  "objects": [],
+  "triggers": [],
+  "map": {
+    "x": 0,
+    "y": 0
+  }
+}

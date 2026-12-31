@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "name": "Fanfare",
+  "settings": {
+    "kind": "tone",
+    "length": 14,
+    "volume": 12,
+    "from": 72,
+    "to": 72,
+    "jump": 7,
+    "fade": 6,
+    "times": 3
+  }
+}

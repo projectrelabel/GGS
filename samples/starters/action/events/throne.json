@@ -1,0 +1,54 @@
+{
+  "format": 2,
+  "name": "Throne room",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-king",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "The king of the blobs! He takes eight hits."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-king",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-beaten",
+        "object": "King blob"
+      },
+      "then": [
+        {
+          "is": "wait",
+          "tenths": "8"
+        },
+        {
+          "is": "play-sound",
+          "sound": "fanfare"
+        },
+        {
+          "is": "say",
+          "text": "The meadow is free again!"
+        },
+        {
+          "is": "ending"
+        }
+      ]
+    }
+  ],
+  "room": "throne"
+}

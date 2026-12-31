@@ -1,0 +1,111 @@
+{
+  "format": 2,
+  "name": "Village",
+  "tileset": "land",
+  "legend": {
+    "A": "flowers",
+    ".": "grass",
+    "B": "house-door-a1",
+    "C": "house-door-a2",
+    "D": "house-door-b1",
+    "E": "house-door-b2",
+    "F": "house-wall",
+    ":": "path",
+    "G": "pebbles",
+    "H": "roof",
+    "I": "shore",
+    "J": "sign-a1",
+    "K": "sign-a2",
+    "L": "sign-b1",
+    "M": "sign-b2",
+    "N": "tall-grass",
+    "O": "tree-a1",
+    "P": "tree-a2",
+    "Q": "tree-b1",
+    "R": "tree-b2",
+    "~": "water",
+    "S": "well-a1",
+    "T": "well-a2",
+    "U": "well-b1",
+    "V": "well-b2",
+    "W": "window"
+  },
+  "tiles": [
+    "OPOPOPOPOPOPOPOPOPOP",
+    "QRQRQRQRQRQRQRQRQRQR",
+    "OP.HHHHHHHH.....OPOP",
+    "QR.HHHHHHHH...N.QRQR",
+    "OP.FFWFWFBCA......OP",
+    "QR.FFFFFFDE..JK...QR",
+    "OP..N....::..LM.N.OP",
+    "QR.A.....::.......QR",
+    "OP::::::::::::::::::",
+    "QR:::::::::G::::::::",
+    "OP.....::.........OP",
+    "QR.ST..::...IIIIIIQR",
+    "OP.UV..::...~~~~~~OP",
+    "QR.....::N..~~~~~~QR",
+    "OP.N...::...~~~~~~OP",
+    "QR.....::....A....QR",
+    "OPOPOPOPOPOPOPOPOPOP",
+    "QRQRQRQRQRQRQRQRQRQR"
+  ],
+  "exits": [
+    {
+      "x": 19,
+      "y": 8,
+      "width": 1,
+      "height": 2,
+      "to": "forest",
+      "toX": 2,
+      "toY": 8
+    }
+  ],
+  "objects": [
+    {
+      "name": "Wren",
+      "kind": "wren",
+      "x": 9,
+      "y": 5
+    },
+    {
+      "name": "Cat",
+      "kind": "cat",
+      "x": 4,
+      "y": 6
+    },
+    {
+      "name": "Coin 1",
+      "kind": "coin",
+      "x": 12,
+      "y": 3
+    },
+    {
+      "name": "Coin 2",
+      "kind": "coin",
+      "x": 9,
+      "y": 13
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Sign",
+      "x": 12,
+      "y": 5,
+      "width": 4,
+      "height": 3
+    },
+    {
+      "name": "Well",
+      "x": 2,
+      "y": 11,
+      "width": 4,
+      "height": 3
+    }
+  ],
+  "map": {
+    "x": 0,
+    "y": 0
+  },
+  "music": "meadow"
+}

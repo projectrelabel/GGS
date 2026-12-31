@@ -1,0 +1,42 @@
+{
+  "format": 2,
+  "name": "Puzzle",
+  "date": "2026-12-31",
+  "targets": [
+    "gameGear",
+    "masterSystem"
+  ],
+  "player": {
+    "sprite": "hero",
+    "room": "first",
+    "x": 3,
+    "y": 9
+  },
+  "author": "GGS",
+  "version": "1.0",
+  "wordPace": "steady",
+  "variables": {
+    "begun": 0,
+    "open-1": 0,
+    "open-2": 0,
+    "open-3": 0
+  },
+  "screens": {
+    "title": {
+      "heading": "Puzzle",
+      "words": "",
+      "first": "New game",
+      "second": "Continue",
+      "room": "first",
+      "music": "quiet"
+    },
+    "ending": {
+      "heading": "The end",
+      "words": "You solved every room.",
+      "music": "quiet",
+      "look": {
+        "frame": "stones"
+      }
+    }
+  }
+}

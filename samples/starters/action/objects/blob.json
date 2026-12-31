@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "name": "Blob",
+  "sprite": "blob",
+  "solid": false,
+  "moves": {
+    "how": "wander",
+    "pace": "slow",
+    "sight": 6
+  },
+  "touch": {
+    "does": "hurt",
+    "amount": 1,
+    "sound": "ouch"
+  },
+  "beaten": {
+    "hits": 1,
+    "sound": "crash",
+    "leaves": "coin"
+  }
+}

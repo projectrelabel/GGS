@@ -1,0 +1,154 @@
+{
+  "format": 2,
+  "name": "Sun and moon",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "5",
+          "tile": "floor"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "6",
+          "tile": "floor"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "open-2",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Sun stone",
+        "trigger": "Sun plate"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        },
+        {
+          "is": "set",
+          "variable": "open-2",
+          "value": "1"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "5",
+          "tile": "floor"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "6",
+          "tile": "floor"
+        },
+        {
+          "is": "play-sound",
+          "sound": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "object-in",
+          "object": "Moon stone",
+          "trigger": "Moon plate"
+        },
+        {
+          "is": "variable-is",
+          "variable": "open-2",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Moon stone",
+        "trigger": "Moon plate"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        },
+        {
+          "is": "set",
+          "variable": "open-2",
+          "value": "1"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "5",
+          "tile": "floor"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "6",
+          "tile": "floor"
+        },
+        {
+          "is": "play-sound",
+          "sound": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "object-in",
+          "object": "Sun stone",
+          "trigger": "Sun plate"
+        },
+        {
+          "is": "variable-is",
+          "variable": "open-2",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Sun stone",
+        "trigger": "Sun plate"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Moon stone",
+        "trigger": "Moon plate"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        }
+      ]
+    }
+  ],
+  "room": "second"
+}

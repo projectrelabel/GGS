@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "name": "King blob",
+  "sprite": "king",
+  "solid": false,
+  "moves": {
+    "how": "chase",
+    "pace": "slow",
+    "sight": 30
+  },
+  "touch": {
+    "does": "hurt",
+    "amount": 1,
+    "sound": "ouch"
+  },
+  "beaten": {
+    "hits": 8,
+    "sound": "crash"
+  }
+}

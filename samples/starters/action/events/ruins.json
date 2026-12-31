@@ -1,0 +1,132 @@
+{
+  "format": 2,
+  "name": "Ruins",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "8",
+          "tile": "stone"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "9",
+          "tile": "stone"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "gate-2",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "any-beaten",
+        "kind": "blob"
+      },
+      "then": [
+        {
+          "is": "wait",
+          "tenths": "4"
+        },
+        {
+          "is": "set",
+          "variable": "gate-2",
+          "value": "1"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "8",
+          "tile": "stone"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "9",
+          "tile": "stone"
+        },
+        {
+          "is": "play-sound",
+          "sound": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "none-left",
+          "kind": "blob"
+        },
+        {
+          "is": "none-left",
+          "kind": "shooter"
+        },
+        {
+          "is": "variable-is",
+          "variable": "gate-2",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "any-beaten",
+        "kind": "shooter"
+      },
+      "then": [
+        {
+          "is": "wait",
+          "tenths": "4"
+        },
+        {
+          "is": "set",
+          "variable": "gate-2",
+          "value": "1"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "8",
+          "tile": "stone"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "9",
+          "tile": "stone"
+        },
+        {
+          "is": "play-sound",
+          "sound": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "none-left",
+          "kind": "blob"
+        },
+        {
+          "is": "none-left",
+          "kind": "shooter"
+        },
+        {
+          "is": "variable-is",
+          "variable": "gate-2",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "ruins"
+}

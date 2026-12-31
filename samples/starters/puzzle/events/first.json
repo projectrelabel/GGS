@@ -1,0 +1,104 @@
+{
+  "format": 2,
+  "name": "First stone",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "5",
+          "tile": "floor"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "6",
+          "tile": "floor"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "open-1",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "begun",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "Push the stone onto the plate. The gate will open."
+        },
+        {
+          "is": "say",
+          "text": "Stuck? Button 2 puts the room back as it was."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "begun",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-enters",
+        "object": "Stone",
+        "trigger": "Plate"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "plate"
+        },
+        {
+          "is": "set",
+          "variable": "open-1",
+          "value": "1"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "5",
+          "tile": "floor"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "6",
+          "tile": "floor"
+        },
+        {
+          "is": "play-sound",
+          "sound": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "open-1",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "first"
+}

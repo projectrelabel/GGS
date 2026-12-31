@@ -1,0 +1,102 @@
+{
+  "format": 2,
+  "name": "Sun and moon",
+  "tileset": "stones",
+  "legend": {
+    "#": "cap",
+    "A": "flame",
+    ".": "floor",
+    "B": "foot",
+    "C": "gate",
+    "D": "ledge",
+    "E": "moon-plate-a1",
+    "F": "moon-plate-a2",
+    "G": "moon-plate-b1",
+    "H": "moon-plate-b2",
+    "I": "moss",
+    "J": "pillar-a1",
+    "K": "pillar-a2",
+    "L": "pillar-b1",
+    "M": "pillar-b2",
+    "N": "sun-plate-a1",
+    "O": "sun-plate-a2",
+    "P": "sun-plate-b1",
+    "Q": "sun-plate-b2",
+    "R": "wall"
+  },
+  "tiles": [
+    "DDDDDDDDDDDDDDDDDDDD",
+    "#RRRARRRRRRRRRRARRR#",
+    "#BBBBBBBBBBBBBBBBBB#",
+    "#..................#",
+    "#..................#",
+    "#....JK......JK....C",
+    "#....LM......LM....C",
+    "#..NOJK......JK....#",
+    "#..PQLM......LM....#",
+    "#..................#",
+    "#..................#",
+    "#....JK......JKEF..#",
+    "#....LM......LMGH..#",
+    ".....JK......JK....#",
+    ".....LM......LM....#",
+    "#II..............II#",
+    "#II..............II#",
+    "####################"
+  ],
+  "exits": [
+    {
+      "x": 0,
+      "y": 13,
+      "width": 1,
+      "height": 2,
+      "to": "first",
+      "toX": 16,
+      "toY": 5
+    },
+    {
+      "x": 19,
+      "y": 5,
+      "width": 1,
+      "height": 2,
+      "to": "third",
+      "toX": 2,
+      "toY": 13
+    }
+  ],
+  "objects": [
+    {
+      "name": "Sun stone",
+      "kind": "sun-stone",
+      "x": 9,
+      "y": 7
+    },
+    {
+      "name": "Moon stone",
+      "kind": "moon-stone",
+      "x": 9,
+      "y": 11
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Sun plate",
+      "x": 3,
+      "y": 7,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "name": "Moon plate",
+      "x": 15,
+      "y": 11,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 1,
+    "y": 0
+  },
+  "music": "quiet"
+}

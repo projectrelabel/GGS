@@ -1,0 +1,11 @@
+{
+  "format": 2,
+  "name": "Cat",
+  "sprite": "cat",
+  "solid": true,
+  "moves": {
+    "how": "wander",
+    "pace": "slow",
+    "sight": 6
+  }
+}

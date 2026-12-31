@@ -133,6 +133,30 @@ internal sealed class Walker(Game game, Project project)
         await game.Emulator.RunAsync(10);
     }
 
+    /// <summary>Goes after something that fights, and hits it until it is gone or has become something else.</summary>
+    /// <param name="shot">A picture to keep of the first swings.</param>
+    public async Task BeatAsync(string name, string? shot = null)
+    {
+        int index = project.Rooms[await RoomAsync()].Objects.TakeWhile(o => o.Name != name).Count();
+        async Task<int> KindAsync() => (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_objects") + index * 8 + 2, 1))[0];
+        int kind = await KindAsync();
+        for (int i = 0; i < 600; i++)
+        {
+            if (await KindAsync() != kind || (await ObjectAsync(name)).Hidden) return;
+            var (o, s) = (await ObjectAsync(name), await game.StateAsync());
+            int dx = o.X - s.X, dy = o.Y - s.Y;
+            if (Math.Abs(dx) < 24 && Math.Abs(dy) < 24 && (Math.Abs(dx) < 12 || Math.Abs(dy) < 12))
+            {
+                await game.Emulator.PressAsync(Math.Abs(dx) > Math.Abs(dy) ? dx > 0 ? Keys.Right : Keys.Left : dy > 0 ? Keys.Down : Keys.Up, 1);
+                await game.Emulator.PressAsync(Keys.One, 5);
+                if (shot is not null && i < 40) await ShotAsync(shot);
+                await game.Emulator.RunAsync(20);
+            }
+            else await StepTowardsAsync(o.X / 8, o.Y / 8);
+        }
+        Assert.Fail($"{name} was never beaten.");
+    }
+
     public async Task ShotAsync(string name)
     {
         if (Environment.GetEnvironmentVariable("GGS_SHOTS") is not { Length: > 0 } folder) return;
@@ -468,35 +492,14 @@ public class DemoTests
         await player.GoAsync(mallet.X, mallet.Y);
         await player.ReadAsync();
         Assert.Equal(1, await player.VariableAsync("mallet"));
-        async Task BeatAsync(string name)
-        {
-            int kind = -1, index = p.Rooms["gallery"].Objects.TakeWhile(o => o.Name != name).Count();
-            async Task<int> KindAsync() => (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_objects") + index * 8 + 2, 1))[0];
-            kind = await KindAsync();
-            for (int i = 0; i < 600; i++)
-            {
-                if (await KindAsync() != kind || (await player.ObjectAsync(name)).Hidden) return;
-                var (o, s) = (await player.ObjectAsync(name), await game.StateAsync());
-                int dx = o.X - s.X, dy = o.Y - s.Y;
-                if (Math.Abs(dx) < 24 && Math.Abs(dy) < 24 && (Math.Abs(dx) < 12 || Math.Abs(dy) < 12))
-                {
-                    await game.Emulator.PressAsync(Math.Abs(dx) > Math.Abs(dy) ? dx > 0 ? Keys.Right : Keys.Left : dy > 0 ? Keys.Down : Keys.Up, 1);
-                    await game.Emulator.PressAsync(Keys.One, 5);
-                    if (i < 40) await player.ShotAsync("gallery-swing");
-                    await game.Emulator.RunAsync(20);
-                }
-                else await player.StepTowardsAsync(o.X / 8, o.Y / 8);
-            }
-            Assert.Fail($"{name} was never beaten.");
-        }
         int coins = await player.VariableAsync("coins");
-        foreach (int duck in new[] { 2, 3, 1 }) await BeatAsync($"Tin duck {duck}");
+        foreach (int duck in new[] { 2, 3, 1 }) await player.BeatAsync($"Tin duck {duck}", "gallery-swing");
         await player.ReadAsync();
         Assert.True(await player.VariableAsync("coins") >= coins + 5);
         Assert.Equal(1, await player.VariableAsync("ducks-won"));
-        await BeatAsync("Sergeant");
+        await player.BeatAsync("Sergeant");
         await player.ReadAsync();
-        await BeatAsync("Toy cannon");
+        await player.BeatAsync("Toy cannon");
         await game.Emulator.RunAsync(30);
         Assert.True((await player.ObjectAsync("Toy cannon")).Hidden);
         await player.ShotAsync("gallery-won");
@@ -576,6 +579,12 @@ public class DemoTests
     [InlineData("tidewick-annex", Target.MasterSystem)]
     [InlineData("clockwork-fair", Target.GameGear)]
     [InlineData("clockwork-fair", Target.MasterSystem)]
+    [InlineData("starters/adventure", Target.GameGear)]
+    [InlineData("starters/adventure", Target.MasterSystem)]
+    [InlineData("starters/puzzle", Target.GameGear)]
+    [InlineData("starters/puzzle", Target.MasterSystem)]
+    [InlineData("starters/action", Target.GameGear)]
+    [InlineData("starters/action", Target.MasterSystem)]
     public async Task Every_room_keeps_up(string sample, Target target)
     {
         var project = Support.LoadSample(sample);

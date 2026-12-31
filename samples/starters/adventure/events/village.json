@@ -1,0 +1,145 @@
+{
+  "format": 2,
+  "name": "Village",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "begun",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "Good morning! The harbour lantern is gone, and Wren is worried. Talk to people with button 1."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "begun",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Wren"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "You found the lantern! Now every boat can find its way home.",
+          "who": "wren"
+        },
+        {
+          "is": "play-sound",
+          "sound": "fanfare"
+        },
+        {
+          "is": "ending"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "lantern",
+          "compare": "at least",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Wren"
+      },
+      "then": [
+        {
+          "is": "ask",
+          "text": "Our lantern was taken to the cave! Will you bring it back?",
+          "who": "wren",
+          "first": "Yes",
+          "second": "Where is it?"
+        },
+        {
+          "is": "if-answer",
+          "answer": "1"
+        },
+        {
+          "is": "say",
+          "text": "Thank you! I will wait here.",
+          "who": "wren"
+        },
+        {
+          "is": "if-answer",
+          "answer": "2"
+        },
+        {
+          "is": "say",
+          "text": "In the cave, north of the forest. Pip may have a key.",
+          "who": "wren"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-uses",
+        "object": "Cat"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "Meow."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Sign"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "EAST: the forest and the old cave. SOUTH: a well to rest at."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Well"
+      },
+      "then": [
+        {
+          "is": "ask",
+          "text": "Rest here and save your game?",
+          "first": "Yes",
+          "second": "No"
+        },
+        {
+          "is": "if-answer",
+          "answer": "1"
+        },
+        {
+          "is": "save"
+        },
+        {
+          "is": "play-sound",
+          "sound": "blip"
+        },
+        {
+          "is": "say",
+          "text": "Saved."
+        }
+      ]
+    }
+  ],
+  "room": "village"
+}

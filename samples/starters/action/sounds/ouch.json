@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Ouch",
+  "settings": {
+    "kind": "buzz",
+    "length": 16,
+    "volume": 12,
+    "from": 64,
+    "to": 50,
+    "fade": 8
+  }
+}

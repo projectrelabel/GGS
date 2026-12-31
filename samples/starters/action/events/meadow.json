@@ -1,0 +1,103 @@
+{
+  "format": 2,
+  "name": "Meadow",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "8",
+          "tile": "path"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "9",
+          "tile": "path"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "gate-1",
+          "compare": "equal to",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "begun",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "Blobs have taken over the meadow! Button 1 swings your sword."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "begun",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "any-beaten",
+        "kind": "blob"
+      },
+      "then": [
+        {
+          "is": "wait",
+          "tenths": "4"
+        },
+        {
+          "is": "set",
+          "variable": "gate-1",
+          "value": "1"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "8",
+          "tile": "path"
+        },
+        {
+          "is": "set-tile",
+          "x": "19",
+          "y": "9",
+          "tile": "path"
+        },
+        {
+          "is": "play-sound",
+          "sound": "door"
+        }
+      ],
+      "if": [
+        {
+          "is": "none-left",
+          "kind": "blob"
+        },
+        {
+          "is": "variable-is",
+          "variable": "gate-1",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "meadow"
+}

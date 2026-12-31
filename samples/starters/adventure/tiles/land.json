@@ -1,0 +1,207 @@
+{
+  "format": 2,
+  "image": "land.png",
+  "palette": "land",
+  "tiles": [
+    {
+      "name": "grass"
+    },
+    {
+      "name": "tall-grass"
+    },
+    {
+      "name": "flowers"
+    },
+    {
+      "name": "path"
+    },
+    {
+      "name": "pebbles"
+    },
+    {
+      "name": "tree-a1",
+      "solid": true
+    },
+    {
+      "name": "tree-a2",
+      "solid": true
+    },
+    {
+      "name": "tree-b1",
+      "solid": true
+    },
+    {
+      "name": "tree-b2",
+      "solid": true
+    },
+    {
+      "name": "bush-a1",
+      "solid": true
+    },
+    {
+      "name": "bush-a2",
+      "solid": true
+    },
+    {
+      "name": "bush-b1",
+      "solid": true
+    },
+    {
+      "name": "bush-b2",
+      "solid": true
+    },
+    {
+      "name": "water",
+      "solid": true,
+      "pictures": 4,
+      "pace": "normal"
+    },
+    {
+      "solid": true
+    },
+    {
+      "solid": true
+    },
+    {
+      "solid": true
+    },
+    {
+      "name": "shore",
+      "solid": true,
+      "pictures": 4,
+      "pace": "slow"
+    },
+    {
+      "solid": true
+    },
+    {
+      "solid": true
+    },
+    {
+      "solid": true
+    },
+    {
+      "name": "bridge"
+    },
+    {
+      "name": "fence",
+      "solid": true
+    },
+    {
+      "name": "roof",
+      "solid": true
+    },
+    {
+      "name": "house-wall",
+      "solid": true
+    },
+    {
+      "name": "window",
+      "solid": true
+    },
+    {
+      "name": "house-door-a1",
+      "solid": true
+    },
+    {
+      "name": "house-door-a2",
+      "solid": true
+    },
+    {
+      "name": "house-door-b1",
+      "solid": true
+    },
+    {
+      "name": "house-door-b2",
+      "solid": true
+    },
+    {
+      "name": "sign-a1",
+      "solid": true
+    },
+    {
+      "name": "sign-a2",
+      "solid": true
+    },
+    {
+      "name": "sign-b1",
+      "solid": true
+    },
+    {
+      "name": "sign-b2",
+      "solid": true
+    },
+    {
+      "name": "well-a1",
+      "solid": true
+    },
+    {
+      "name": "well-a2",
+      "solid": true
+    },
+    {
+      "name": "well-b1",
+      "solid": true
+    },
+    {
+      "name": "well-b2",
+      "solid": true
+    },
+    {
+      "name": "stump-a1",
+      "solid": true
+    },
+    {
+      "name": "stump-a2",
+      "solid": true
+    },
+    {
+      "name": "stump-b1",
+      "solid": true
+    },
+    {
+      "name": "stump-b2",
+      "solid": true
+    },
+    {
+      "name": "cliff",
+      "solid": true
+    },
+    {
+      "name": "cave-mouth"
+    },
+    {
+      "name": "stone"
+    },
+    {
+      "name": "stone-cracked"
+    },
+    {
+      "name": "rock",
+      "solid": true
+    },
+    {
+      "name": "brick",
+      "solid": true
+    },
+    {
+      "name": "torch",
+      "solid": true,
+      "pictures": 3,
+      "pace": "fast"
+    },
+    {
+      "solid": true
+    },
+    {
+      "solid": true
+    },
+    {
+      "name": "gate",
+      "solid": true
+    },
+    {
+      "name": "carpet"
+    }
+  ]
+}

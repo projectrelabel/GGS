@@ -1,0 +1,7 @@
+{
+  "format": 2,
+  "name": "Sun stone",
+  "sprite": "sun-stone",
+  "solid": true,
+  "pushable": true
+}
