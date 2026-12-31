@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "image": "mallet.png",
+  "palette": "toys",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "down": [
+      "#1"
+    ],
+    "up": [
+      "#1:y"
+    ],
+    "left": [
+      "#0:x"
+    ],
+    "right": [
+      "#0"
+    ]
+  }
+}

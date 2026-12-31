@@ -37,6 +37,8 @@ public sealed record Project(
     public ImmutableArray<HudItem> Hud { get; init; } = [];
     /// <summary>The variable that is the player's health, or null. It starts full, and the game is over when it reaches 0.</summary>
     public string? Health { get; init; }
+    /// <summary>What the player can do to enemies, or null for a game without fights.</summary>
+    public PlayerAttack? Attack { get; init; }
     /// <summary>Pictures to trace over, as PNG or JPEG files. The compiler never looks at these.</summary>
     public ImmutableSortedDictionary<string, ImmutableArray<byte>> References { get; init; } = ImmutableSortedDictionary<string, ImmutableArray<byte>>.Empty;
 }
@@ -119,7 +121,7 @@ public sealed record ObjectKind(string Name, string Sprite, bool Solid = true, b
 {
     public Movement Moves { get; init; }
     public Pace Pace { get; init; } = Pace.Normal;
-    /// <summary>How many tiles away it notices the player, if it follows the player.</summary>
+    /// <summary>How many tiles away it notices the player, if it follows or shoots at the player.</summary>
     public int Sight { get; init; } = 6;
     public TouchAction Touch { get; init; }
     /// <summary>The variable that a touch adds to, or that opening it uses up.</summary>
@@ -130,22 +132,59 @@ public sealed record ObjectKind(string Name, string Sprite, bool Solid = true, b
     /// <summary>It is back the next time the room is entered, instead of gone for good.</summary>
     public bool Returns { get; init; }
 
+    /// <summary>How many hits it takes to beat it, or 0 if the player's attack does nothing to it.</summary>
+    public int Strength { get; init; }
+    public const int MostStrength = 50;
+    /// <summary>Heard when it is beaten.</summary>
+    public string? BeatenSound { get; init; }
+    /// <summary>The kind of object that it turns into when it is beaten, or null if it just goes.</summary>
+    public string? Leaves { get; init; }
+    /// <summary>Once beaten it never comes back. Otherwise it is there again the next time the room is entered.</summary>
+    public bool StaysBeaten { get; init; }
+    /// <summary>The sprite that it shoots at the player, or null if it does not shoot.</summary>
+    public string? Shot { get; init; }
+    public string? ShotSound { get; init; }
+
+    /// <summary>It does things by itself, so the game has to look after it all the time.</summary>
+    public bool Acts => Moves != Movement.None || Shot is not null;
+    /// <summary>It goes after the player, round walls.</summary>
+    public bool Follows => Moves is Movement.Chase or Movement.Guard;
     /// <summary>It can be somewhere else than where it was placed.</summary>
     public bool CanMove => Pushable || Moves != Movement.None;
     /// <summary>The game remembers that this one was taken or opened.</summary>
     public bool IsRemembered => Touch is TouchAction.Collect or TouchAction.Unlock && !Returns;
+    /// <summary>The game remembers that this one was taken, opened or beaten.</summary>
+    public bool CanBeGone => IsRemembered || Strength > 0 && StaysBeaten;
     /// <summary>An animation for each way it can face, as the player has.</summary>
     public static bool Faces(Sprite sprite) => Validator.PlayerAnimations.All(a => sprite.Animations.TryGetValue(a, out var steps) && !steps.IsDefaultOrEmpty);
 }
 
-public enum Movement { None, Wander, Path, Chase }
+/// <summary>A guard walks its path until it sees the player, follows, and goes back when it has lost them.</summary>
+public enum Movement { None, Wander, Path, Chase, Guard }
 public enum Pace { Slow, Normal, Fast }
 public enum TouchAction { None, Collect, Hurt, Unlock }
+
+public enum AttackWay { Swing, Throw }
+
+/// <summary>What happens when the player presses the attack button.</summary>
+/// <param name="Sprite">What is swung or thrown. With an animation for each way, as the player has, it is seen from that side.</param>
+public sealed record PlayerAttack(AttackWay Way, string Sprite)
+{
+    public int Button { get; init; } = 2;
+    /// <summary>How many hits each one counts for.</summary>
+    public int Strength { get; init; } = 1;
+    public const int MostStrength = 9;
+    public string? Sound { get; init; }
+    /// <summary>A variable that must be 1 or more, such as a sword that has to be found first, or null.</summary>
+    public string? Needs { get; init; }
+    /// <summary>Each attack takes 1 from <see cref="Needs"/>, as with arrows or stones.</summary>
+    public bool UsesUp { get; init; }
+}
 
 /// <summary>One object in a room, two tiles wide and high. It returns to this place whenever the room is entered.</summary>
 public sealed record PlacedObject(string Name, string Kind, int X, int Y)
 {
-    /// <summary>Where it walks to, one after the other, before it goes back to its own place and starts again. Only used if its kind walks a path.</summary>
+    /// <summary>Where it walks to, one after the other, before it goes back to its own place and starts again. Only used if its kind walks a path or guards one.</summary>
     public ImmutableArray<MapPosition> Path { get; init; } = [];
     public const int MostStops = 8;
 

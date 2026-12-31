@@ -1,0 +1,23 @@
+{
+  "format": 2,
+  "name": "Tin sergeant",
+  "sprite": "soldier",
+  "solid": false,
+  "pushable": false,
+  "moves": {
+    "how": "guard",
+    "pace": "normal",
+    "sight": 5
+  },
+  "touch": {
+    "does": "hurt",
+    "amount": 1,
+    "sound": "ouch"
+  },
+  "beaten": {
+    "hits": 4,
+    "sound": "crash",
+    "leaves": "heart",
+    "stays": true
+  }
+}

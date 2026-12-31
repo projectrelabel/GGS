@@ -38,9 +38,12 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     {
         if (_card is not null && !CardIds.Contains(_card)) { _card = null; _index = 0; }
         if (_chosen >= Ornaments.Length) _chosen = -1;
-        OnPropertyChanged(string.Empty);
+        bool was = _telling;
+        _telling = true;
+        try { OnPropertyChanged(string.Empty); } finally { _telling = was; }
         Redraw?.Invoke();
     }
+    private bool _telling;                       // lists that change must not choose something by themselves
     /// <summary>Only the picture, while a value is being dragged.</summary>
     public void Draw() => Redraw?.Invoke();
     public void Open(int index) { studio.Section = Section.Screens; Index = index; Refresh(); }
@@ -308,6 +311,58 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
         get => HasHealth ? studio.Project.Variables.FirstOrDefault(v => v.Name == studio.Project.Health)?.Start : null;
         set { if (HasHealth && value is { } v && v != FullHealth) studio.Events.SetStart(studio.Project.Health!, (byte)Math.Clamp(v, 1, 99)); }
     }
+
+    // The player's attack
+    public static IReadOnlyList<string> AttackNames { get; } = ["No attack", "Swings something", "Throws something"];
+    public static IReadOnlyList<string> ButtonNames { get; } = ["With button 1", "With button 2"];
+    private PlayerAttack? Attack => studio.IsOpen ? studio.Project.Attack : null;
+    public int AttackIndex
+    {
+        get => !studio.IsOpen ? -1 : Attack is { } a ? (int)a.Way + 1 : 0;
+        set
+        {
+            if (_telling || !studio.IsOpen || value < 0 || value == AttackIndex) return;
+            if (value == 0) { studio.Edit("Take the player's attack away", p => p with { Attack = null }); return; }
+            int harmless = studio.Project.Objects.Values.Count(k => k is { Touch: TouchAction.Hurt, Strength: 0 });
+            bool first = Attack is null;
+            studio.Edit(first ? "Give the player an attack" : "Change the player's attack", p => ReadyKind.TurnOnAttack(p, (AttackWay)(value - 1)));
+            if (first && harmless > 0) studio.Shell.Notify("What hurts the player can now be beaten with one hit. Change that in Rooms, under Fighting.");
+        }
+    }
+    public bool HasAttack => Attack is not null;
+    private void EditAttack(string label, Func<PlayerAttack, PlayerAttack> edit, string? mergeKey = null)
+    {
+        if (!_telling && Attack is { } a && edit(a) is var next && next != a) studio.Edit(label, p => p with { Attack = next }, mergeKey);
+    }
+    private Kept _weapons, _attackSounds, _attackNeeds;
+    public IReadOnlyList<string> WeaponNames => _weapons.Of(studio.IsOpen ? studio.Project.Sprites.Keys : []);
+    public int AttackSprite
+    {
+        get => Attack is { } a ? WeaponNames.ToList().IndexOf(a.Sprite) : -1;
+        set { if (value >= 0 && value < WeaponNames.Count) EditAttack("Change what the attack looks like", a => a with { Sprite = WeaponNames[value] }); }
+    }
+    public void DrawWeapon() { if (Attack is { } a) { studio.Section = Section.Sprites; studio.Art.Open(a.Sprite, false); } }
+    public int AttackButton { get => Attack is { } a ? a.Button - 1 : -1; set { if (value is 0 or 1) EditAttack("Change the attack button", a => a with { Button = value + 1 }); } }
+    public int? AttackStrength { get => Attack?.Strength; set { if (value is { } v) EditAttack("Change the attack's strength", a => a with { Strength = Math.Clamp(v, 1, PlayerAttack.MostStrength) }, "attack-strength"); } }
+    private string[] SoundIds => studio.IsOpen ? [.. studio.Project.Sounds.Keys] : [];
+    public IReadOnlyList<string> AttackSounds => _attackSounds.Of(["No sound", .. SoundIds.Select(id => studio.Project.Sounds[id].Name)]);
+    public int AttackSound
+    {
+        get => Attack is not { } a ? -1 : a.Sound is null ? 0 : Array.IndexOf(SoundIds, a.Sound) is >= 0 and var i ? i + 1 : -1;
+        set { if (value >= 0 && value <= SoundIds.Length) EditAttack("Change the attack's sound", a => a with { Sound = value == 0 ? null : SoundIds[value - 1] }); }
+    }
+    public IReadOnlyList<string> AttackNeeds => _attackNeeds.Of(["Nothing: always ready", .. studio.IsOpen ? studio.Project.Variables.Select(v => v.Name) : []]);
+    public int AttackNeed
+    {
+        get => Attack is not { } a ? -1 : a.Needs is null ? 0 : AttackNeeds.ToList().IndexOf(a.Needs);
+        set { if (value >= 0 && value < AttackNeeds.Count) EditAttack("Change what the attack needs", a => value == 0 ? a with { Needs = null, UsesUp = false } : a with { Needs = AttackNeeds[value] }); }
+    }
+    public bool AttackIsLimited => Attack?.Needs is not null;
+    public bool AttackUsesUp { get => Attack?.UsesUp == true; set => EditAttack("Change whether the attack uses it up", a => a with { UsesUp = value && a.Needs is not null }); }
+    public string AttackNote => Attack is not { } a ? "The player can fight once there is an attack."
+        : a.Needs is not { } needs ? "It beats whatever has a number of hits, which is under Fighting for each kind of object in Rooms."
+        : a.UsesUp ? $"Each attack takes 1 from {needs}. At 0 the player cannot attack." : $"The player can attack once {needs} is 1 or more, for example after picking it up.";
+
     public static IReadOnlyList<string> PaceNames { get; } = ["Quickly", "Steadily", "Slowly"];
     private static readonly WordPace[] Paces = [WordPace.Quick, WordPace.Steady, WordPace.Slow];
     public int PaceIndex

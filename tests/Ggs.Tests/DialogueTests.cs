@@ -176,4 +176,17 @@ public class DialogueTests
         await game.Emulator.RunAsync(5);
         Assert.Equal(2, (await VariablesAsync(game))[0]);
     }
+
+    /// <summary>The engine takes many seconds to compile, and is compiled again whenever this header changes.</summary>
+    [Fact]
+    public void Other_words_do_not_compile_the_engine_again()
+    {
+        var p = Support.LoadSample("tidewick-annex");
+        var sheet = p.Events.First(e => e.Value.Rules.Any(r => r.Then.Any(t => t.Is == "say")));
+        var again = p with { Events = p.Events.SetItem(sheet.Key, sheet.Value with { Rules = [.. sheet.Value.Rules.Select(r => r with { Then = [.. r.Then.Select(t => t.Is == "say" ? t.With("text", "Eet it. " + t["text"][..Math.Min(20, t["text"].Length)]) : t)] })] }) };
+        static string Header(Project p) => CodeGenerator.Generate(GameData.Convert(p, Target.GameGear))["ggs_data.h"];
+        // Only the number of different letters may differ.
+        static IEnumerable<string> Lines(Project p) => Header(p).Split('\n').Where(l => !l.Contains("ggs_letter_count"));
+        Assert.Equal(Lines(p), Lines(again));
+    }
 }

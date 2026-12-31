@@ -1,0 +1,111 @@
+{
+  "format": 2,
+  "name": "Tin gallery",
+  "tileset": "indoors",
+  "legend": {
+    "#": "cap",
+    ",": "path",
+    ".": "checker",
+    "A": "beam",
+    "B": "bulb",
+    "C": "gear-a1",
+    "E": "gear-a2",
+    "F": "gear-b1",
+    "G": "gear-b2",
+    "H": "sign-a1",
+    "I": "sign-a2",
+    "J": "sign-b1",
+    "K": "sign-b2",
+    "L": "skirting",
+    "M": "wall"
+  },
+  "tiles": [
+    "#AAAAAAAAAAAAAAAAAA#",
+    "#MMMBMMMMHIMMMMBMMM#",
+    "#LLLLLLLLJKLLLLLLLL#",
+    "#..................#",
+    "#..................#",
+    "#......CE..........#",
+    "#......FG..........#",
+    "#......CE..........#",
+    "#......FG..........#",
+    "#..................,",
+    "#..................,",
+    "#..........CE......#",
+    "#..........FG......#",
+    "#..........CE......#",
+    "#..........FG......#",
+    "#CE..............CE#",
+    "#FG..............FG#",
+    "####################"
+  ],
+  "exits": [
+    {
+      "x": 19,
+      "y": 9,
+      "width": 1,
+      "height": 2,
+      "to": "workshop",
+      "toX": 2,
+      "toY": 9
+    }
+  ],
+  "objects": [
+    {
+      "name": "Mallet",
+      "kind": "mallet",
+      "x": 15,
+      "y": 5
+    },
+    {
+      "name": "Tin duck 1",
+      "kind": "tin-duck",
+      "x": 9,
+      "y": 3
+    },
+    {
+      "name": "Tin duck 2",
+      "kind": "tin-duck",
+      "x": 5,
+      "y": 9
+    },
+    {
+      "name": "Tin duck 3",
+      "kind": "tin-duck",
+      "x": 13,
+      "y": 13
+    },
+    {
+      "name": "Sergeant",
+      "kind": "sergeant",
+      "x": 3,
+      "y": 5,
+      "path": [
+        {
+          "x": 3,
+          "y": 11
+        }
+      ]
+    },
+    {
+      "name": "Toy cannon",
+      "kind": "toy-cannon",
+      "x": 3,
+      "y": 15
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Sign",
+      "x": 9,
+      "y": 3,
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "map": {
+    "x": 0,
+    "y": 0
+  },
+  "music": "parade"
+}

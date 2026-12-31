@@ -73,6 +73,24 @@
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Things that hurt the player take health away. At 0 the game is over." />
       </StackPanel>
       </c:Fold>
+      <c:Fold Header="Attack" Key="play-attack" IsVisible="{Binding IsPlay}">
+      <StackPanel Spacing="8">
+        <ComboBox ItemsSource="{x:Static m:ScreensEditor.AttackNames}" SelectedIndex="{Binding AttackIndex}" AutomationProperties.Name="The player's attack" />
+        <StackPanel Spacing="8" IsVisible="{Binding HasAttack}">
+          <ComboBox ItemsSource="{x:Static m:ScreensEditor.ButtonNames}" SelectedIndex="{Binding AttackButton}" AutomationProperties.Name="Attack button" />
+          <TextBlock Classes="muted" Text="Looks like" />
+          <ComboBox ItemsSource="{Binding WeaponNames}" SelectedIndex="{Binding AttackSprite}" AutomationProperties.Name="What the attack looks like" />
+          <Button HorizontalAlignment="Stretch" Click="DrawWeapon">Draw it</Button>
+          <u:NumericIntUpDown Value="{Binding AttackStrength}" Minimum="1" Maximum="9" InnerLeftContent="Counts as hits" AutomationProperties.Name="How many hits it counts as" />
+          <TextBlock Classes="muted" Text="Sound" />
+          <ComboBox ItemsSource="{Binding AttackSounds}" SelectedIndex="{Binding AttackSound}" AutomationProperties.Name="The attack's sound" />
+          <TextBlock Classes="muted" Text="It needs" />
+          <ComboBox ItemsSource="{Binding AttackNeeds}" SelectedIndex="{Binding AttackNeed}" AutomationProperties.Name="What the attack needs" />
+          <CheckBox IsChecked="{Binding AttackUsesUp}" IsVisible="{Binding AttackIsLimited}">Each attack uses one up</CheckBox>
+        </StackPanel>
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding AttackNote}" />
+      </StackPanel>
+      </c:Fold>
       <c:Fold Header="Counts on screen" Key="play-counts" IsVisible="{Binding IsPlay}">
       <StackPanel Spacing="8">
         <StackPanel Name="Counts" Spacing="8" />

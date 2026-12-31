@@ -13,5 +13,9 @@
     "does": "hurt",
     "amount": 1,
     "sound": "ouch"
+  },
+  "beaten": {
+    "hits": 3,
+    "sound": "crash"
   }
 }

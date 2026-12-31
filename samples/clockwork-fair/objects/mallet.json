@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Mallet",
+  "sprite": "mallet",
+  "solid": false,
+  "pushable": false,
+  "touch": {
+    "does": "collect",
+    "counter": "mallet",
+    "amount": 1,
+    "sound": "fanfare"
+  }
+}

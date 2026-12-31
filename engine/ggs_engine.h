@@ -14,18 +14,23 @@ typedef struct {
 #define GGS_SOLID 1
 #define GGS_PUSHABLE 2
 #define GGS_FACES 4             /* two frames each for down, up, left and right, as the player has */
+#define GGS_STAYS_BEATEN 8      /* once beaten, it is gone for good */
 #define GGS_NO_SOUND 255
+#define GGS_NO_SHOT 255
+#define GGS_NO_KIND 255
 #define GGS_MOVES_NONE 0
 #define GGS_MOVES_WANDER 1
 #define GGS_MOVES_PATH 2
 #define GGS_MOVES_CHASE 3
+#define GGS_MOVES_GUARD 4       /* its path, until it sees the player */
+#define GGS_MOVES_STAND 5       /* shoots, but stays where it is */
 #define GGS_TOUCH_NONE 0
 #define GGS_TOUCH_COLLECT 1
 #define GGS_TOUCH_HURT 2
 #define GGS_TOUCH_UNLOCK 3
 
 typedef struct {
-  unsigned char flags;          /* GGS_SOLID, GGS_PUSHABLE, GGS_FACES */
+  unsigned char flags;          /* GGS_SOLID, GGS_PUSHABLE, GGS_FACES, GGS_STAYS_BEATEN */
   unsigned char first_frame;    /* index into ggs_object_frames */
   unsigned char frame_count;
   unsigned char moves;          /* one of GGS_MOVES_ */
@@ -36,7 +41,11 @@ typedef struct {
   unsigned char amount;
   unsigned char sound;
   unsigned char remembered;     /* once taken or opened, it is gone for good */
-  unsigned char unused[5];      /* 16 bytes in all, which are quick to count in */
+  unsigned char strength;       /* hits that beat it, or 0 if nothing does */
+  unsigned char leaves;         /* the kind it turns into when beaten, or GGS_NO_KIND */
+  unsigned char beaten_sound;
+  unsigned char shot;           /* the picture of what it shoots, or GGS_NO_SHOT */
+  unsigned char shot_sound;     /* 16 bytes in all, which are quick to count in */
 } ggs_object_kind;
 
 typedef struct {
@@ -56,6 +65,9 @@ typedef struct {
   unsigned char doing;          /* GGS_WALKING, GGS_STILL */
 #define GGS_WALKING 1
 #define GGS_STILL 2             /* an event told it not to move */
+#define GGS_DAZED 4             /* it was hit a moment ago. The two highest bits are the way it looked then */
+#define GGS_LEFT 8              /* something else was beaten and left this behind */
+#define GGS_UNSEEN 16           /* blinking */
 } ggs_object;
 
 typedef struct {
@@ -164,6 +176,11 @@ unsigned char ggs_object_in(unsigned char object, unsigned char x, unsigned char
 unsigned char ggs_player_faces(unsigned char object);
 unsigned char ggs_player_touches(unsigned char object);     /* beside a solid object, or on another one */
 unsigned char ggs_player_touches_any(unsigned char kind);    /* use the KIND_ names */
+/* What was beaten in this frame, or 255: its number in the room, and its kind before it left anything. */
+extern unsigned char ggs_beaten, ggs_beaten_kind;
+unsigned char ggs_count_kind(unsigned char kind);            /* how many of a kind can be seen in the room */
+/* Hits an object, which is knocked the way given, as for facing. Returns 0 if that does nothing to it. */
+unsigned char ggs_hit_object(unsigned char object, unsigned char way, unsigned char strength);
 unsigned char ggs_random(void);         /* 0 to 255 */
 
 void ggs_say(const char *words);        /* wraps, and waits for button 1 after every two lines */
@@ -199,7 +216,9 @@ unsigned char ggs_has_save(void);
 unsigned char ggs_load(void);               /* 0 if there is nothing to go back to; otherwise as ggs_go_to */
 void ggs_erase_save(void);
 
-/* Made from the project's events. */
+/* Made from the project's events. What they say is kept in a bank, and copied to where the engine can read it. */
+const char *ggs_fetch(unsigned char bank, const char *words);
+const char *ggs_fetch_answers(unsigned char bank, const char *answers);
 void ggs_events_enter(void);
 void ggs_events_frame(void);
 

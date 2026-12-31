@@ -6,7 +6,7 @@ using Ggs.Core.Sound;
 namespace Ggs.Compiler;
 
 public sealed record SoundData(string Id, int Channels);
-public sealed record ObjectFrames(string Kind, ImmutableArray<int> Frames, bool Faces = false);
+public sealed record ObjectFrames(string Kind, ImmutableArray<int> Frames, bool Faces = false, int Shot = -1);
 
 /// <summary>A project converted for one console: everything the generated C needs, before it is written as text.</summary>
 public sealed record GameData(
@@ -20,6 +20,16 @@ public sealed record GameData(
     public ImmutableArray<SoundData> Sounds { get; init; } = [];
     /// <summary>The characters the words box needs, starting with the space. Empty if nothing speaks.</summary>
     public string Letters { get; init; } = "";
+    /// <summary>Everything that events say, once each. It is kept with the pictures and music, because the first 32 KB are for code.</summary>
+    public IReadOnlyList<string> Said { get; init; } = [];
+    private static IEnumerable<string> SaidIn(Project project) => project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is is "say" or "ask")
+        .SelectMany(p => p.Is == "ask" ? new[] { p["text"], Answers(p) } : [p["text"]]).Distinct();
+    /// <summary>The answers to a question, as the engine wants them.</summary>
+    internal static string Answers(EventPart ask) => string.Join('\n', EventCatalogue.Answers(ask));
+    /// <summary>C that brings something said within reach of the engine.</summary>
+    internal string Fetch(string text, bool answers = false) => ((List<string>)Said).IndexOf(text) is var i ? $"{(answers ? "ggs_fetch_answers" : "ggs_fetch")}({Banks.BankOf[$"said_{i}"]}, said_{i})" : "";
+    /// <summary>What the player swings or throws, seen going down, up, left and right. Empty if the player does not attack.</summary>
+    public ImmutableArray<int> WeaponFrames { get; init; } = [];
     /// <summary>The darkest and lightest colours for words. Entry 0 is left out because sprites show through it.</summary>
     internal static (int Dark, int Light) Ink(Project project, string tileset) => project.Tilesets[tileset].Ink ?? Ink(project.Palettes[project.Tilesets[tileset].Palette]);
     internal static (int Dark, int Light) Ink(Palette palette)
@@ -44,7 +54,7 @@ public sealed record GameData(
     /// <summary>Everything in the sprites' half of tile memory.</summary>
     public int AllSpriteTiles => SpriteTiles + HudTiles(Project);
     /// <summary>Objects that the game remembers when they are taken or opened, by their number in the whole game.</summary>
-    public static int Remembered(Project project) => project.Rooms.Values.Any(r => r.Objects.Any(o => project.Objects.TryGetValue(o.Kind, out var k) && k.IsRemembered)) ? project.Rooms.Where(r => !ScreenStage.IsStage(r.Key)).Sum(r => r.Value.Objects.Length) : 0;
+    public static int Remembered(Project project) => project.Rooms.Values.Any(r => r.Objects.Any(o => project.Objects.TryGetValue(o.Kind, out var k) && k.CanBeGone)) ? project.Rooms.Where(r => !ScreenStage.IsStage(r.Key)).Sum(r => r.Value.Objects.Length) : 0;
 
     /// <summary>A tile as the console's screen map holds it.</summary>
     public ushort MapEntry(string tileset, Cell cell)
@@ -116,20 +126,30 @@ public sealed record GameData(
         }
 
         // Only kinds that a room uses are worth their space.
-        var (spriteBytes, frames, objects) = ConvertSprites(measureOnly, project, KindsIn(project));
+        var (spriteBytes, frames, objects, weapon) = ConvertSprites(measureOnly, project, KindsIn(project));
         blocks.Add(new("sprites", "Sprites", spriteBytes, [("ggs_sprite_tiles", "unsigned char", 0)]));
         if (Portraits(project).Any()) blocks.Add(new("portraits", "Portraits", [.. Portraits(project).SelectMany(id => project.Sprites[project.Speakers[id].Sprite!] is var s ? FrameTiles(s, ScreenPicture.Still(s)) : [])], [("ggs_portraits", "unsigned char", 0)]));
         var songs = Used(project, "SONG_", project.Songs.Keys, "play-music", "song", project.Rooms.Values.Select(r => r.Music).Concat(Screen.All(project).Select(x => x.Screen.Music)));
-        var sounds = Used(project, "SOUND_", project.Sounds.Keys, "play-sound", "sound", KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k]).Where(k => k.Touch != TouchAction.None).Select(k => k.Sound).Concat(project.Speakers.Values.Select(s => s.Voice)));
+        var sounds = Used(project, "SOUND_", project.Sounds.Keys, "play-sound", "sound", KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k]).SelectMany(k => new[] { k.Touch == TouchAction.None ? null : k.Sound, k.Strength > 0 ? k.BeatenSound : null, k.Shot is null ? null : k.ShotSound }).Append(project.Attack?.Sound).Concat(project.Speakers.Values.Select(s => s.Voice)));
         foreach (string id in songs) blocks.Add(new($"song_{C(id)}", $"Music \"{id}\"", Tune.Of(project.Songs[id]).Bytes, [($"song_{C(id)}", "unsigned char", 0)]));
         foreach (string id in sounds) blocks.Add(new($"sound_{C(id)}", $"Sound \"{id}\"", Tune.Of(project.Sounds[id]).Bytes, [($"sound_{C(id)}", "unsigned char", 0)]));
-        return new(target, project, BankAllocator.Plan(blocks), roomIds, tilesetIds, sizes, spriteBytes.Length / HardwareProfile.BytesPerTile, frames, objects) { Mapped = mapped, Letters = letters, SongIds = songs, Sounds = [.. sounds.Select(s => new SoundData(s, Tune.Of(project.Sounds[s]).Channels))] };
+        var said = SaidIn(project).ToList();
+        foreach (var (i, text) in said.Index()) blocks.Add(new($"said_{i}", CodeGenerator.OneLine(text), [.. System.Text.Encoding.UTF8.GetBytes(text), 0], [($"said_{i}", "char", 0)]));
+        return new(target, project, BankAllocator.Plan(blocks), roomIds, tilesetIds, sizes, spriteBytes.Length / HardwareProfile.BytesPerTile, frames, objects) { Said = said, WeaponFrames = weapon, Mapped = mapped, Letters = letters, SongIds = songs, Sounds = [.. sounds.Select(s => new SoundData(s, Tune.Of(project.Sounds[s]).Channels))] };
     }
 
     /// <summary>The kinds of object that a room holds, or that a script names, such as KIND_CRATE.</summary>
-    public static IEnumerable<string> KindsIn(Project project) => project.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind)
-        .Concat(project.Events.Values.SelectMany(e => e.Rules).Where(r => r.When.Is == "player-touches-any").Select(r => r.When["kind"]))
-        .Concat(project.Objects.Keys.Where(id => project.Scripts.Values.Any(text => System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{KindName(id)}\b")))).Distinct().Order(StringComparer.Ordinal);
+    public static IEnumerable<string> KindsIn(Project project)
+    {
+        var kinds = NamedKinds(project).ToHashSet();
+        // What something leaves behind may leave something behind in turn.
+        for (var more = new Queue<string>(kinds); more.TryDequeue(out var id);)
+            if (project.Objects.GetValueOrDefault(id)?.Leaves is { } leaves && project.Objects.ContainsKey(leaves) && kinds.Add(leaves)) more.Enqueue(leaves);
+        return kinds.Order(StringComparer.Ordinal);
+    }
+    private static IEnumerable<string> NamedKinds(Project project) => project.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind)
+        .Concat(project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.If.Add(r.When)).Select(p => p["kind"]).Where(k => k.Length > 0))
+        .Concat(project.Objects.Keys.Where(id => project.Scripts.Values.Any(text => System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{KindName(id)}\b"))));
     public static string KindName(string kind) => Shout($"KIND_{kind}");
 
     /// <summary>The music and sounds that a room, an event or a script plays. Others take no space.</summary>
@@ -192,7 +212,7 @@ public sealed record GameData(
     /// Every sprite the game uses, as one block. The player has two frames for each of down, up,
     /// left and right. The hardware cannot mirror sprites, so mirrored frames are stored.
     /// </summary>
-    private static (byte[] Bytes, ImmutableArray<int> Player, ImmutableArray<ObjectFrames> Objects) ConvertSprites(bool measureOnly, Project project, IEnumerable<string> kinds)
+    private static (byte[] Bytes, ImmutableArray<int> Player, ImmutableArray<ObjectFrames> Objects, ImmutableArray<int> Weapon) ConvertSprites(bool measureOnly, Project project, IEnumerable<string> kinds)
     {
         var known = new Dictionary<(string Sprite, Cell Cell), int>();
         var bytes = new List<byte>();
@@ -211,14 +231,19 @@ public sealed record GameData(
         {
             string look = project.Objects[id].Sprite;
             var animations = project.Sprites[look].Animations;
-            if (project.Objects[id].Moves != Movement.None && ObjectKind.Faces(project.Sprites[look]))
-                return new ObjectFrames(id, [.. Validator.PlayerAnimations.SelectMany(name => Enumerable.Range(0, 2).Select(i => Frame(look, animations[name][i % animations[name].Length])))], true);
-            return new ObjectFrames(id, [.. (animations.GetValueOrDefault("idle") is { IsDefaultOrEmpty: false } idle ? idle : animations.Values.First()).Select(c => Frame(look, c))]);
+            int shot = project.Objects[id].Shot is { } s ? Frame(s, Looks(s, 0)) : -1;
+            if (project.Objects[id].Acts && ObjectKind.Faces(project.Sprites[look]))
+                return new ObjectFrames(id, [.. Validator.PlayerAnimations.SelectMany(name => Enumerable.Range(0, 2).Select(i => Frame(look, animations[name][i % animations[name].Length])))], true, shot);
+            return new ObjectFrames(id, [.. (animations.GetValueOrDefault("idle") is { IsDefaultOrEmpty: false } idle ? idle : animations.Values.First()).Select(c => Frame(look, c))], Shot: shot);
         }).ToImmutableArray();
+        ImmutableArray<int> weapon = project.Attack is { } attack ? [.. Enumerable.Range(0, 4).Select(way => Frame(attack.Sprite, Looks(attack.Sprite, way)))] : [];
+        // What flies or is swung has one picture, or one for each way.
+        Cell Looks(string id, int way) => project.Sprites[id] is var s && ObjectKind.Faces(s) ? s.Animations[Validator.PlayerAnimations[way]][0]
+            : s.Animations.GetValueOrDefault("idle") is { IsDefaultOrEmpty: false } idle ? idle[0] : s.Animations.Values.First()[0];
         int tiles = bytes.Count / HardwareProfile.BytesPerTile;
         if (!measureOnly && tiles + HudTiles(project) > HardwareProfile.SpriteTiles)
             throw new ProjectException(new(Severity.Error, "GGS221", $"The sprites use {tiles + HudTiles(project)} tiles; at most {HardwareProfile.SpriteTiles} fit.", Fix: "Remove some animation frames, or use one sprite for several objects."));
-        return ([.. bytes], player, objects);
+        return ([.. bytes], player, objects, weapon);
     }
 
     /// <summary>Identifiers only hold a-z, 0-9 and hyphens, so this cannot make two names collide.</summary>
@@ -252,7 +277,17 @@ public static class CodeGenerator
         s.Append($"#define ggs_var_count {Math.Max(1, d.Project.Variables.Length)}\nextern const unsigned char ggs_var_starts[];\n\n");
         var p = d.Project;
         var kinds = d.Objects.Select(o => p.Objects[o.Kind]).ToList();
-        s.Append($"/* What this game uses, so that the engine leaves out the rest. */\n#define ggs_has_movers {(kinds.Any(k => k.Moves != Movement.None) ? 1 : 0)}\n#define ggs_has_touch {(kinds.Any(k => k.Touch != TouchAction.None) ? 1 : 0)}\n");
+        s.Append($"/* What this game uses, so that the engine leaves out the rest. */\n#define ggs_has_movers {(kinds.Any(k => k.Acts) ? 1 : 0)}\n#define ggs_has_touch {(kinds.Any(k => k.Touch != TouchAction.None) ? 1 : 0)}\n");
+        bool Uses(string call, params string[] parts) => p.Scripts.Values.Any(x => x.Contains(call, StringComparison.Ordinal)) || p.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.If.Add(r.When)).Any(x => parts.Contains(x.Is));
+        bool shooters = kinds.Any(k => k.Shot is not null), throws = p.Attack?.Way == AttackWay.Throw;
+        bool fights = p.Attack is not null || Uses("ggs_hit_object", "object-beaten", "any-beaten") || Uses("ggs_beaten");
+        s.Append($"#define ggs_has_fights {(fights ? 1 : 0)}\n#define ggs_has_shooters {(shooters ? 1 : 0)}\n#define ggs_has_shots {(shooters || throws ? 1 : 0)}\n#define ggs_finds_ways {(kinds.Any(k => k.Follows) ? 1 : 0)}\n#define ggs_counts_kinds {(Uses("ggs_count_kind", "none-left") ? 1 : 0)}\n#define ggs_has_attack {(p.Attack is null ? 0 : 1)}\n");
+        if (p.Attack is { } attack)
+        {
+            s.Append($"#define ggs_attack_throws {(throws ? 1 : 0)}\n#define ggs_attack_button GGS_BUTTON_{attack.Button}\n#define ggs_attack_strength {attack.Strength}\nextern const unsigned char ggs_weapon_frames[4];\n");
+            if (attack.Sound is { } swish) s.Append($"#define ggs_attack_sound SOUND_{GameData.C(swish).ToUpperInvariant()}\n");
+            if (attack.Needs is { } needs) s.Append($"#define ggs_attack_needs VAR_{GameData.C(needs).ToUpperInvariant()}\n#define ggs_attack_uses_up {(attack.UsesUp ? 1 : 0)}\n");
+        }
         s.Append($"#define ggs_has_health {(p.Health is null ? 0 : 1)}\n");
         if (p.Health is { } health) s.Append($"#define ggs_health VAR_{GameData.C(health).ToUpperInvariant()}\n#define ggs_health_var {p.Variables.ToList().FindIndex(v => v.Name == health)}\n#define ggs_health_full {p.Variables.First(v => v.Name == health).Start}\n");
         s.Append($"#define ggs_hud_count {p.Hud.Length}\nextern const unsigned char ggs_hud_total;\nextern const ggs_hud_item ggs_hud[];\nextern const unsigned char ggs_hud_tiles[];\n");
@@ -280,6 +315,9 @@ public static class CodeGenerator
         string shape = string.Join(',', d.RoomIds.Where(id => !ScreenStage.IsStage(id))) + '|' + string.Join(',', d.Project.Variables.Select(v => v.Name))
             + (GameData.Remembered(d.Project) is > 0 and var remembered ? $"|{remembered}" : "");
         s.Append($"#define ggs_saves {(d.Project.Saves ? 1 : 0)}\n#define ggs_save_mark 0x{shape.Aggregate(0x1505u, (h, c) => h * 33 + c) & 0xFFFF | 1:X4}\n");
+        // In steps, because the engine is compiled again whenever this file changes, which should not happen for every word.
+        s.Append($"\n#define ggs_longest_answers {Dialogue.MostAnswers * (Dialogue.LongestAnswer + 1)}\n");
+        if (d.Said.Count > 0) s.Append($"\n#define ggs_longest_said {(d.Said.Max(t => Encoding.UTF8.GetByteCount(t)) / 100 + 1) * 100 + 1}\n");
         s.Append($"\n#define ggs_letter_count {d.Letters.Length}\nextern const unsigned char ggs_letters[];\n");
         s.Append("extern const ggs_room ggs_rooms[];\nextern const ggs_tileset ggs_tilesets[];\n");
         s.Append("extern const unsigned char ggs_sprite_tiles[];\nextern const ggs_object_kind ggs_object_kinds[];\nextern const unsigned char ggs_object_frames[];\nextern const unsigned char ggs_player_frames[8];\nextern const unsigned char ggs_player_palette[];\n\n#endif\n");
@@ -318,13 +356,14 @@ public static class CodeGenerator
         PaletteTable("ggs_player_palette", sprite.SetItem(0, backdrop));
         s.Append($"\n/* Two frames each: down, up, left, right. */\nconst unsigned char ggs_player_frames[8] = {{ {string.Join(", ", d.PlayerFrames)} }};\n");
 
+        if (!d.WeaponFrames.IsEmpty) s.Append($"/* What the player swings or throws: down, up, left, right. */\nconst unsigned char ggs_weapon_frames[4] = {{ {string.Join(", ", d.WeaponFrames)} }};\n");
         // C does not allow empty tables, so a game without objects gets one unused entry.
         s.Append("\nconst ggs_object_kind ggs_object_kinds[] = {\n");
         int first = 0;
         foreach (var o in d.Objects)
         {
             var kind = d.Project.Objects[o.Kind];
-            s.Append($"  {{ {(kind.Pushable ? "GGS_SOLID | GGS_PUSHABLE" : kind.Solid ? "GGS_SOLID" : "0")}{(o.Faces ? " | GGS_FACES" : "")}, {first}, {o.Frames.Length}, GGS_MOVES_{kind.Moves.ToString().ToUpperInvariant()}, {kind.Pace switch { Pace.Slow => 3, Pace.Normal => 1, _ => 0 }}, {kind.Sight}, GGS_TOUCH_{kind.Touch.ToString().ToUpperInvariant()}, {Counter(kind)}, {kind.Amount}, {Sound(kind)}, {(kind.IsRemembered ? 1 : 0)} }}, /* {o.Kind} */\n");
+            s.Append($"  {{ {(kind.Pushable ? "GGS_SOLID | GGS_PUSHABLE" : kind.Solid ? "GGS_SOLID" : "0")}{(o.Faces ? " | GGS_FACES" : "")}{(kind.StaysBeaten ? " | GGS_STAYS_BEATEN" : "")}, {first}, {o.Frames.Length}, GGS_MOVES_{(kind.Moves == Movement.None && kind.Shot is not null ? "STAND" : kind.Moves.ToString().ToUpperInvariant())}, {kind.Pace switch { Pace.Slow => 3, Pace.Normal => 1, _ => 0 }}, {kind.Sight}, GGS_TOUCH_{kind.Touch.ToString().ToUpperInvariant()}, {Counter(kind)}, {kind.Amount}, {Sound(kind)}, {(kind.IsRemembered ? 1 : 0)}, {kind.Strength}, {(kind.Leaves is { } left ? GameData.KindName(left) : "GGS_NO_KIND")}, {Heard(kind.Strength > 0 ? kind.BeatenSound : null)}, {(o.Shot < 0 ? "GGS_NO_SHOT" : o.Shot)}, {Heard(kind.Shot is null ? null : kind.ShotSound)} }}, /* {o.Kind} */\n");
             first += o.Frames.Length;
         }
         if (d.Objects.IsEmpty) s.Append("  { 0 }\n");
@@ -346,7 +385,7 @@ public static class CodeGenerator
             s.Append($"\n/* Room \"{id}\" */\nextern const unsigned int map_{c}[];\nextern const unsigned char solid_{c}[];\n");
             if (!room.Objects.IsEmpty)
             {
-                bool Walks(PlacedObject o) => d.Project.Objects[o.Kind].Moves == Movement.Path && !o.Path.IsEmpty;
+                bool Walks(PlacedObject o) => d.Project.Objects[o.Kind].Moves is Movement.Path or Movement.Guard && !o.Path.IsEmpty;
                 for (int i = 0; i < room.Objects.Length; i++)
                     if (Walks(room.Objects[i])) s.Append($"static const unsigned char path_{c}_{i}[] = {{ {string.Join(", ", room.Objects[i].Path.Select(p => $"{p.X}, {p.Y}"))} }};\n");
                 s.Append($"static const ggs_placed objects_{c}[] = {{\n");
@@ -378,13 +417,14 @@ public static class CodeGenerator
         {
             string c = GameData.C(id);
             var room = d.Project.Rooms[id];
-            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")}, {(room.Music is null ? "GGS_KEEP_MUSIC" : room.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(room.Music).ToUpperInvariant()}")}, {(firsts[id] = ScreenStage.IsStage(id) ? firsts.GetValueOrDefault(ScreenStage.Behind(d.Project, id) ?? "") : before)}, {(Budget.SpritesOnALine(d.Project, room, d.Target, tens: true) > HardwareProfile.SpritesPerLine ? 1 : 0)} }}, /* {id} */\n");
+            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")}, {(room.Music is null ? "GGS_KEEP_MUSIC" : room.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(room.Music).ToUpperInvariant()}")}, {(firsts[id] = ScreenStage.IsStage(id) ? firsts.GetValueOrDefault(ScreenStage.Behind(d.Project, id) ?? "") : before)}, {(Budget.SpritesOnALine(d.Project, room, d.Target, tens: true, flying: true) > HardwareProfile.SpritesPerLine ? 1 : 0)} }}, /* {id} */\n");
             before += room.Objects.Length;
         }
         return s.Append("};\n").ToString();
 
         string Counter(ObjectKind k) => k.Touch == TouchAction.Hurt ? "ggs_health_var" : k.Touch == TouchAction.None ? "0" : d.Project.Variables.ToList().FindIndex(v => v.Name == k.Counter).ToString();
-        string Sound(ObjectKind k) => k.Touch != TouchAction.None && k.Sound is { } id ? $"SOUND_{GameData.C(id).ToUpperInvariant()}" : "GGS_NO_SOUND";
+        string Heard(string? id) => id is null ? "GGS_NO_SOUND" : $"SOUND_{GameData.C(id).ToUpperInvariant()}";
+        string Sound(ObjectKind k) => Heard(k.Touch != TouchAction.None ? k.Sound : null);
     }
 
     /// <summary>The counts on screen, and the screens around the game.</summary>
@@ -465,6 +505,9 @@ public static class CodeGenerator
         }
         return s.ToString();
     }
+
+    /// <summary>Text for a comment: on one line, and unable to end the comment early.</summary>
+    internal static string OneLine(string text) => text.Replace("*/", "* /").Replace("/*", "/ *").Replace('\n', ' ').Replace('\r', ' ').Replace('\\', '/').Replace("??", "? ?");
 
     /// <summary>A C string that is safe for any text: everything unusual becomes a three-digit octal escape of its UTF-8 bytes.</summary>
     internal static string Text(string text)

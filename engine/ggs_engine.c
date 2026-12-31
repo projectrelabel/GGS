@@ -72,6 +72,38 @@ static unsigned char gone_before[ggs_gone_count];
 static unsigned char next_screen = GGS_NO_SCREEN;
 #endif
 
+#if ggs_has_fights
+/* For each object: the hits it took, the frames until it can be hit again, and 1 more than the way it is still to be knocked. */
+typedef struct { unsigned char hits[GGS_MAX_OBJECTS], daze[GGS_MAX_OBJECTS], knock[GGS_MAX_OBJECTS]; } fight_t;
+static fight_t fight;
+static unsigned char fighting;               /* whether any of them was hit a moment ago */
+unsigned char ggs_beaten = 255, ggs_beaten_kind = 255;
+#define DAZE_FRAMES 32
+#define FALL_FRAMES 16
+#endif
+
+#if ggs_has_shots
+/* Something flying. The first belongs to the player, and the others to whatever shoots. */
+typedef struct {
+  unsigned char x, y, way;
+  unsigned char left;           /* frames to go, or 0 when there is none */
+  unsigned char tile, from;     /* its picture, and the object that shot it */
+} ggs_shot;
+#define SHOTS 3
+static ggs_shot shots[SHOTS];
+#if ggs_has_shooters
+static unsigned char reload[GGS_MAX_OBJECTS];   /* turns, of eight frames, until it can shoot again */
+#endif
+#endif
+
+#if ggs_has_attack
+static unsigned char swing;                  /* frames left of an attack */
+#if !ggs_attack_throws
+static unsigned char weapon_x, weapon_y, weapon_shown;
+#endif
+#define SWING_FRAMES 12
+#endif
+
 /* ---- Sound */
 
 static unsigned char sound_off;              /* the interrupt leaves the third memory slot alone */
@@ -282,6 +314,9 @@ static unsigned char frame_of(const ggs_object *o, const ggs_object_kind *k) {
   unsigned char ticks = ggs_state.ticks;
   if (k->flags & GGS_FACES) {
     unsigned char n = o->way << 1;
+#if ggs_has_fights
+    if (o->doing & GGS_DAZED) return (o->doing >> 6) << 1;
+#endif
     if ((o->doing & GGS_WALKING) && (ticks & 8)) n++;
     return n;
   }
@@ -293,17 +328,7 @@ static unsigned char frame_of(const ggs_object *o, const ggs_object_kind *k) {
 /* Where the object being drawn is, counted from 15 pixels outside the top left of the view. */
 static unsigned char at_x, at_y, at_tile;
 
-static void draw_object(const ggs_object *o) {
-  const ggs_object_kind *k;
-  at_y = o->y + 15 - camera_y;
-  if (at_y >= VIEW_H + 15) return;
-  at_x = o->x + 15 - camera_x;
-#ifdef TARGET_GG
-  if (at_x >= VIEW_W + 15) return;
-#endif
-  k = &ggs_object_kinds[o->kind];
-  at_tile = k->first_frame + frame_of(o, k);
-  at_tile = ggs_object_frames[at_tile] << 2;
+static void draw_there(void) {
   at_y += draw_y;
 #ifdef TARGET_GG
   /* The console's picture is wider than what Game Gear shows, so a half that is outside is left out. */
@@ -313,6 +338,51 @@ static void draw_object(const ggs_object *o) {
   at_x += draw_x;
   SMS_addTwoAdjoiningSprites(at_x, at_y, at_tile);
 }
+
+static void draw_object(const ggs_object *o) {
+  const ggs_object_kind *k;
+#if ggs_has_fights
+  if (o->doing & GGS_UNSEEN) return;
+#endif
+  at_y = o->y + 15 - camera_y;
+  if (at_y >= VIEW_H + 15) return;
+  at_x = o->x + 15 - camera_x;
+#ifdef TARGET_GG
+  if (at_x >= VIEW_W + 15) return;
+#endif
+  k = &ggs_object_kinds[o->kind];
+  at_tile = k->first_frame + frame_of(o, k);
+  at_tile = ggs_object_frames[at_tile] << 2;
+  draw_there();
+}
+
+#if ggs_has_shots || ggs_has_attack
+static void draw_picture(unsigned char x, unsigned char y, unsigned char tile) {
+  at_y = y + 15 - camera_y;
+  if (at_y >= VIEW_H + 15) return;
+  at_x = x + 15 - camera_x;
+#ifdef TARGET_GG
+  if (at_x >= VIEW_W + 15) return;
+#endif
+  at_tile = tile;
+  draw_there();
+}
+
+/* What is swung, thrown or shot. */
+static void draw_weapons(void) {
+#if ggs_has_shots
+  const ggs_shot *s = shots;
+  unsigned char i;
+#endif
+  if (ggs_state.screen) return;
+#if ggs_has_attack && !ggs_attack_throws
+  if (weapon_shown) draw_picture(weapon_x, weapon_y, ggs_weapon_frames[ggs_state.facing] << 2);
+#endif
+#if ggs_has_shots
+  for (i = SHOTS; i; i--, s++) if (s->left) draw_picture(s->x, s->y, s->tile);
+#endif
+}
+#endif
 
 /* Whatever stands lower on the screen is nearer: those below the player, or the rest. */
 static void draw_objects(unsigned char below) {
@@ -386,9 +456,12 @@ static void draw_player(void) {
 #if ggs_hud_count
   if (!ggs_state.screen) draw_hud();
 #endif
+#if ggs_has_shots || ggs_has_attack
+  draw_weapons();
+#endif
   /* The console draws only eight sprites on a line, and leaves out the last ones. Where that
      could happen the player goes first, and the others take turns, so that nothing is unseen. */
-  if (room->crowded) {
+  if (room->crowded && room->object_count) {
     unsigned char first = ggs_state.ticks % room->object_count;
     if (PLAYER_VISIBLE) SMS_addTwoAdjoiningSprites(x, y, tile);
     draw_from(first, room->object_count - first);
@@ -438,6 +511,37 @@ static void set_gone(unsigned char i) {
 }
 #endif
 
+#if ggs_finds_ways
+/* The way to the player from every place that a thing can stand on, for whatever follows. It spreads
+   out from the player's place, a few tiles in each frame, and starts again when it is done. */
+#define WAYS_BLOCKED 0x80                    /* no thing fits here */
+#define WAYS_WHEN 0x7C                       /* the round in which this place was reached */
+static unsigned char ways[32 * 29 + 1];      /* one row and one place more, before the first */
+#define WAYS_FIRST 33
+static unsigned char *ways_queue[128];
+static unsigned char ways_head, ways_tail, ways_now, ways_before, ways_wait;
+static unsigned char ways_old;               /* a wall has come or gone since they were found */
+static unsigned char ways_wanted;            /* something here follows the player. If not, all of this is skipped */
+
+static void open_ways(void) {
+  unsigned char x, y, w = room->width;
+  const unsigned char *a = ggs_walls, *b = ggs_walls + w;
+  unsigned char *to;
+  const ggs_exit *e = room->exits;
+  memset(ways, WAYS_BLOCKED, sizeof(ways));
+  to = ways + 1 + w;
+  for (y = room->height - 1; y; y--) {
+    for (x = w - 1; x; x--, a++, b++, to++) if (!a[0] && !a[1] && !b[0] && !b[1]) *to = 0;
+    a++; b++; to++;
+  }
+  for (x = room->exit_count; x; x--, e++) {   /* things keep out of doorways */
+    unsigned char left = e->x ? e->x - 1 : 0, wide = e->x + e->w - left;
+    for (y = e->y ? e->y - 1 : 0; y != e->y + e->h; y++) memset(ways + 1 + (unsigned int)w * (y + 1) + left, WAYS_BLOCKED, wide);
+  }
+  ways_head = ways_tail = ways_now = ways_before = ways_wait = ways_old = 0;
+}
+#endif
+
 /* Puts a room and its objects on the screen map, with the player at a place in tiles. */
 static void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, unsigned char music) {
   const ggs_tileset *set;
@@ -464,8 +568,31 @@ static void open_room(unsigned char index, unsigned char tile_x, unsigned char t
 #else
   (void)music;
 #endif
+#if ggs_has_fights
+  memset(&fight, 0, sizeof(fight));
+  fighting = 1;
+#endif
+#if ggs_has_shots
+  memset(shots, 0, sizeof(shots));
+#if ggs_has_shooters
+  memset(reload, 8, sizeof(reload));            /* about a second to look round first */
+#endif
+#endif
+#if ggs_has_attack
+  swing = 0;
+#if !ggs_attack_throws
+  weapon_shown = 0;
+#endif
+#endif
   memset(ggs_objects, 0, sizeof(ggs_objects));
+#if ggs_finds_ways
+  ways_wanted = ways_now = 0;
+#endif
   for (y = 0; y != room->object_count; y++) {
+#if ggs_finds_ways
+    unsigned char moves = ggs_object_kinds[room->objects[y].kind].moves;
+    if (moves == GGS_MOVES_CHASE || moves == GGS_MOVES_GUARD) ways_wanted = 1;
+#endif
     ggs_objects[y].kind = room->objects[y].kind;
     ggs_objects[y].x = room->objects[y].x << 3;
     ggs_objects[y].y = room->objects[y].y << 3;
@@ -486,6 +613,9 @@ static void open_room(unsigned char index, unsigned char tile_x, unsigned char t
   SMS_VRAMmemsetW(SMS_PNTAddress, 0, 32 * 28 * 2);
   SMS_mapROMBank(room->bank);
   memcpy(ggs_walls, room->solid, (unsigned int)room->width * room->height);
+#if ggs_finds_ways
+  if (ways_wanted) open_ways();
+#endif
   row = room->map;
   for (y = 0; y != room->height; y++) {
     SMS_loadTileMap(0, y, row, room->width << 1);
@@ -575,6 +705,10 @@ static void push(unsigned char i, unsigned char way) {
 /* Solid things never step onto the player, who could not get out again. */
 #define ON_PLAYER(x, y) (player_shown && NEAR(ggs_state.x, x, 12, 13) && NEAR(ggs_state.y, y, 15, 8))
 
+#if ggs_has_movers
+static const ggs_object_kind *mover_kind;     /* of the object that is being moved */
+#endif
+
 static void slide(ggs_object *o) {
   unsigned char x = o->x, y = o->y;
   switch (o->way) {
@@ -584,7 +718,7 @@ static void slide(ggs_object *o) {
     default: x++; break;
   }
 #if ggs_has_movers
-  if (ON_PLAYER(x, y) && ggs_object_kinds[o->kind].moves && (ggs_object_kinds[o->kind].flags & GGS_SOLID)) {
+  if ((mover_kind->flags & GGS_SOLID) && ON_PLAYER(x, y) && mover_kind->moves) {
     o->doing &= ~GGS_WALKING;
     return;
   }
@@ -593,6 +727,61 @@ static void slide(ggs_object *o) {
   o->y = y;
   o->steps--;
 }
+
+#if ggs_finds_ways
+static unsigned int ways_width;
+static unsigned int place_in_ways(unsigned char x, unsigned char y) { return 1 + ways_width * (y + 1) + x; }
+
+/* The next place to spread to, and how to mark it: small steps on single bytes, as this is done often. */
+static unsigned char ways_mark;
+static void ways_reach(unsigned char *to) {
+  unsigned char c = *to;
+  if (c & WAYS_BLOCKED) return;
+  if ((c & WAYS_WHEN) == ways_now) return;
+  *to = ways_mark;
+  ways_queue[ways_tail] = to;
+  ways_tail = (ways_tail + 1) & 127;
+}
+
+static void find_ways(void) {
+  unsigned char n;
+  unsigned int at;
+  if (!ways_wanted) return;
+  if (ways_old) { open_ways(); return; }
+  if (ways_head == ways_tail) {
+    const ggs_object *o = ggs_objects;
+    if (ways_wait) { ways_wait--; return; }
+    ways_wait = 8;
+    ways_width = room->width;
+    ways_before = ways_now;
+    ways_now = ways_now == WAYS_WHEN ? 4 : ways_now + 4;
+    /* What stands in the way for now counts as reached already, so that nothing goes through it. */
+    for (n = room->object_count; n; n--, o++) {
+      unsigned char i;
+      if (o->hidden || !(ggs_object_kinds[o->kind].flags & GGS_SOLID)) continue;
+      i = ggs_object_kinds[o->kind].moves;
+      if (i != GGS_MOVES_NONE && i != GGS_MOVES_STAND) continue;
+      at = place_in_ways(o->x >> 3, o->y >> 3) - ways_width - 1;
+      for (i = 0; i != 3; i++, at += ways_width) {
+        if (!(ways[at] & WAYS_BLOCKED)) ways[at] = ways_now;
+        if (!(ways[at + 1] & WAYS_BLOCKED)) ways[at + 1] = ways_now;
+        if (!(ways[at + 2] & WAYS_BLOCKED)) ways[at + 2] = ways_now;
+      }
+    }
+    ways_queue[ways_tail] = ways + place_in_ways((ggs_state.x + 4) >> 3, (ggs_state.y + 4) >> 3);
+    ways_tail = (ways_tail + 1) & 127;
+    return;
+  }
+  for (n = room->object_count > 4 ? 2 : 5; n && ways_head != ways_tail; n--) {
+    unsigned char *p = ways_queue[ways_head];
+    ways_head = (ways_head + 1) & 127;
+    ways_mark = ways_now;     ways_reach(p - ways_width);
+    ways_mark++;              ways_reach(p + ways_width);
+    ways_mark++;              ways_reach(p + 1);
+    ways_mark++;              ways_reach(p - 1);
+  }
+}
+#endif
 
 #if ggs_has_movers
 /* Start walking one tile, if there is room. */
@@ -613,17 +802,95 @@ static unsigned char walk(unsigned char i, unsigned char way) {
 }
 
 /* One tile nearer to a place, given in tiles. If the first way is blocked, try the other. */
-static void walk_to(unsigned char i, unsigned char tx, unsigned char ty, unsigned char across_first) {
+static unsigned char walk_to(unsigned char i, unsigned char tx, unsigned char ty, unsigned char across_first) {
   const ggs_object *o = &ggs_objects[i];
   unsigned char x = o->x >> 3, y = o->y >> 3;
   unsigned char dx = tx > x ? tx - x : x - tx, dy = ty > y ? ty - y : y - ty;
   unsigned char across = tx > x ? 3 : 2, down = ty > y ? 0 : 1;
   if (dx && (across_first || dx >= dy)) {
-    if (!walk(i, across) && dy) walk(i, down);
-  } else if (dy) {
-    if (!walk(i, down) && dx) walk(i, across);
+    return walk(i, across) || (dy && walk(i, down));
   }
+  return !dy || walk(i, down) || (dx && walk(i, across));
 }
+
+#if ggs_has_shooters
+/* Shoots if the player stands straight ahead in one of the four ways, near enough and with no wall between. */
+static unsigned char shoot(unsigned char i) {
+  ggs_object *o = &ggs_objects[i];
+  const ggs_object_kind *k = &ggs_object_kinds[o->kind];
+  ggs_shot *s = &shots[1];
+  unsigned char way, far, x = o->x, y = o->y;
+  const unsigned char *w;
+  signed char step;
+  if (!player_shown) return 0;
+  if (s->left && (++s)->left) return 0;
+  if (NEAR(ggs_state.y, y, 8, 9)) {
+    way = ggs_state.x > x ? 3 : 2;
+    far = way == 3 ? ggs_state.x - x : x - ggs_state.x;
+  } else if (NEAR(ggs_state.x, x, 8, 9)) {
+    way = ggs_state.y > y ? 0 : 1;
+    far = way ? y - ggs_state.y : ggs_state.y - y;
+  } else return 0;
+  far >>= 3;
+  if (far > k->sight) return 0;
+  step = way == 3 ? 1 : way == 2 ? -1 : way ? -(signed char)room->width : (signed char)room->width;
+  w = &ggs_walls[(unsigned int)((unsigned char)(y + 8) >> 3) * room->width + ((unsigned char)(x + 8) >> 3)];
+  for (; far; far--) { w += step; if (*w) return 0; }
+  o->way = way;
+  s->x = x; s->y = y; s->way = way;
+  s->left = 90;
+  s->tile = k->shot << 2;
+  s->from = i;
+  reload[i] = 10 + (ggs_random() & 7);
+#if ggs_has_sound
+  if (k->shot_sound != GGS_NO_SOUND) ggs_play_sound(k->shot_sound);
+#endif
+  return 1;
+}
+#endif
+
+/* Along its path, to the next stop. */
+static void walk_path(unsigned char i) {
+  ggs_object *o = &ggs_objects[i];
+  const ggs_placed *p = &room->objects[i];
+  unsigned char tx = p->x, ty = p->y;
+  if (!p->stops) return;
+  if (o->stop < p->stops) {
+    tx = p->path[(unsigned char)(o->stop << 1)];
+    ty = p->path[(unsigned char)(o->stop << 1) + 1];
+  }
+  if (tx == o->x >> 3 && ty == o->y >> 3) {
+    if (o->stop++ == p->stops) o->stop = 0;
+    if (o->stop < p->stops) {
+      tx = p->path[(unsigned char)(o->stop << 1)];
+      ty = p->path[(unsigned char)(o->stop << 1) + 1];
+    } else { tx = p->x; ty = p->y; }
+  }
+#if ggs_finds_ways || ggs_has_fights
+  /* What was led or knocked away from its path may have to look for a way back. */
+  if (!walk_to(i, tx, ty, 1) && (ggs_object_kinds[o->kind].strength || ggs_object_kinds[o->kind].moves == GGS_MOVES_GUARD)) walk(i, ggs_random() & 3);
+#else
+  walk_to(i, tx, ty, 1);
+#endif
+}
+
+#if ggs_finds_ways
+/* Goes after the player if near enough. Returns 0 if not. */
+static unsigned char follow(unsigned char i, unsigned char sight) {
+  const ggs_object *o = &ggs_objects[i];
+  unsigned char tx = (ggs_state.x + 4) >> 3, ty = (ggs_state.y + 4) >> 3, x = o->x >> 3, y = o->y >> 3, c;
+  if (!player_shown) return 0;
+  if ((tx > x ? tx - x : x - tx) > sight || (ty > y ? ty - y : y - ty) > sight) return 0;
+  if (tx == x && ty == y) return 1;
+  if (!ways_wanted) ways_wanted = ways_old = 1;   /* it was no follower when the room was opened */
+  if (ways_now) {
+    c = ways[place_in_ways(x, y)];
+    if (((c & WAYS_WHEN) == ways_now || (c & WAYS_WHEN) == ways_before && ways_before) && walk(i, c & 3)) return 1;
+  }
+  walk_to(i, tx, ty, 0);                      /* no way there, or something moves about in it */
+  return 1;
+}
+#endif
 
 /* What an object does next. Each decides on its own frame in eight, so that the work is spread
    out, and a step takes eight frames or a multiple, so it is always its turn when one ends. */
@@ -632,6 +899,9 @@ static void decide(unsigned char i) {
   const ggs_object_kind *k = &ggs_object_kinds[o->kind];
   o->doing &= ~GGS_WALKING;
   if (o->doing & GGS_STILL) return;
+#if ggs_has_shooters
+  if (k->shot != GGS_NO_SHOT && !reload[i] && shoot(i)) return;
+#endif
   switch (k->moves) {
     case GGS_MOVES_WANDER: {
       unsigned char n = ggs_random();
@@ -639,44 +909,34 @@ static void decide(unsigned char i) {
       if (n < 90 || !walk(i, o->way)) walk(i, n & 3);
       break;
     }
-    case GGS_MOVES_PATH: {
-      const ggs_placed *p = &room->objects[i];
-      unsigned char tx = p->x, ty = p->y;
-      if (!p->stops) return;
-      if (o->stop < p->stops) {
-        tx = p->path[(unsigned char)(o->stop << 1)];
-        ty = p->path[(unsigned char)(o->stop << 1) + 1];
-      }
-      if (tx == o->x >> 3 && ty == o->y >> 3) {
-        if (o->stop++ == p->stops) o->stop = 0;
-        if (o->stop < p->stops) {
-          tx = p->path[(unsigned char)(o->stop << 1)];
-          ty = p->path[(unsigned char)(o->stop << 1) + 1];
-        } else { tx = p->x; ty = p->y; }
-      }
-      walk_to(i, tx, ty, 1);
-      break;
-    }
-    case GGS_MOVES_CHASE: {
-      unsigned char tx = (ggs_state.x + 4) >> 3, ty = (ggs_state.y + 4) >> 3, x = o->x >> 3, y = o->y >> 3;
-      if (!player_shown) return;
-      if ((tx > x ? tx - x : x - tx) > k->sight || (ty > y ? ty - y : y - ty) > k->sight) return;
-      walk_to(i, tx, ty, 0);
-      break;
-    }
+#if ggs_finds_ways
+    case GGS_MOVES_CHASE: follow(i, k->sight); break;
+    case GGS_MOVES_GUARD: if (follow(i, k->sight)) break;   /* or else its path */
+#endif
+    case GGS_MOVES_PATH: walk_path(i); break;
   }
 }
 #endif
 
 #if ggs_has_movers
-static void move_object(unsigned char i, unsigned char play) {
-  ggs_object *o = &ggs_objects[i];
+static void move_object(ggs_object *o, unsigned char i, unsigned char play) {
   unsigned char turn = ggs_state.ticks + i;
+#if ggs_has_shooters
+  if (!(turn & 7) && play && reload[i]) reload[i]--;
+#endif
+#if ggs_has_fights
+  if (o->doing & GGS_DAZED) {                 /* it does nothing but fly back */
+    if (!o->steps && fight.knock[i]) { walk(i, fight.knock[i] - 1); fight.knock[i] = 0; o->doing &= ~GGS_WALKING; }
+    if (o->steps) slide(o);
+    if (o->steps) slide(o);
+    return;
+  }
+#endif
   if (!o->steps && !(turn & 7)) {
     if (play) decide(i);
     else o->doing &= ~GGS_WALKING;
   }
-  if (o->steps && !(turn & ggs_object_kinds[o->kind].pace)) slide(o);
+  if (o->steps && !(turn & mover_kind->pace)) slide(o);
 }
 #endif
 
@@ -684,10 +944,14 @@ static void move_object(unsigned char i, unsigned char play) {
 static void move_objects(unsigned char play) {
   unsigned char i;
   ggs_object *o = ggs_objects;
+#if ggs_finds_ways
+  if (play) find_ways();
+#endif
   for (i = 0; i != room->object_count; i++, o++) {
 #if ggs_has_movers
-    if (ggs_object_kinds[o->kind].moves) {
-      if (!o->hidden) { move_object(i, play); continue; }
+    mover_kind = &ggs_object_kinds[o->kind];
+    if (mover_kind->moves) {
+      if (!o->hidden) { move_object(o, i, play); continue; }
     }
 #endif
     if (o->steps) slide(o);
@@ -780,9 +1044,206 @@ unsigned char ggs_player_touches_any(unsigned char kind) {
   return 0;
 }
 
+#if ggs_counts_kinds
+unsigned char ggs_count_kind(unsigned char kind) {
+  unsigned char i, n = 0;
+  const ggs_object *o = ggs_objects;
+  for (i = room->object_count; i; i--, o++) if (o->kind == kind && !o->hidden) n++;
+  return n;
+}
+#endif
+
+#define HURT_FRAMES 90
+
+#if ggs_has_fights
+/* ---- Fights */
+
+unsigned char ggs_hit_object(unsigned char object, unsigned char way, unsigned char strength) {
+  ggs_object *o = &ggs_objects[object];
+  const ggs_object_kind *k = &ggs_object_kinds[o->kind];
+  if (o->hidden || !k->strength || fight.daze[object]) return 0;
+  o->doing = o->doing & 0x3F & ~GGS_WALKING | GGS_DAZED | o->way << 6;
+  fight.hits[object] += strength;
+  fighting = 1;
+  if (fight.hits[object] >= k->strength) {
+    fight.daze[object] = FALL_FRAMES;
+#if ggs_has_sound
+    if (k->beaten_sound != GGS_NO_SOUND) ggs_play_sound(k->beaten_sound);
+#endif
+    return 1;
+  }
+  fight.daze[object] = DAZE_FRAMES;
+#if ggs_has_movers
+  if (k->moves == GGS_MOVES_NONE || k->moves == GGS_MOVES_STAND) return 1;
+  fight.knock[object] = way + 1;
+  if (o->steps && o->way == (way ^ 1)) {      /* it was coming this way, so back to where it stepped from */
+    unsigned char back = 8 - o->steps, x = o->x, y = o->y;
+    switch (way) {
+      case 0: y += back; break;
+      case 1: y -= back; break;
+      case 2: x -= back; break;
+      default: x += back; break;
+    }
+    if (object_fits(object, x, y)) { o->way = way; o->steps = back; }
+  }
+#else
+  (void)way;
+#endif
+  return 1;
+}
+
+/* Those that were hit blink until they can be hit again, or until they are beaten. */
+static void fight_objects(void) {
+  unsigned char i, n;
+  ggs_object *o = ggs_objects;
+  const ggs_object_kind *k;
+  ggs_beaten = ggs_beaten_kind = 255;
+  if (!fighting) return;
+  fighting = 0;
+  for (i = 0; i != room->object_count; i++, o++) {
+    n = fight.daze[i];
+    if (!n) continue;
+    fighting = 1;
+    if (n != 1) {
+      fight.daze[i] = --n;
+      if (n & 2) o->doing |= GGS_UNSEEN; else o->doing &= ~GGS_UNSEEN;
+      continue;
+    }
+    k = &ggs_object_kinds[o->kind];
+    if (fight.hits[i] >= k->strength) {
+      if (ggs_beaten != 255) continue;        /* one in each frame, so that events hear of them all */
+      ggs_beaten = i;
+      ggs_beaten_kind = o->kind;
+#if ggs_gone_count
+      if ((k->flags & GGS_STAYS_BEATEN) && !(o->doing & GGS_LEFT)) set_gone(i);
+#endif
+      fight.hits[i] = 0;
+      if (k->leaves == GGS_NO_KIND) o->hidden = 1;
+      else { o->kind = k->leaves; o->doing |= GGS_LEFT; }
+    }
+    fight.daze[i] = 0;
+    fight.knock[i] = 0;
+    o->doing &= ~(GGS_UNSEEN | GGS_DAZED);
+  }
+}
+#endif
+
+#if ggs_has_shots
+/* Moves by some pixels. Returns 0 when it meets a wall or the edge of the room. */
+static unsigned char fly(ggs_shot *s, unsigned char speed) {
+  unsigned char x = s->x, y = s->y;
+  if (!--s->left) return 0;
+  switch (s->way) {
+    case 0: y += speed; if (y + 16u > room_h) return 0; break;
+    case 1: if (y < speed) return 0; y -= speed; break;
+    case 2: if (x < speed) return 0; x -= speed; break;
+    default: x += speed; if (x + 16u > room_w) return 0; break;
+  }
+  s->x = x;
+  s->y = y;
+  return !solid_at(x + 8, y + 8);
+}
+
+#if ggs_has_shooters
+/* Shots fly on alternate frames, one or two of them in each, and stop at solid things. */
+static void fly_shots(void) {
+  ggs_shot *s = &shots[1 + (ggs_state.ticks & 1)];
+  const ggs_object *o = ggs_objects;
+  const ggs_object_kind *k;
+  unsigned char i, x, y;
+  if (!s->left) return;
+  if (!fly(s, 4)) { s->left = 0; return; }
+  x = s->x;
+  y = s->y;
+  k = &ggs_object_kinds[ggs_objects[s->from].kind];
+  if (NEAR(x, ggs_state.x, 9, 10) && NEAR(y, ggs_state.y, 9, 10)) {
+    s->left = 0;
+    if (ggs_state.hurt) return;
+    ggs_state.hurt = HURT_FRAMES;
+    i = k->touch == GGS_TOUCH_HURT ? k->amount : 1;
+    ggs_health = ggs_health < i ? 0 : ggs_health - i;
+#if ggs_has_sound
+    if (k->touch == GGS_TOUCH_HURT && k->sound != GGS_NO_SOUND) ggs_play_sound(k->sound);
+#endif
+    return;
+  }
+  for (i = 0; i != room->object_count; i++, o++) {
+    if (!NEAR(x, o->x, 11, 12) || !NEAR(y, o->y, 11, 12)) continue;
+    if (i == s->from || o->hidden || !(ggs_object_kinds[o->kind].flags & GGS_SOLID)) continue;
+    s->left = 0;
+    return;
+  }
+}
+#endif
+#endif
+
+#if ggs_has_attack
+/* What the player's weapon meets at a place. Returns 1 if that would stop something thrown. */
+static unsigned char strike(unsigned char x, unsigned char y, unsigned char way) {
+  unsigned char i, stopped = 0;
+  const ggs_object *o = ggs_objects;
+  for (i = 0; i != room->object_count; i++, o++) {
+    if (!NEAR(x, o->x, 13, 14)) continue;
+    if (!NEAR(y, o->y, 13, 14)) continue;
+    if (o->hidden) continue;
+    if (ggs_hit_object(i, way, ggs_attack_strength) || (ggs_object_kinds[o->kind].flags & GGS_SOLID)) stopped = 1;
+  }
+  return stopped;
+}
+
+static void attack_frame(void) {
+#if ggs_attack_throws
+  if (swing) swing--;
+  if (!shots[0].left) return;
+  if (!fly(&shots[0], 3)) { shots[0].left = 0; return; }
+  if (ggs_state.ticks & 1) return;            /* it moves so little that every other frame is enough */
+  if (strike(shots[0].x, shots[0].y, shots[0].way)) shots[0].left = 0;
+#else
+  unsigned char x = ggs_state.x, y = ggs_state.y, way = ggs_state.facing;
+  weapon_shown = 0;
+  if (!swing) return;
+  swing--;
+  switch (way) {
+    case 0: y += 14; break;
+    case 1: if (y < 14) return; y -= 14; break;
+    case 2: if (x < 14) return; x -= 14; break;
+    default: if (x > 240) return; x += 14; break;
+  }
+  weapon_x = x;
+  weapon_y = y;
+  weapon_shown = 1;
+  strike(x, y, way);
+#endif
+}
+
+/* Comes after the events, so that a press that did something else does not attack as well. */
+static void start_attack(void) {
+  if (swing || !(ggs_pressed & ggs_attack_button)) return;
+#if ggs_attack_throws
+  if (shots[0].left) return;
+#endif
+#ifdef ggs_attack_needs
+  if (!ggs_attack_needs) return;
+#if ggs_attack_uses_up
+  ggs_attack_needs--;
+#endif
+#endif
+  swing = SWING_FRAMES;
+#if ggs_attack_throws
+  shots[0].x = ggs_state.x;
+  shots[0].y = ggs_state.y;
+  shots[0].way = ggs_state.facing;
+  shots[0].tile = ggs_weapon_frames[ggs_state.facing] << 2;
+  shots[0].left = 70;
+#endif
+#ifdef ggs_attack_sound
+  ggs_play_sound(ggs_attack_sound);
+#endif
+}
+#endif
+
 #if ggs_has_touch
 /* What objects do by themselves when the player meets them. */
-#define HURT_FRAMES 90
 static void touch(unsigned char i) {
   unsigned char n, *counter;
   const ggs_object_kind *k = &ggs_object_kinds[ggs_objects[i].kind];
@@ -809,7 +1270,7 @@ static void touch(unsigned char i) {
   if (k->touch != GGS_TOUCH_HURT) {
     ggs_objects[i].hidden = 1;
 #if ggs_gone_count
-    if (k->remembered) set_gone(i);
+    if (k->remembered && !(ggs_objects[i].doing & GGS_LEFT)) set_gone(i);   /* that would be what left it */
 #endif
   }
 #if ggs_has_sound
@@ -823,6 +1284,10 @@ static void touch_objects(void) {
   for (i = 0; i != room->object_count; i++, o++) {
     if (!NEAR(ggs_state.y, o->y, 16, 9)) continue;       /* most are far away */
     if (!NEAR(ggs_state.x, o->x, 13, 14)) continue;
+#if ggs_has_fights
+    if (o->doing & GGS_DAZED) continue;
+#endif
+    if (ggs_state.hurt && ggs_object_kinds[o->kind].touch == GGS_TOUCH_HURT) continue;
     if (ggs_player_touches(i)) touch(i);
   }
 }
@@ -902,6 +1367,9 @@ void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned 
   if (x >= room->width || y >= room->height) return;
   SMS_setTileatXY(x, y, tile);
   ggs_walls[(unsigned int)y * room->width + x] = is_solid;
+#if ggs_finds_ways
+  ways_old = 1;
+#endif
 }
 
 unsigned char ggs_is_solid(unsigned char x, unsigned char y) {
@@ -914,7 +1382,16 @@ void ggs_move_object(unsigned char object, unsigned char x, unsigned char y) {
   ggs_objects[object].steps = 0;
 }
 
-void ggs_show_object(unsigned char object, unsigned char shown) { ggs_objects[object].hidden = !shown; }
+void ggs_show_object(unsigned char object, unsigned char shown) {
+  ggs_object *o = &ggs_objects[object];
+#if ggs_has_fights
+  if (shown && o->hidden && (o->doing & GGS_LEFT)) {   /* it is back as it was, not as what it left */
+    o->kind = room->objects[object].kind;
+    o->doing &= ~GGS_LEFT;
+  }
+#endif
+  o->hidden = !shown;
+}
 
 /* Objects finish sliding, but the player stands still. */
 static void idle_frame(void) {
@@ -931,6 +1408,23 @@ void ggs_wait(unsigned int frames) {
 }
 
 #if ggs_letter_count
+#ifdef ggs_longest_said
+static char fetched[ggs_longest_said];
+const char *ggs_fetch(unsigned char bank, const char *words) {
+  SMS_mapROMBank(bank);
+  strcpy(fetched, words);
+  return fetched;
+}
+#if ggs_asks
+static char fetched_answers[ggs_longest_answers];
+const char *ggs_fetch_answers(unsigned char bank, const char *answers) {
+  SMS_mapROMBank(bank);
+  strcpy(fetched_answers, answers);
+  return fetched_answers;
+}
+#endif
+#endif
+
 /* The words box: 20 by 4 tiles at the bottom of the picture, with two lines of 18 letters. A name goes
    in one more row above it, a portrait to the left of the words, and answers in a box of their own
    above. All are drawn into the screen map in front of all sprites, then the map is put back. */
@@ -1339,6 +1833,9 @@ static void run_screen(unsigned char index) {
 #define WALL_BIT 0x8000
 static unsigned int under_card[ggs_card_cells];
 static ggs_object objects_before[GGS_MAX_OBJECTS];
+#if ggs_has_fights
+static fight_t fight_before;
+#endif
 
 unsigned char ggs_show_card(unsigned char card) {
   const ggs_screen *s = &ggs_screens[ggs_first_card + card];
@@ -1357,6 +1854,9 @@ unsigned char ggs_show_card(unsigned char card) {
   for (row = 0; row != room->height; row++, map += room->width) SMS_saveTileMapArea(0, row, map, room->width, 1);
   for (i = 0; i != cells; i++) under_card[i] = under_card[i] & 0x1FFF | (ggs_walls[i] ? WALL_BIT : 0);
   memcpy(objects_before, ggs_objects, sizeof(ggs_objects));
+#if ggs_has_fights
+  fight_before = fight;
+#endif
 
   run_screen(ggs_first_card + card);
   ggs_state.room = back;
@@ -1379,10 +1879,16 @@ unsigned char ggs_show_card(unsigned char card) {
   ggs_state.y = y;
   ggs_state.hurt = hurt;
   memcpy(ggs_objects, objects_before, sizeof(ggs_objects));
+#if ggs_has_fights
+  fight = fight_before;
+#endif
   for (i = 0; i != cells; i++) {
     ggs_walls[i] = under_card[i] & WALL_BIT ? 1 : 0;
     under_card[i] &= 0x1FFF;
   }
+#if ggs_finds_ways
+  if (ways_wanted) open_ways();
+#endif
   for (row = 0, map = under_card; row != room->height; row++, map += room->width) SMS_loadTileMap(0, row, map, room->width << 1);
   return 0;
 }
@@ -1469,7 +1975,22 @@ void main(void) {
 
     if (ggs_state.hurt) ggs_state.hurt--;
     move_objects(1);
+#if ggs_has_fights
+    fight_objects();
+#endif
+#if ggs_has_shooters
+    fly_shots();
+#endif
+#if ggs_has_attack
+    attack_frame();
+#if ggs_attack_throws
     move_player(SMS_getKeysStatus());
+#else
+    move_player(swing ? 0 : SMS_getKeysStatus());   /* both feet on the ground */
+#endif
+#else
+    move_player(SMS_getKeysStatus());
+#endif
     check_exits();
     if (!ggs_leaving) ggs_events_frame();
 #if ggs_has_touch
@@ -1477,6 +1998,9 @@ void main(void) {
 #endif
 #if ggs_has_health
     if (!ggs_health && !ggs_leaving) ggs_end_game();
+#endif
+#if ggs_has_attack
+    if (!ggs_leaving) start_attack();
 #endif
     if (ggs_leaving) continue;
     place_camera();

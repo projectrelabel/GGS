@@ -50,6 +50,8 @@ public static class EventCode
                     case "player-touches": Edge($"ggs_player_touches({Object(when)})", true); break;
                     case "player-touches-any": Edge($"ggs_player_touches_any({GameData.KindName(when["kind"])})", true); break;
                     case "variable-becomes": Edge($"({Condition(when with { Is = "variable-is" })})", true); break;
+                    case "object-beaten": If($"ggs_beaten == {Object(when)}"); break;
+                    case "any-beaten": If($"ggs_beaten_kind == {GameData.KindName(when["kind"])}"); break;
                     case "player-uses": If($"(ggs_pressed & GGS_BUTTON_1) && ggs_player_faces({Object(when)})"); break;
                     case "player-searches": If($"(ggs_pressed & GGS_BUTTON_1) && ggs_player_in({Area(when)})"); break;
                     case "button": If($"ggs_pressed & GGS_BUTTON_{when["button"]}"); break;
@@ -81,7 +83,7 @@ public static class EventCode
                         inside = p.Is == EventCatalogue.IfAnswer;
                         if (inside) functions.Append($"  if (answer_{asked} == {p.Number("answer")}) {{  /* {Comment(EventCatalogue.Answers(then[EventCatalogue.QuestionFor(then, i)])[p.Number("answer") - 1])} */\n");
                     }
-                    else if (p.Is == "ask") functions.Append($"  answer_{++asked} = ggs_ask({Who(p)}, {CodeGenerator.Text(p["text"])}, {CodeGenerator.Text(string.Join('\n', EventCatalogue.Answers(p)))});\n");
+                    else if (p.Is == "ask") functions.Append($"  answer_{++asked} = ggs_ask({Who(p)}, {d.Fetch(p["text"])}, {d.Fetch(GameData.Answers(p), true)});  /* {Comment(p["text"])} */\n");
                     else functions.Append(Action(p));
                 }
                 if (inside) functions.Append("  }\n");
@@ -94,6 +96,7 @@ public static class EventCode
                 "variable-is" => $"{Variable(p)} {EventCatalogue.Comparisons.First(c => c.Words == p["compare"]).C} {p.Number("value")}",
                 "player-in" => $"ggs_player_in({Area(p)})",
                 "object-in" => $"ggs_object_in({Object(p)}, {Area(p)})",
+                "none-left" => $"!ggs_count_kind({GameData.KindName(p["kind"])})",
                 "has-save" => "ggs_has_save()",
                 "chance" => $"ggs_random() < {(p.Number("percent") * 256 + 50) / 100}",
                 _ => throw new InvalidOperationException($"No code for the condition \"{p.Is}\"."),
@@ -104,7 +107,7 @@ public static class EventCode
                 // Variables stop at 0 and 255 instead of wrapping round, which nobody expects.
                 "add" => $"  {Variable(p)} = {Variable(p)} > {255 - p.Number("value")} ? 255 : {Variable(p)} + {p.Number("value")};\n",
                 "subtract" => $"  {Variable(p)} = {Variable(p)} < {p.Number("value")} ? 0 : {Variable(p)} - {p.Number("value")};\n",
-                "say" => p["who"].Length == 0 ? $"  ggs_say({CodeGenerator.Text(p["text"])});\n" : $"  ggs_speak({Who(p)}, {CodeGenerator.Text(p["text"])});\n",
+                "say" => p["who"].Length == 0 ? $"  ggs_say({d.Fetch(p["text"])});  /* {Comment(p["text"])} */\n" : $"  ggs_speak({Who(p)}, {d.Fetch(p["text"])});  /* {Comment(p["text"])} */\n",
                 "wait" => $"  ggs_wait({p.Number("tenths") * 6});\n",
                 "set-tile" => SetTile(p),
                 "move-object" => $"  ggs_move_object({Object(p)}, {p.Number("x")}, {p.Number("y")});  /* {Comment(p["object"])} */\n",
@@ -138,6 +141,7 @@ public static class EventCode
 
         var s = new StringBuilder(CodeGenerator.Banner);
         s.Append("#include \"ggs.h\"\n/* A check can make part of a later step needless. That is no mistake. */\n#pragma disable_warning 110\n#pragma disable_warning 126\n\nunsigned char ggs_vars[ggs_var_count];\n");
+        for (int i = 0; i < d.Said.Count; i++) s.Append($"extern const char said_{i}[];\n");
         if (edges > 0) s.Append($"static unsigned char was[{edges}];     /* what was true last frame */\n");
         if (timers > 0) s.Append($"static unsigned int timer[{timers}];    /* frames so far */\n");
         foreach (string f in project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is == "script").Select(p => p["function"]).Distinct().Order(StringComparer.Ordinal))
@@ -157,5 +161,5 @@ public static class EventCode
     private static string Upper(string id) => GameData.C(id).ToUpperInvariant();
     private static string Index(IEnumerable<string> names, string name) => names.ToList().IndexOf(name).ToString(System.Globalization.CultureInfo.InvariantCulture);
     /// <summary>Text that cannot end a comment early or spread it over lines.</summary>
-    private static string Comment(string text) => text.Replace("*/", "* /").Replace("/*", "/ *").Replace('\n', ' ').Replace('\r', ' ').Replace('\\', '/').Replace("??", "? ?");
+    private static string Comment(string text) => CodeGenerator.OneLine(text);
 }

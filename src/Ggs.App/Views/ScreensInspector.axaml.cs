@@ -155,6 +155,7 @@ public sealed partial class ScreensInspector : UserControl
     private void ShowIt(object? sender, RoutedEventArgs e) => _screens?.ShowIt();
     private void RemoveOrnament(object? sender, RoutedEventArgs e) => _screens?.RemoveChosen();
     private void CopyLook(object? sender, RoutedEventArgs e) => _screens?.CopyLook();
+    private void DrawWeapon(object? sender, RoutedEventArgs e) => _screens?.DrawWeapon();
     private void Remove(object? sender, RoutedEventArgs e) => _screens?.Remove();
     private void AddCount(object? sender, RoutedEventArgs e) => _screens?.AddCount();
 }

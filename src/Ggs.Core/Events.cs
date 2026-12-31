@@ -61,6 +61,8 @@ public static partial class EventCatalogue
         new("object-stops", PartRole.When, "An object stops moving", "{object} stops moving", new EventField("object", FieldType.Object)),
         new("player-touches", PartRole.When, "The player touches an object", "the player touches {object}", new EventField("object", FieldType.Object)),
         new("player-touches-any", PartRole.When, "The player touches any of a kind", "the player touches any {kind}", new EventField("kind", FieldType.Kind)),
+        new("object-beaten", PartRole.When, "An object is beaten", "{object} is beaten", new EventField("object", FieldType.Object)),
+        new("any-beaten", PartRole.When, "Any of a kind is beaten", "any {kind} is beaten", new EventField("kind", FieldType.Kind)),
         new("player-uses", PartRole.When, "The player uses an object", "the player presses button 1 facing {object}", new EventField("object", FieldType.Object)),
         new("player-searches", PartRole.When, "The player uses an area", "the player presses button 1 in {trigger}", new EventField("trigger", FieldType.Trigger)),
         new("button", PartRole.When, "A button is pressed", "button {button} is pressed", new EventField("button", FieldType.Button, "2")),
@@ -72,6 +74,7 @@ public static partial class EventCatalogue
             new EventField("variable", FieldType.Variable), new EventField("compare", FieldType.Compare, "equal to"), Number("value", 1)),
         new("player-in", PartRole.If, "The player is in an area", "the player is in {trigger}", new EventField("trigger", FieldType.Trigger)),
         new("object-in", PartRole.If, "An object is on an area", "{object} is on {trigger}", new EventField("object", FieldType.Object), new EventField("trigger", FieldType.Trigger)),
+        new("none-left", PartRole.If, "None of a kind are left", "no {kind} is left in the room", new EventField("kind", FieldType.Kind)),
         new("has-save", PartRole.If, "There is a saved game", "there is a saved game"),
         new("chance", PartRole.If, "By chance", "by chance, {percent}% of the time", Number("percent", 50, 1, 99)),
 
@@ -204,6 +207,10 @@ public static partial class EventCatalogue
                         }
                         void Exists(bool yes, string what, string? fix = null) { if (!yes) Error("GGS157", $"There is no {what} called \"{v}\".", fix); }
                     }
+                    // A warning only, because a script can beat things too, and the attack may come later.
+                    string? foe = part.Is == "any-beaten" ? part["kind"] : part.Is == "object-beaten" ? room?.Objects.FirstOrDefault(o => o.Name == part["object"])?.Kind : null;
+                    if (foe is not null && project.Objects.TryGetValue(foe, out var beaten) && beaten.Strength == 0)
+                        found.Add(new(Severity.Warning, "GGS169", $"\"{sheet.Name}\", rule {r + 1} waits for \"{beaten.Name}\" to be beaten, but nothing can beat it.", file, Fix: "Give it a number of hits in Rooms."));
                     if (part.Is == "set-tile" && room is not null && (part.Number("x") >= room.Width || part.Number("y") >= room.Height))
                         Error("GGS159", $"The tile at {part["x"]}, {part["y"]} is outside \"{room.Name}\".");
                     if (part.Is == "move-object" && room is not null && (part.Number("x") + 2 > room.Width || part.Number("y") + 2 > room.Height))

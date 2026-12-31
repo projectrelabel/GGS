@@ -1,0 +1,137 @@
+{
+  "format": 2,
+  "name": "Tin gallery",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-gallery",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "The tin gallery. Nobody has wound these toys, and still they move. There is a mallet by the wall."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-gallery",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "variable-becomes",
+        "variable": "mallet",
+        "compare": "at least",
+        "value": "1"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "A mallet! Button 1 swings it, when there is nothing to use. The ghost on the ghost train feels it too."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "player-searches",
+        "trigger": "Sign"
+      },
+      "then": [
+        {
+          "is": "say",
+          "text": "KNOCK DOWN ALL THREE DUCKS. The cannon shoots when you are in line with it. The sergeant guards the west side."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "object-beaten",
+        "object": "Sergeant"
+      },
+      "then": [
+        {
+          "is": "wait",
+          "tenths": "3"
+        },
+        {
+          "is": "say",
+          "text": "The sergeant salutes, and falls over. He leaves you a heart."
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "any-beaten",
+        "kind": "tin-duck"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "fanfare"
+        },
+        {
+          "is": "set-tile",
+          "x": "4",
+          "y": "1",
+          "tile": "bulb-lit"
+        },
+        {
+          "is": "set-tile",
+          "x": "15",
+          "y": "1",
+          "tile": "bulb-lit"
+        },
+        {
+          "is": "say",
+          "text": "Three ducks down! Five coins for the best arm at the fair."
+        },
+        {
+          "is": "add",
+          "variable": "coins",
+          "value": "5"
+        }
+      ],
+      "if": [
+        {
+          "is": "none-left",
+          "kind": "tin-duck"
+        },
+        {
+          "is": "variable-is",
+          "variable": "ducks-won",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "any-beaten",
+        "kind": "tin-duck"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "ducks-won",
+          "value": "1"
+        }
+      ],
+      "if": [
+        {
+          "is": "none-left",
+          "kind": "tin-duck"
+        }
+      ]
+    }
+  ],
+  "room": "gallery"
+}

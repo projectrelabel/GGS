@@ -53,8 +53,28 @@ public static class Validator
                 if (kind.Touch == TouchAction.Unlock && !kind.Solid) Error("GGS139", file, $"\"{kind.Name}\" is locked, but the player can walk through it.", "Tick \"Blocks the player\".");
                 if (kind.Sound is { } sound && !project.Sounds.ContainsKey(sound)) Error("GGS148", file, $"\"{kind.Name}\" makes the sound \"{sound}\", which does not exist.");
             }
+            if (kind.Strength is < 0 or > ObjectKind.MostStrength) Error("GGS167", file, $"\"{kind.Name}\" takes {kind.Strength} hits; it must be from 0 to {ObjectKind.MostStrength}.");
+            if (kind.Leaves is { } leaves && (!project.Objects.ContainsKey(leaves) || leaves == id)) Error("GGS167", file, leaves == id ? $"\"{kind.Name}\" leaves another of itself behind, so it could never be beaten." : $"\"{kind.Name}\" leaves a \"{leaves}\" behind, which does not exist.", "Choose something else for it to leave.");
+            if (kind.BeatenSound is { } cry && !project.Sounds.ContainsKey(cry)) Error("GGS148", file, $"\"{kind.Name}\" makes the sound \"{cry}\", which does not exist.");
+            if (kind.Shot is { } shot)
+            {
+                CheckWeapon(shot, file, $"What \"{kind.Name}\" shoots", "GGS168");
+                if (project.Health is null) Error("GGS168", file, $"\"{kind.Name}\" shoots at the player, but the player has no health.", "Turn on health in Screens.");
+                if (kind.Pushable) Error("GGS168", file, $"\"{kind.Name}\" shoots, so it cannot be pushed too.");
+                if (kind.ShotSound is { } bang && !project.Sounds.ContainsKey(bang)) Error("GGS148", file, $"\"{kind.Name}\" makes the sound \"{bang}\", which does not exist.");
+            }
             if (sprite is not null && look.Palette != sprite.Palette)
                 Error("GGS133", file, $"\"{kind.Name}\" uses palette \"{look.Palette}\", but the player uses \"{sprite.Palette}\". All sprites share one palette.", "Give both sprites the same palette.");
+        }
+
+        if (project.Attack is { } attack)
+        {
+            CheckWeapon(attack.Sprite, main, "The player's attack", "GGS166");
+            if (attack.Button is not (1 or 2)) Error("GGS166", main, $"The player attacks with button {attack.Button}, but there are only 1 and 2.");
+            if (attack.Strength is < 1 or > PlayerAttack.MostStrength) Error("GGS166", main, $"The player's attack has a strength of {attack.Strength}; it must be from 1 to {PlayerAttack.MostStrength}.");
+            if (attack.Sound is { } swish && !project.Sounds.ContainsKey(swish)) Error("GGS166", main, $"The player's attack makes the sound \"{swish}\", which does not exist.");
+            if (attack.Needs is { } needs && !project.Variables.Any(v => v.Name == needs)) Error("GGS166", main, $"The player's attack needs the variable \"{needs}\", which does not exist.");
+            if (attack.UsesUp && attack.Needs is null) Error("GGS166", main, "The player's attack uses something up, but it is not said what.", "Choose what it needs.");
         }
 
         foreach (var (id, room) in project.Rooms)
@@ -116,6 +136,14 @@ public static class Validator
         EventCatalogue.Check(project, found);
         return found;
 
+        void CheckWeapon(string id, string file, string what, string code)
+        {
+            if (!project.Sprites.TryGetValue(id, out var look)) { Error(code, file, $"{what} uses the sprite \"{id}\", which does not exist."); return; }
+            if (look.FrameWidth != 16 || look.FrameHeight != 16) Error(code, file, $"{what} needs a 16x16 sprite.");
+            if (look.Animations.IsEmpty) Error(code, file, $"The sprite \"{id}\" needs an animation.");
+            if (sprite is not null && look.Palette != sprite.Palette) Error(code, file, $"{what} uses palette \"{look.Palette}\", but the player uses \"{sprite.Palette}\". All sprites share one palette.", "Give both sprites the same palette.");
+        }
+
         void CheckObjects(string file, Room room)
         {
             if (room.Objects.Length > ObjectsPerRoom) Error("GGS140", file, $"\"{room.Name}\" has {room.Objects.Length} objects; at most {ObjectsPerRoom} fit in a room.");
@@ -126,7 +154,7 @@ public static class Validator
                 if (!project.Objects.TryGetValue(o.Kind, out var kind)) { Error("GGS141", file, $"\"{o.Name}\" is a \"{o.Kind}\", which does not exist."); continue; }
                 if (room.Objects.Take(i).Any(p => p.Name == o.Name)) Error("GGS142", file, $"Two objects in \"{room.Name}\" are called \"{o.Name}\".", "Rename one of them.");
                 if (o.X < 0 || o.Y < 0 || o.X + 2 > room.Width || o.Y + 2 > room.Height) { Error("GGS143", file, $"\"{o.Name}\" is outside \"{room.Name}\"."); continue; }
-                if (kind.Moves == Movement.Path)
+                if (kind.Moves is Movement.Path or Movement.Guard)
                 {
                     if (o.Path.Length > PlacedObject.MostStops) Error("GGS149", file, $"\"{o.Name}\" has {o.Path.Length} stops; at most {PlacedObject.MostStops} fit.");
                     if (o.Path.Any(s => s.X < 0 || s.Y < 0 || s.X + 2 > room.Width || s.Y + 2 > room.Height)) Error("GGS149", file, $"\"{o.Name}\" walks to a place outside \"{room.Name}\".");

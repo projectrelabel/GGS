@@ -8,6 +8,14 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.7.0",
+        [
+            ("An attack for the player", "The player can swing a weapon or throw something. Turn it on under Screens, then During play. You choose the button, the picture, the sound, and what has to be found first."),
+            ("Things to beat", "Choose a kind of object, then Fighting: how many hits it takes, what it leaves behind, and whether it stays beaten. Events can tell when something is beaten, or the last of its kind."),
+            ("Smarter enemies", "Enemies that follow the player now find their way round walls. A guard walks its path until it sees the player, and others can shoot. Build a game again to give it the new engine."),
+            ("New ready-made objects", "\"New kind of object\" also has a shooter, and a pot that breaks and leaves a coin."),
+            ("More room for words", "What events say no longer takes space from the code, so games can hold much more of it."),
+        ]),
         new("0.6.0",
         [
             ("People who speak", "Give someone a name, a picture and a voice under Events, then choose who says each line. A picture on the right shows the words as they will look in the game."),

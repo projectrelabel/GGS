@@ -202,7 +202,7 @@
       "then": [
         {
           "is": "say",
-          "text": "NORTH: workshop, stage and ghost train. EAST: arcade and big wheel. SOUTH: the cannon to Duck Island."
+          "text": "NORTH: workshop and tin gallery, stage and ghost train. EAST: arcade and big wheel. SOUTH: the cannon to Duck Island."
         },
         {
           "is": "show-screen",

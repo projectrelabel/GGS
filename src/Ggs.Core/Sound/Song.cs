@@ -201,5 +201,7 @@ public sealed record SoundEffect(string Name)
         new("Click") { Length = 3, From = 60, To = 72, Fade = 2, Volume = 13 },
         new("Splash") { Kind = SoundKind.Hiss, Length = 34, From = 92, To = 62, Rise = 1, Fade = 28, Volume = 11 },
         new("Alarm") { Length = 14, From = 74, To = 81, Fade = 2, Times = 3, Volume = 11 },
+        new("Swish") { Kind = SoundKind.Hiss, Length = 8, From = 80, To = 94, Rise = 2, Fade = 5, Volume = 9 },
+        new("Crash") { Kind = SoundKind.Hiss, Length = 20, From = 88, To = 58, Fade = 16, Volume = 12 },
     ];
 }

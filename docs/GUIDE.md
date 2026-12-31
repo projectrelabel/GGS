@@ -63,16 +63,41 @@ Choose **Objects** under Layers, then **New kind of object**. Pick one, then cli
 - **Coin** is picked up and counted.
 - **Key** opens a **Locked door**, which uses the key up.
 - **Heart** gives back one health.
+- **Shooter** stands still and shoots when the player is in line with it.
+- **Pot** breaks when it is hit, and leaves a coin.
 
 Each brings its picture, its sound and its count on screen. The first enemy or heart also gives the player three health. Change the picture under Sprites, as with any other.
 
 With an object chosen, the panel on the right sets how every one of its kind behaves:
 
-- **How it moves.** It stays put, wanders about, walks a path, or follows the player when it sees them. It has three speeds.
+- **How it moves.** It stays put, wanders about, walks a path, follows the player when it sees them, or guards a path: it walks until it sees the player, follows, then goes back. It has three speeds. What follows the player finds its way round walls and solid objects.
 - **When the player touches it.** It is picked up, hurts the player, opens for a key, or does nothing by itself.
 - **Back when the room is entered again.** Without this, what is taken or opened stays gone, also in a saved game.
 
 **To draw a path**, choose **Walks a path** and place the object. Drag the numbered places it walks to, and use **Add a stop** for more, up to eight. It goes across first, then up or down, and from the last stop back to where it stands. GGS warns you if a wall is in the way. To move a stop with the arrow keys, choose it in the list, then click into the room.
+
+### Attacks
+
+To let the player attack, open **Screens**, then **During play**, then **Attack**:
+
+- **Swing** holds the weapon out in front, and the player stands still for a moment. **Throw** sends it off in a straight line, one at a time, and the player can keep walking.
+- Choose the button, the picture and the sound. A picture with animations called down, up, left and right turns the way the player faces.
+- **It needs** is a variable that must be above 0, such as a sword that has to be found. It can also use one up each time, for things like arrows.
+
+A press that makes something talk, or that an event uses, does not attack as well.
+
+Then choose an object and open **Fighting**:
+
+- **Hits to beat it** is how strong it is. With 0, nothing can beat it.
+- **It leaves behind** turns it into another kind, such as a coin.
+- **Stays beaten** keeps it gone when the room is entered again, also in a saved game.
+- **Shoots at the player** makes it fire when the player is in line, near enough to see, and no wall is between them. At most two shots fly at once.
+
+Events can start when an object, or any of a kind, is beaten. The condition **None of a kind are left** opens a door after the last one.
+
+Eight enemies in one room can follow or guard at full speed. If they all follow, shoot and can be beaten, use six at most, or the game slows down.
+
+### Faces
 
 Give a sprite animations called down, up, left and right, and it faces the way it walks.
 
@@ -224,6 +249,7 @@ The welcome screen opens your own copy of two finished games.
 - **Midway**: a room larger than the screen, locked doors, music that changes in one area, a cannon and a boat that move the player, and a hedge that can be walked through. The sign by the pond opens a list of rides, with a star and a lock.
 - **Workshop**: parcels to push onto plates, a lever that puts them back, and a button that asks before it ends the game.
 - **Ghost train**: a soldier on a path, a ghost that follows the player, and a lever that stops a cart.
+- **Tin gallery**, west of the workshop: a mallet to swing, ducks that leave coins, a guard, a toy cannon that shoots, and a prize for the last duck.
 - **Arcade**: a puzzle in C, and a jukebox.
 - **Big wheel**: a script that ends the game with a show.
 

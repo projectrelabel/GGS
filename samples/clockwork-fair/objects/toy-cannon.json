@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "name": "Toy cannon",
+  "sprite": "cannon",
+  "solid": true,
+  "pushable": false,
+  "beaten": {
+    "hits": 3,
+    "sound": "crash",
+    "stays": true
+  },
+  "shoots": {
+    "sprite": "pea",
+    "sound": "pop",
+    "sight": 12
+  }
+}

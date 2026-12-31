@@ -17,6 +17,7 @@ public sealed partial class Inspector : UserControl
     private void AddStop(object? sender, RoutedEventArgs e) => Rooms.AddStop();
     private void RemoveStop(object? sender, RoutedEventArgs e) => Rooms.RemoveStop();
     private void DrawKind(object? sender, RoutedEventArgs e) => Rooms.DrawKind();
+    private void AddAttack(object? sender, RoutedEventArgs e) => Rooms.AddAttack();
     private void DeleteKind(object? sender, RoutedEventArgs e) => Rooms.DeleteKind();
     private void MakeEvent(object? sender, RoutedEventArgs e) => Rooms.MakeEvent();
     private void PlayHere(object? sender, RoutedEventArgs e) => Rooms.Studio.PlayHere.Execute();

@@ -10,7 +10,7 @@ public sealed record ReadyKind(string Name, string About, ObjectKind Kind, strin
     public static readonly ImmutableArray<ReadyKind> All =
     [
         new("Enemy", "Wanders about and takes one health when it touches the player",
-            new("", "", Solid: false) { Moves = Movement.Wander, Touch = TouchAction.Hurt }, "Alarm",
+            new("", "", Solid: false) { Moves = Movement.Wander, Touch = TouchAction.Hurt, Strength = 1 }, "Alarm",
             """
             ................
             ................
@@ -145,14 +145,54 @@ public sealed record ReadyKind(string Name, string About, ObjectKind Kind, strin
             .......oo.......
             ................
             """),
+        new("Shooter", "Stands still and shoots stones at the player when they are in line",
+            new("", "") { Shot = StoneName, Sight = 9, Strength = 3 }, "Crash",
+            """
+            ................
+            .....oooooo.....
+            ...oosssssdoo...
+            ..osswwsssssdo..
+            ..oswwssssssdo..
+            .osssssssssssdo.
+            .osoosssssooddo.
+            .ossoossooosddo.
+            .osssssssssssdo.
+            .ossooooooosddo.
+            .osooooooooosdo.
+            .osooooooooosdo.
+            .ossoooooosdddo.
+            .osssssssdddddo.
+            ..oooooooooooo..
+            ................
+            """),
+        new("Pot", "Breaks when the player hits it, and leaves a coin",
+            new("", "") { Strength = 1, Leaves = "Coin" }, "Crash",
+            """
+            ................
+            ................
+            ....oooooooo....
+            ...onbbbbbbro...
+            ...oooooooooo...
+            ....obbbbrro....
+            ...obnbbbbrro...
+            ..obnnbbbbbrro..
+            ..obnbbbbbbrro..
+            ..oywywywywywo..
+            ..obbbbbbbbrro..
+            ..obbbbbbbrrro..
+            ...obbbbbrrro...
+            ....obbrrrro....
+            .....oooooo.....
+            ................
+            """),
     ];
 
-    private bool NeedsHealth => Kind.Touch == TouchAction.Hurt || Kind.Counter == "health";
+    private bool NeedsHealth => Kind.Touch == TouchAction.Hurt || Kind.Shot is not null || Kind.Counter == "health";
 
     private static Rgb Colour(char c) => c switch
     {
         'o' => new(17, 17, 34), 'w' => new(255, 255, 255), 'g' => new(238, 102, 68), 'd' => new(170, 51, 51), 'y' => new(255, 204, 51), 'n' => new(204, 136, 34),
-        'b' => new(204, 136, 68), 'r' => new(136, 85, 51), 'h' => new(238, 51, 68), _ => new(153, 34, 51),
+        'b' => new(204, 136, 68), 'r' => new(136, 85, 51), 'h' => new(238, 51, 68), 's' => new(170, 170, 187), _ => new(153, 34, 51),
     };
 
     private static ImmutableArray<byte> Draw(string frame, Palette palette)
@@ -175,11 +215,100 @@ public sealed record ReadyKind(string Name, string About, ObjectKind Kind, strin
         var palette = project.Palettes[project.Sprites[project.Settings.Player.Sprite].Palette];
         (project, string sprite) = ArtEdit.AddSprite(project, name, [.. Frames.Select(f => Draw(f, palette))]);
         if (Frames.Length > 1) project = project.EditSprite(sprite, s => s with { Animations = s.Animations.SetItem("idle", [.. Enumerable.Range(0, Frames.Length).Select(i => new Cell(i))]) });
-        string sound = ProjectEdit.NewId(Sound, _ => false, "sound");
-        if (!project.Sounds.ContainsKey(sound)) project = project with { Sounds = project.Sounds.Add(sound, SoundEffect.Starters.First(s => s.Name == Sound)) };
+        (project, string sound) = WithSound(project, Sound);
         if (NeedsHealth) project = ProjectEdit.TurnOnHealth(project);
         string counter = Kind.Counter == "health" ? project.Health! : Kind.Counter;
         if (Kind.Counter.Length > 0) project = ProjectEdit.Count(project, counter);
-        return (project with { Objects = project.Objects.Add(id, Kind with { Name = name, Sprite = sprite, Sound = sound, Counter = counter }) }, id);
+        var kind = Kind with { Name = name, Sprite = sprite, Counter = counter, Sound = Kind.Touch == TouchAction.None ? null : sound };
+        if (Kind.Strength > 0) { (project, string crash) = WithSound(project, "Crash"); kind = kind with { BeatenSound = crash }; }
+        if (Kind.Shot is not null) { (project, string stone) = WithStone(project); kind = kind with { Shot = stone, ShotSound = null }; }
+        if (Kind.Leaves is { } left)
+        {
+            string? known = project.Objects.FirstOrDefault(o => o.Value.Name == left).Key;
+            if (known is null) (project, known) = All.First(r => r.Name == left).AddTo(project);
+            kind = kind with { Leaves = known };
+        }
+        return (project with { Objects = project.Objects.Add(id, kind) }, id);
+    }
+
+    private static (Project, string) WithSound(Project project, string name)
+    {
+        string id = ProjectEdit.NewId(name, _ => false, "sound");
+        return (project.Sounds.ContainsKey(id) ? project : project with { Sounds = project.Sounds.Add(id, SoundEffect.Starters.First(s => s.Name == name)) }, id);
+    }
+
+    // ---- What the player and shooters use
+
+    private const string SwordName = "Sword", StoneName = "Stone";
+    private const string Stone = """
+        ................
+        ................
+        ................
+        ................
+        .....oooooo.....
+        ....oswwssdo....
+        ....owwsssdo....
+        ....oswsssdo....
+        ....ossssddo....
+        ....osssdddo....
+        ....odddddoo....
+        .....oooooo.....
+        ................
+        ................
+        ................
+        ................
+        """, Sword = """
+        ................
+        ................
+        ................
+        ................
+        ....oo..........
+        ....oyo.........
+        .....oyooooooo..
+        .oooooywwwwwwwo.
+        .obbbbysssssssso
+        .oooooyssssssso.
+        .....oyooooooo..
+        ....oyo.........
+        ....oo..........
+        ................
+        ................
+        ................
+        """;
+
+    private static (Project, string) WithStone(Project project) => project.Sprites.ContainsKey("stone") ? (project, "stone")
+        : ArtEdit.AddSprite(project, StoneName, [Draw(Stone, project.Palettes[project.Sprites[project.Settings.Player.Sprite].Palette])]);
+
+    /// <summary>A sword that points the way the player faces. It is drawn going right and going down; the other two are mirror images.</summary>
+    private static (Project, string) WithSword(Project project)
+    {
+        if (project.Sprites.ContainsKey("sword")) return (project, "sword");
+        var right = Draw(Sword, project.Palettes[project.Sprites[project.Settings.Player.Sprite].Palette]);
+        ImmutableArray<byte> down = [.. Enumerable.Range(0, 256).Select(i => right[i % 16 * 16 + i / 16])];
+        (project, string id) = ArtEdit.AddSprite(project, SwordName, [right, down]);
+        return (project.EditSprite(id, s => s with { Animations = ImmutableSortedDictionary<string, ImmutableArray<Cell>>.Empty
+            .Add("down", [new(1)]).Add("up", [new(1, FlipY: true)]).Add("left", [new(0, FlipX: true)]).Add("right", [new(0)]) }), id);
+    }
+
+    /// <summary>
+    /// Lets the player attack, with a picture and a sound to start from. Enemies that nothing could beat so far
+    /// can be beaten from now on, because an attack that does nothing would look broken.
+    /// </summary>
+    public static Project TurnOnAttack(Project project, AttackWay way)
+    {
+        // Changing from one way to the other changes the picture too, unless the user chose their own.
+        bool own = project.Attack is { } now && now.Sprite != (now.Way == AttackWay.Swing ? "sword" : "stone");
+        string sprite = project.Attack?.Sprite ?? "";
+        if (!own) (project, sprite) = way == AttackWay.Swing ? WithSword(project) : WithStone(project);
+        if (project.Attack is { } before) return project with { Attack = before with { Way = way, Sprite = sprite } };
+        (project, string swish) = WithSound(project, "Swish");
+        project = project with { Attack = new(way, sprite) { Sound = swish } };
+        foreach (var (id, kind) in project.Objects)
+            if (kind is { Touch: TouchAction.Hurt, Strength: 0 })
+            {
+                (project, string crash) = WithSound(project, "Crash");
+                project = project with { Objects = project.Objects.SetItem(id, kind with { Strength = 1, BeatenSound = crash }) };
+            }
+        return project;
     }
 }

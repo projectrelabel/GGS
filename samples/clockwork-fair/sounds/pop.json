@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Pop",
+  "settings": {
+    "kind": "tone",
+    "length": 6,
+    "volume": 12,
+    "from": 70,
+    "to": 50,
+    "fade": 4
+  }
+}

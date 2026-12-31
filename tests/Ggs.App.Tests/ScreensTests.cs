@@ -35,7 +35,7 @@ public class ScreensTests
         desk.Click(desk.Get<Button>("NewKind"));
         desk.Shot("ready-menu");
         desk.Press(Key.Escape);
-        (string, int, int)[] places = [("Enemy", 14, 3), ("Coin", 8, 5), ("Key", 4, 13), ("Locked door", 12, 10), ("Heart", 15, 13)];
+        (string, int, int)[] places = [("Enemy", 14, 3), ("Coin", 8, 5), ("Key", 4, 13), ("Locked door", 12, 10), ("Heart", 15, 13), ("Shooter", 4, 5), ("Pot", 8, 13)];
         foreach (var (name, x, y) in places)
         {
             AddReady(desk, name);
@@ -43,7 +43,7 @@ public class ScreensTests
             desk.Drag((x, y), (x, y));
         }
         var p = desk.Studio.Project;
-        Assert.Equal(["Enemy", "Coin", "Key", "Locked door", "Heart"], desk.Rooms.Room.Objects.Select(o => o.Name));
+        Assert.Equal(["Enemy", "Coin", "Key", "Locked door", "Heart", "Shooter", "Pot"], desk.Rooms.Room.Objects.Select(o => o.Name));
         Assert.Equal(("health", (byte)3), (p.Health, p.Variables.First(v => v.Name == "health").Start));
         Assert.Equal([new("health", HudIcon.Heart), new("coins", HudIcon.Coin), new("keys", HudIcon.Key)], p.Hud);
         Assert.Empty(Validator.Check(p));
@@ -126,6 +126,71 @@ public class ScreensTests
         desk.Settle();
         Assert.StartsWith("When the player touches any Crate,", desk.Studio.Events.Reading);
         Assert.Empty(desk.Studio.Events.Problems);
+    }
+
+    [AvaloniaFact]
+    public async Task An_attack_and_what_it_beats_are_chosen_from_lists()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Rooms.Layer = Layer.Objects;
+        AddReady(desk, "Enemy");
+        desk.Drag((14, 3), (14, 3));
+        AddReady(desk, "Pot");
+        desk.Drag((8, 13), (8, 13));
+        AddReady(desk, "Shooter");
+        desk.Drag((4, 5), (4, 5));
+        ObjectKind Kind(string id) => desk.Studio.Project.Objects[id];
+        Assert.Equal("coin", Kind("pot").Leaves);
+        Assert.Equal(("stone", "crash"), (Kind("shooter").Shot, Kind("shooter").BeatenSound));
+        Assert.Null(desk.Studio.Project.Attack);
+
+        // From the inspector of something that can be beaten.
+        Assert.True(desk.Rooms.NoAttack);
+        desk.Settle();
+        var give = desk.Window.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Content is "Give the player a sword");
+        give.BringIntoView();
+        desk.Settle();
+        desk.Shot("fight-none");
+        desk.Click(give);
+        Assert.Equal((AttackWay.Swing, "sword", "swish"), (desk.Studio.Project.Attack!.Way, desk.Studio.Project.Attack.Sprite, desk.Studio.Project.Attack.Sound));
+        Assert.False(desk.Rooms.NoAttack);
+        desk.Rooms.Chosen = new(Thing.Object, 1);
+        desk.Rooms.KindLeaves = desk.Rooms.LeavesNames.ToList().IndexOf("Enemy");
+        Assert.Equal("enemy", Kind("pot").Leaves);
+        desk.Rooms.KindStrength = 3;
+        desk.Rooms.KindStaysBeaten = true;
+        desk.Rooms.KindShot = desk.Rooms.ShotNames.ToList().IndexOf("stone");
+        desk.Rooms.KindMoves = (int)Movement.Guard;
+        Assert.Equal((3, true, "stone", Movement.Guard), (Kind("pot").Strength, Kind("pot").StaysBeaten, Kind("pot").Shot, Kind("pot").Moves));
+        Assert.True(desk.Rooms.HasPath && desk.Rooms.KindSees);
+        desk.Window.GetVisualDescendants().OfType<ComboBox>().Single(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Sound when it shoots").BringIntoView();
+        desk.Settle();
+        desk.Shot("fight-kind");
+        Assert.Empty(Validator.Check(desk.Studio.Project));
+
+        desk.Press(Key.D5, Avalonia.Input.RawInputModifiers.Control);
+        var screens = desk.Studio.Screens;
+        screens.Index = 3;
+        desk.Settle();
+        desk.Shot("attack-swing");
+        screens.AttackIndex = 2;
+        Assert.Equal((AttackWay.Throw, "stone"), (desk.Studio.Project.Attack!.Way, desk.Studio.Project.Attack.Sprite));
+        screens.AttackNeed = screens.AttackNeeds.ToList().IndexOf("coins");
+        screens.AttackUsesUp = true;
+        screens.AttackStrength = 2;
+        screens.AttackButton = 0;
+        desk.Settle();
+        desk.Shot("attack-throw");
+        Assert.Equal(new PlayerAttack(AttackWay.Throw, "stone") { Button = 1, Strength = 2, Sound = "swish", Needs = "coins", UsesUp = true }, desk.Studio.Project.Attack);
+        Assert.True(await desk.Studio.SaveAsync());
+        Assert.Equal(desk.Studio.Project.Attack, ProjectStore.Load(desk.Studio.Folder!).Project!.Attack);
+        screens.AttackIndex = 0;
+        Assert.Null(desk.Studio.Project.Attack);
+
+        // What only hurt the player until now can be beaten once there is an attack.
+        desk.Studio.Edit("Weaken", p => p with { Objects = p.Objects.SetItem("enemy", p.Objects["enemy"] with { Strength = 0 }) });
+        screens.AttackIndex = 1;
+        Assert.Equal(1, Kind("enemy").Strength);
     }
 
     [AvaloniaFact]
@@ -403,12 +468,13 @@ public class ScreensTests
     public async Task News_is_told_once_after_an_update_and_never_to_a_new_user()
     {
         Assert.Equal(Updates.Version, News.All[0].Version);
-        Assert.Equal(["0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0"], News.Since("0.2.0").Select(n => n.Version));
-        Assert.Equal(["0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0"], News.Since(null).Select(n => n.Version)); // 0.2.0 and older did not say
-        Assert.Equal(["0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0", "0.2.0"], News.Since("0.1.0").Select(n => n.Version));
-        Assert.Equal(["0.6.0", "0.5.0", "0.4.0", "0.3.1"], News.Since("0.3.0").Select(n => n.Version));
-        Assert.Equal(["0.6.0"], News.Since("0.5.0").Select(n => n.Version));
-        Assert.Empty(News.Since("0.6.0"));
+        Assert.Equal(["0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0"], News.Since("0.2.0").Select(n => n.Version));
+        Assert.Equal(["0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0"], News.Since(null).Select(n => n.Version)); // 0.2.0 and older did not say
+        Assert.Equal(["0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0", "0.2.0"], News.Since("0.1.0").Select(n => n.Version));
+        Assert.Equal(["0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1"], News.Since("0.3.0").Select(n => n.Version));
+        Assert.Equal(["0.7.0", "0.6.0"], News.Since("0.5.0").Select(n => n.Version));
+        Assert.Equal(["0.7.0"], News.Since("0.6.0").Select(n => n.Version));
+        Assert.Empty(News.Since("0.7.0"));
 
         await using var desk = await Desk.OpenAsync(project: false);
         var shown = desk.Studio.ShowNewsAsync();

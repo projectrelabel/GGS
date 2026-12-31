@@ -42,7 +42,8 @@ public static partial class ProjectStore
 
     // ---- File shapes. Property order here is the order in the file.
 
-    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null, string? Health = null, HudItem[]? OnScreen = null, Dictionary<string, ScreenDto>? Screens = null, Dictionary<string, ScreenDto>? ChapterScreens = null, Dictionary<string, Speaker>? People = null, WordPace? WordPace = null, bool? Fades = null);
+    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null, string? Health = null, HudItem[]? OnScreen = null, Dictionary<string, ScreenDto>? Screens = null, Dictionary<string, ScreenDto>? ChapterScreens = null, Dictionary<string, Speaker>? People = null, WordPace? WordPace = null, bool? Fades = null, AttackDto? Attack = null);
+    private sealed record AttackDto(AttackWay Way, string Sprite, int Button = 2, int Strength = 1, string? Sound = null, string? Needs = null, bool? UsesUp = null);
     private sealed record ScreenDto(string Heading, string? Words = null, string? First = null, string? Second = null, string? Room = null, string? Music = null, string? Name = null, LookDto? Look = null, EntryDto[]? Entries = null);
     private sealed record LookDto(FrameKind? Frame = null, bool? Box = null, string? Palette = null, int? Paper = null, int? Words = null, int? Line = null, OrnamentDto[]? Ornaments = null);
     private sealed record OrnamentDto(int X, int Y, OrnamentPicture? Picture = null, string? Sprite = null, bool? Flip = null);
@@ -56,7 +57,9 @@ public static partial class ProjectStore
     private sealed record ReferenceDto(string Image, double Opacity, double Scale, double X, double Y, double[]? Crop = null, bool Visible = true, bool Locked = false, bool Snap = false, bool Under = false);
     private sealed record ExitDto(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
 
-    private sealed record ObjectDto(int Format, string Name, string Sprite, bool Solid = true, bool Pushable = false, MovesDto? Moves = null, TouchDto? Touch = null);
+    private sealed record ObjectDto(int Format, string Name, string Sprite, bool Solid = true, bool Pushable = false, MovesDto? Moves = null, TouchDto? Touch = null, BeatenDto? Beaten = null, ShootsDto? Shoots = null);
+    private sealed record BeatenDto(int Hits, string? Leaves = null, string? Sound = null, bool? Stays = null);
+    private sealed record ShootsDto(string Sprite, string? Sound = null, int Sight = 6);
     private sealed record MovesDto(Movement How, Pace Pace = Pace.Normal, int Sight = 6);
     private sealed record TouchDto(TouchAction Does, string? Counter = null, int Amount = 1, string? Sound = null, bool? Returns = null);
     private sealed record PlacedDto(string Name, string Kind, int X, int Y, MapPosition[]? Path = null);
@@ -117,8 +120,9 @@ public static partial class ProjectStore
             var rooms = LoadAll<RoomDto, Room>("rooms", "room", (d, f) => ToRoom(d, f, tilesets));
             var objects = LoadAll<ObjectDto, ObjectKind>("objects", "object", (d, _) => new(d.Name, d.Sprite, d.Solid || d.Pushable, d.Pushable)
             {
-                Moves = d.Moves?.How ?? Movement.None, Pace = d.Moves?.Pace ?? Pace.Normal, Sight = d.Moves?.Sight ?? 6,
+                Moves = d.Moves?.How ?? Movement.None, Pace = d.Moves?.Pace ?? Pace.Normal, Sight = d.Moves?.Sight ?? d.Shoots?.Sight ?? 6,
                 Touch = d.Touch?.Does ?? TouchAction.None, Counter = d.Touch?.Counter ?? "", Amount = d.Touch?.Amount ?? 1, Sound = d.Touch?.Sound, Returns = d.Touch?.Returns ?? false,
+                Strength = d.Beaten?.Hits ?? 0, Leaves = d.Beaten?.Leaves, BeatenSound = d.Beaten?.Sound, StaysBeaten = d.Beaten?.Stays ?? false, Shot = d.Shoots?.Sprite, ShotSound = d.Shoots?.Sound,
             });
             var events = LoadAll<EventsDto, EventSheet>("events", "events", (d, _) => new(d.Name, d.Room,
                 [.. d.Rules.Select(r => new EventRule(ToPart(r.When), [.. (r.If ?? []).Select(ToPart)], [.. r.Then.Select(ToPart)]))]));
@@ -139,7 +143,8 @@ public static partial class ProjectStore
             return settings is null || Problems.HasErrors() ? null : new(settings, palettes, tilesets, sprites, rooms) { References = references, Objects = objects, Events = events, Scripts = scripts, Songs = songs, Sounds = sounds,
                 Variables = [.. (dto!.Variables ?? []).Select(v => new Variable(v.Key, v.Value))],
                 Health = dto.Health, Hud = [.. dto.OnScreen ?? []], Screens = ToScreens(dto.Screens ?? []), Cards = ToCards(dto.ChapterScreens ?? []),
-                Speakers = ToSpeakers(dto.People ?? []), WordPace = dto.WordPace is { } pace && Enum.IsDefined(pace) ? pace : WordPace.Quick, Fades = dto.Fades ?? true };
+                Speakers = ToSpeakers(dto.People ?? []), WordPace = dto.WordPace is { } pace && Enum.IsDefined(pace) ? pace : WordPace.Quick, Fades = dto.Fades ?? true,
+                Attack = dto.Attack is { } a ? new(a.Way, a.Sprite) { Button = a.Button, Strength = a.Strength, Sound = a.Sound, Needs = a.Needs, UsesUp = a.UsesUp ?? false } : null };
         }
 
         private ImmutableSortedDictionary<ScreenKind, Screen> ToScreens(Dictionary<string, ScreenDto> all)
@@ -536,7 +541,8 @@ public static partial class ProjectStore
             project.Health, project.Hud.IsEmpty ? null : [.. project.Hud],
             project.Screens.IsEmpty ? null : project.Screens.ToDictionary(x => ScreenNames.First(n => n.Kind == x.Key).Name, x => ToDto(x.Value)),
             project.Cards.IsEmpty ? null : project.Cards.ToDictionary(x => x.Key, x => ToDto(x.Value)),
-            project.Speakers.IsEmpty ? null : project.Speakers.ToDictionary(), project.WordPace == WordPace.Quick ? null : project.WordPace, project.Fades ? null : false));
+            project.Speakers.IsEmpty ? null : project.Speakers.ToDictionary(), project.WordPace == WordPace.Quick ? null : project.WordPace, project.Fades ? null : false,
+            project.Attack is { } a ? new(a.Way, a.Sprite, a.Button, a.Strength, a.Sound, a.Needs, a.UsesUp ? true : null) : null));
         foreach (var (id, p) in project.Palettes)
             Add($"palettes/{id}.json", new PaletteDto(f, [.. p.GameGear.Select(c => c.ToShortString())], [.. p.MasterSystem.Select(c => c.ToString())]));
         foreach (var (id, t) in project.Tilesets)
@@ -555,7 +561,9 @@ public static partial class ProjectStore
         }
         foreach (var (id, o) in project.Objects) Add($"objects/{id}.json", new ObjectDto(f, o.Name, o.Sprite, o.Solid, o.Pushable,
             o.Moves == Movement.None ? null : new(o.Moves, o.Pace, o.Sight),
-            o.Touch == TouchAction.None ? null : new(o.Touch, NullIfEmpty(o.Counter), o.Amount, o.Sound, o.Returns ? true : null)));
+            o.Touch == TouchAction.None ? null : new(o.Touch, NullIfEmpty(o.Counter), o.Amount, o.Sound, o.Returns ? true : null),
+            o is { Strength: 0, Leaves: null, BeatenSound: null, StaysBeaten: false } ? null : new(o.Strength, o.Leaves, o.BeatenSound, o.StaysBeaten ? true : null),
+            o.Shot is { } shot ? new(shot, o.ShotSound, o.Sight) : null));
         foreach (var (id, e) in project.Events)
             Add($"events/{id}.json", new EventsDto(f, e.Name, [.. e.Rules.Select(r => new RuleDto(ToDto(r.When), [.. r.Then.Select(ToDto)], r.If.IsEmpty ? null : [.. r.If.Select(ToDto)]))], e.Room));
         foreach (var (id, song) in project.Songs)

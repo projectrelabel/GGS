@@ -65,7 +65,8 @@ public static class Budget
     /// The game relies on this never being too low, because it draws a room that stays within the limit in a simpler way.
     /// </summary>
     /// <param name="tens">Whether the counts may be over 9, which takes a third sprite in each corner.</param>
-    public static int SpritesOnALine(Project project, Room room, Target target = Target.GameGear, bool tens = false)
+    /// <param name="flying">Whether to count what is swung, thrown or shot too, which is only there for a moment.</param>
+    public static int SpritesOnALine(Project project, Room room, Target target = Target.GameGear, bool tens = false, bool flying = false)
     {
         var rows = new int[room.Height + 2];
         var open = Open(project, room);
@@ -82,6 +83,12 @@ public static class Budget
             // They cover 16 pixels from the fourth line of the picture, wherever the picture is in the room.
             int view = HardwareProfile.For(target).ViewHeight / 8, over = Math.Max(0, (view - room.Height) / 2), scroll = Math.Max(0, room.Height - view);
             for (int y = Math.Max(0, -over); y <= 2 - over + scroll && y < room.Height; y++) rows[y] += (Math.Min(project.Hud.Length, HudItem.Most) + 1) / 2 * (tens ? 3 : 2);
+        }
+        if (flying)
+        {
+            int shooters = room.Objects.Count(o => Becomes(project, o.Kind).Any(k => k.Shot is not null));
+            int extra = (project.Attack is null ? 0 : 2) + 2 * Math.Min(2, shooters);
+            for (int y = 0; y < rows.Length; y++) rows[y] += extra;
         }
         return rows.Max();
     }
@@ -102,21 +109,30 @@ public static class Budget
     private static IEnumerable<EventPart> PartsIn(Project project, Room room) =>
         project.Events.Values.Where(e => e.Room is not { } id || project.Rooms.TryGetValue(id, out var r) && ReferenceEquals(r, room)).SelectMany(e => e.Rules).SelectMany(r => r.Then);
 
+    /// <summary>A kind, and what is left when it is beaten, and so on.</summary>
+    private static List<ObjectKind> Becomes(Project project, string id)
+    {
+        var all = new List<ObjectKind>();
+        for (string? next = id; next is not null && project.Objects.TryGetValue(next, out var kind) && !all.Contains(kind); next = kind.Leaves) all.Add(kind);
+        return all;
+    }
+
     /// <summary>The rows of tiles that an object covers in any place it can be.</summary>
     private static HashSet<int> Rows(Project project, Room room, PlacedObject o, bool[] open)
     {
-        var kind = project.Objects[o.Kind];
+        var kinds = Becomes(project, o.Kind);
         var starts = new List<(int X, int Y)> { (o.X, o.Y) };
         foreach (var part in PartsIn(project, room))
             if (part.Is == "move-object" && part["object"] == o.Name) starts.Add((part.Number("x"), part.Number("y")));
-        if (kind.Moves == Movement.Path)
+        // A hit can knock it off its path.
+        if (kinds.All(k => k is { Moves: Movement.Path, Strength: 0 }))
         {
             // It never leaves the box round its stops, even when something makes it go another way.
             int top = starts.Concat(o.Path.Select(s => (s.X, s.Y))).Min(s => s.Item2), bottom = starts.Concat(o.Path.Select(s => (s.X, s.Y))).Max(s => s.Item2);
             return [.. Enumerable.Range(top, Math.Max(0, Math.Min(room.Height, bottom + 2) - top))];
         }
         var seen = new HashSet<(int X, int Y)>(starts);
-        if (kind.CanMove)
+        if (kinds.Any(k => k.CanMove))
         {
             bool Fits(int x, int y) => x >= 0 && y >= 0 && x + 2 <= room.Width && y + 2 <= room.Height
                 && open[y * room.Width + x] && open[y * room.Width + x + 1] && open[(y + 1) * room.Width + x] && open[(y + 1) * room.Width + x + 1];

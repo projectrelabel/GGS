@@ -76,7 +76,7 @@
           <TextBlock Classes="muted" Text="How it moves" />
           <ComboBox ItemsSource="{x:Static m:RoomEditor.MovementNames}" SelectedIndex="{Binding KindMoves}" AutomationProperties.Name="How it moves" />
           <ComboBox ItemsSource="{x:Static m:RoomEditor.PaceNames}" SelectedIndex="{Binding KindPace}" IsVisible="{Binding KindWalks}" AutomationProperties.Name="Speed" />
-          <u:NumericIntUpDown Value="{Binding KindSight}" Minimum="1" Maximum="32" InnerLeftContent="Sees, in tiles" IsVisible="{Binding KindFollows}" ToolTip.Tip="How near the player must be before it follows" AutomationProperties.Name="How far it sees, in tiles" />
+          <u:NumericIntUpDown Value="{Binding KindSight}" Minimum="1" Maximum="32" InnerLeftContent="Sees, in tiles" IsVisible="{Binding KindSees}" ToolTip.Tip="How near the player must be before it follows or shoots" AutomationProperties.Name="How far it sees, in tiles" />
           <CheckBox IsChecked="{Binding KindSolid}">Blocks the player</CheckBox>
           <CheckBox IsChecked="{Binding KindPushable}">Can be pushed</CheckBox>
           <TextBlock Classes="muted" Text="When the player touches it" />
@@ -94,6 +94,29 @@
           <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding KindNote}" />
           <Button HorizontalAlignment="Stretch" Click="DrawKind">Draw it</Button>
           <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteKind" IsVisible="{Binding KindUnused}">Delete this kind</Button>
+        </StackPanel>
+        </c:Fold>
+        <c:Fold Header="Fighting" Key="room-fight" IsVisible="{Binding HasKind}">
+        <StackPanel Spacing="8">
+          <u:NumericIntUpDown Value="{Binding KindStrength}" Minimum="0" Maximum="50" InnerLeftContent="Hits to beat it" AutomationProperties.Name="Hits to beat it" />
+          <TextBlock Classes="body muted" TextWrapping="Wrap" Text="At 0, the player's attack does nothing to it." IsVisible="{Binding !KindBeatable}" />
+          <StackPanel Spacing="8" IsVisible="{Binding NoAttack}">
+            <TextBlock Classes="body muted" TextWrapping="Wrap" Text="The player has no attack yet." />
+            <Button HorizontalAlignment="Stretch" Click="AddAttack">Give the player a sword</Button>
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding KindBeatable}">
+            <TextBlock Classes="muted" Text="It leaves behind" />
+            <ComboBox ItemsSource="{Binding LeavesNames}" SelectedIndex="{Binding KindLeaves}" AutomationProperties.Name="What it leaves behind" />
+            <TextBlock Classes="muted" Text="Sound when beaten" />
+            <ComboBox ItemsSource="{Binding KindSoundNames}" SelectedIndex="{Binding KindBeatenSound}" AutomationProperties.Name="Sound when beaten" />
+            <CheckBox IsChecked="{Binding KindStaysBeaten}" ToolTip.Tip="Otherwise it is back when the room is entered again">Stays beaten for good</CheckBox>
+          </StackPanel>
+          <TextBlock Classes="muted" Text="Shoots at the player" />
+          <ComboBox ItemsSource="{Binding ShotNames}" SelectedIndex="{Binding KindShot}" AutomationProperties.Name="What it shoots" />
+          <StackPanel Spacing="8" IsVisible="{Binding KindShoots}">
+            <TextBlock Classes="muted" Text="Sound when it shoots" />
+            <ComboBox ItemsSource="{Binding KindSoundNames}" SelectedIndex="{Binding KindShotSound}" AutomationProperties.Name="Sound when it shoots" />
+          </StackPanel>
         </StackPanel>
         </c:Fold>
         <!-- Area -->

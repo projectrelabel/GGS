@@ -154,7 +154,8 @@ public static class ArtEdit
 
     /// <summary>What still uses a sprite, in words, or null when it can go.</summary>
     public static string? UserOf(Project project, string sprite) =>
-        project.Settings.Player.Sprite == sprite ? "the player" : project.Objects.Values.FirstOrDefault(o => o.Sprite == sprite)?.Name
+        project.Settings.Player.Sprite == sprite ? "the player" : project.Objects.Values.FirstOrDefault(o => o.Sprite == sprite || o.Shot == sprite)?.Name
+        ?? (project.Attack?.Sprite == sprite ? "the player's attack" : null)
         ?? (Screen.All(project).FirstOrDefault(s => s.Screen.Look.Ornaments.Any(o => o.Sprite == sprite)) is { Screen: not null } used ? used.Kind is { } kind ? Screen.Name(kind) : used.Screen.Title : null)
         ?? project.Speakers.Values.FirstOrDefault(s => s.Sprite == sprite)?.Name;
 }

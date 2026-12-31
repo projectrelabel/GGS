@@ -97,6 +97,25 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.7.0: done
+
+Works, checked by tests that use the real window, and by tests that play the games in an emulator on both consoles:
+- The player can swing or throw, with a chosen button, picture and sound, and a variable that is needed or used up.
+- Objects take hits, are pushed back, leave something behind, and come back or stay beaten, also in a saved game.
+- Followers find their way round walls and solid objects. Guards go back to their path. Shooters fire only with a clear line.
+- Three new parts for events: an object is beaten, any of a kind is beaten, and none of a kind are left.
+- What events say is stored outside the space for code. That freed 2.4 KB in Clockwork Fair.
+- Clockwork Fair has a new ride, the Tin gallery, which uses all of these. It can still be finished on both consoles.
+
+Good to know:
+- Eight followers or guards run at full speed. With every ability at once, six do, seven lose under 5% and eight lose 15 to 18%.
+- At most two enemy shots fly at once, and one thing thrown by the player.
+- There is one attack in a game, not one for each weapon.
+- Enemies in games made before now find their way round walls too, once the games are built again.
+- The first build after a change to objects or settings takes longer than before: about 17 seconds in place of 12 for Clockwork Fair on the test machine. Changing words does not cause this.
+- A project that uses the new settings does not open in an older GGS.
+- Not tried on a real console. The new sounds have not been judged by ear.
+
 ## Version 0.6.0: done
 
 Works, checked by tests that use the real window, and by comparing the preview with the emulator's picture on both consoles:

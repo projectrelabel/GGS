@@ -180,6 +180,7 @@ public static class ProjectEdit
         {
             Variables = [.. project.Variables.Select(v => v.Name == from ? v with { Name = to } : v)],
             Health = project.Health == from ? to : project.Health,
+            Attack = project.Attack is { } a && a.Needs == from ? a with { Needs = to } : project.Attack,
             Hud = [.. project.Hud.Select(h => h.Variable == from ? h with { Variable = to } : h)],
             Objects = project.Objects.SetItems(project.Objects.Where(o => o.Value.Counter == from).Select(o => KeyValuePair.Create(o.Key, o.Value with { Counter = to }))),
         }, FieldType.Variable, null, from, to);
@@ -249,7 +250,8 @@ public static class ProjectEdit
     {
         Health = null,
         Hud = project.Hud.RemoveAll(h => h.Variable == project.Health),
-        Objects = project.Objects.SetItems(project.Objects.Where(o => o.Value.Touch == TouchAction.Hurt).Select(o => KeyValuePair.Create(o.Key, o.Value with { Touch = TouchAction.None }))),
+        Objects = project.Objects.SetItems(project.Objects.Where(o => o.Value.Touch == TouchAction.Hurt).Select(o => KeyValuePair.Create(o.Key, o.Value with { Touch = TouchAction.None })))
+            .SetItems(project.Objects.Where(o => o.Value.Shot is not null).Select(o => KeyValuePair.Create(o.Key, o.Value with { Shot = null, ShotSound = null, Touch = o.Value.Touch == TouchAction.Hurt ? TouchAction.None : o.Value.Touch }))),
     };
 
     /// <summary>Changes how a kind moves. Those that start to walk a path are each given somewhere to walk to.</summary>
@@ -257,7 +259,7 @@ public static class ProjectEdit
     {
         var k = project.Objects[kind];
         project = project with { Objects = project.Objects.SetItem(kind, k with { Moves = moves, Pushable = k.Pushable && moves == Movement.None }) };
-        if (moves == Movement.Path)
+        if (moves is Movement.Path or Movement.Guard)
             foreach (var (id, room) in project.Rooms)
                 if (room.Objects.Any(o => o.Kind == kind && o.Path.IsEmpty))
                     project = project with { Rooms = project.Rooms.SetItem(id, room with { Objects = [.. room.Objects.Select(o => o.Kind == kind && o.Path.IsEmpty ? AddStop(project, room, o) : o)] }) };
@@ -287,12 +289,13 @@ public static class ProjectEdit
     /// <summary>How many things count with a variable: lines of events, kinds of object, and the player's health.</summary>
     public static int CountVariableUses(Project project, string name) =>
         project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.If.Add(r.When).AddRange(r.Then)).Count(p => EventCatalogue.Find(p.Is)?.Fields.Any(f => f.Type == FieldType.Variable && p[f.Name] == name) == true)
-        + project.Objects.Values.Count(o => o.Touch is TouchAction.Collect or TouchAction.Unlock && o.Counter == name) + (project.Health == name ? 1 : 0)
+        + project.Objects.Values.Count(o => o.Touch is TouchAction.Collect or TouchAction.Unlock && o.Counter == name) + (project.Health == name ? 1 : 0) + (project.Attack?.Needs == name ? 1 : 0)
         + Screen.All(project).SelectMany(s => s.Screen.Entries).Sum(e => (e.Done == name ? 1 : 0) + (e.Needs == name ? 1 : 0));
 
-    /// <summary>True if no room holds one and no event names it.</summary>
+    /// <summary>True if no room holds one, nothing leaves one behind, and no event names it.</summary>
     public static bool IsKindUnused(Project project, string kind) =>
-        !project.Rooms.Values.Any(r => r.Objects.Any(o => o.Kind == kind)) && !project.Events.Values.SelectMany(e => e.Rules).Any(r => r.When.Is == "player-touches-any" && r.When["kind"] == kind);
+        !project.Rooms.Values.Any(r => r.Objects.Any(o => o.Kind == kind)) && !project.Objects.Values.Any(o => o.Leaves == kind)
+        && !project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.If.Add(r.When)).Any(p => p["kind"] == kind);
 
     /// <param name="roomId">Only events of this room, or null for all of them.</param>
     private static Project RenameInEvents(Project project, FieldType type, string? roomId, string from, string to)

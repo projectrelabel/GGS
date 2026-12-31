@@ -40,6 +40,26 @@ internal sealed class Walker(Game game, Project project)
     public async Task GoAsync(int toX, int toY)
     {
         await ReadAsync();
+        var path = await PathAsync(toX, toY, exact: true);
+        // Corners only: long straight runs are one press.
+        for (int i = 0; i < path.Count; i++)
+            if (i == 0 || i == path.Count - 1 || (path[i].X - path[i - 1].X, path[i].Y - path[i - 1].Y) != (path[i + 1].X - path[i].X, path[i + 1].Y - path[i].Y)) await ToPixelAsync(path[i].X * 8, path[i].Y * 8);
+    }
+
+    /// <summary>One tile nearer to something that may move, or may itself be in the way.</summary>
+    public async Task StepTowardsAsync(int toX, int toY)
+    {
+        var path = await PathAsync(toX, toY, exact: false);
+        var s = await game.StateAsync();
+        var (x, y) = path.Count > 1 && (s.X, s.Y) == (path[0].X * 8, path[0].Y * 8) ? path[1] : path[0];
+        if (s.X != x * 8) await game.Emulator.PressAsync(s.X < x * 8 ? Keys.Right : Keys.Left, Math.Abs(s.X - x * 8));
+        else if (s.Y != y * 8) await game.Emulator.PressAsync(s.Y < y * 8 ? Keys.Down : Keys.Up, Math.Abs(s.Y - y * 8));
+        else await game.Emulator.PressAsync(Keys.One, 2); // as near as can be, or something spoke
+        if (await game.StateAsync() is var now && (now.X, now.Y) == (s.X, s.Y)) await game.Emulator.PressAsync(Keys.One, 2);
+    }
+
+    private async Task<List<(int X, int Y)>> PathAsync(int toX, int toY, bool exact)
+    {
         var room = project.Rooms[await RoomAsync()];
         var walls = await game.Emulator.ReadRamAsync(game.Symbol("_ggs_walls"), room.Width * room.Height);
         var blocks = new List<(int X, int Y)>();
@@ -56,14 +76,13 @@ internal sealed class Walker(Game game, Project project)
         while (next.TryDequeue(out var p) && p != goal)
             foreach (var q in new[] { (p.X + 1, p.Y), (p.X - 1, p.Y), (p.X, p.Y + 1), (p.X, p.Y - 1) })
                 if (!from.ContainsKey(q) && Free(q.Item1, q.Item2)) { from[q] = p; next.Enqueue(q); }
+        if (!exact) goal = from.Keys.MinBy(p => Math.Abs(p.X - toX) + Math.Abs(p.Y - toY));
         Assert.True(from.ContainsKey(goal), $"There is no way from {start} to {goal} in \"{room.Name}\".");
         var path = new List<(int X, int Y)>();
         for (var p = goal; p != start; p = from[p]) path.Add(p);
         path.Add(start);
         path.Reverse();
-        // Corners only: long straight runs are one press.
-        for (int i = 0; i < path.Count; i++)
-            if (i == 0 || i == path.Count - 1 || (path[i].X - path[i - 1].X, path[i].Y - path[i - 1].Y) != (path[i + 1].X - path[i].X, path[i + 1].Y - path[i].Y)) await ToPixelAsync(path[i].X * 8, path[i].Y * 8);
+        return path;
     }
 
     private async Task ToPixelAsync(int x, int y)
@@ -398,6 +417,9 @@ public class DemoTests
         Assert.Contains(kinds, k => k.Pushable);
         Assert.Contains(kinds, k => k.Returns);
         Assert.Contains(kinds, k => ObjectKind.Faces(p.Sprites[k.Sprite]));
+        Assert.Contains(kinds, k => k is { Strength: > 1, Leaves: not null, BeatenSound: not null, StaysBeaten: true });
+        Assert.Contains(kinds, k => k is { Shot: not null, ShotSound: not null });
+        Assert.True(p.Attack is { Needs: not null, Sound: not null } && ObjectKind.Faces(p.Sprites[p.Attack.Sprite]));
         Assert.Empty(Enum.GetValues<ScreenKind>().Except(p.Screens.Keys));
         Assert.All(Screen.All(p), x => Assert.NotEqual(FrameKind.None, x.Screen.Look.Frame));
         Assert.Contains(Screen.All(p), x => !x.Screen.Look.Box);
@@ -421,7 +443,62 @@ public class DemoTests
         Assert.Contains(p.Rooms.Values, r => r.Solid.Contains(false)); // the hedge that is only paint
         Assert.Contains(p.Rooms.Values, r => r.Reference is not null);
         foreach (var target in Enum.GetValues<Target>())
-            Assert.All(Budget.Measure(p, target), l => Assert.True(l.Level == BudgetLevel.Fine || l is { Name: "Sprites on a line", Level: BudgetLevel.Close }, $"{l.Name} {l.Text} {l.Advice}"));
+            Assert.All(Budget.Measure(p, target), l => Assert.True(l.Level == BudgetLevel.Fine || l is { Name: "Sprites on a line" or "Sprite tiles", Level: BudgetLevel.Close }, $"{l.Name} {l.Text} {l.Advice}"));
+    }
+
+    [Theory]
+    [InlineData(Target.GameGear)]
+    [InlineData(Target.MasterSystem)]
+    public async Task Clockwork_Fair_has_a_gallery_to_fight_in(Target target)
+    {
+        var p = Support.LoadSample("clockwork-fair");
+        // Plenty of health, because this player walks straight into things.
+        p = p with
+        {
+            Screens = p.Screens.Clear(), Settings = p.Settings with { Player = p.Settings.Player with { Room = "gallery", X = 17, Y = 9 } },
+            Variables = [.. p.Variables.Select(v => v.Name == "health" ? v with { Start = 99 } : v)],
+        };
+        await using var game = await Game.StartAsync(p, target);
+        var player = new Walker(game, p);
+        await game.Emulator.RunAsync(60);
+        await player.ReadAsync();
+        await player.ShotAsync("gallery");
+        var mallet = p.Rooms["gallery"].Objects.First(o => o.Name == "Mallet");
+        await player.GoAsync(mallet.X, mallet.Y);
+        await player.ReadAsync();
+        Assert.Equal(1, await player.VariableAsync("mallet"));
+        async Task BeatAsync(string name)
+        {
+            int kind = -1, index = p.Rooms["gallery"].Objects.TakeWhile(o => o.Name != name).Count();
+            async Task<int> KindAsync() => (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_objects") + index * 8 + 2, 1))[0];
+            kind = await KindAsync();
+            for (int i = 0; i < 600; i++)
+            {
+                if (await KindAsync() != kind || (await player.ObjectAsync(name)).Hidden) return;
+                var (o, s) = (await player.ObjectAsync(name), await game.StateAsync());
+                int dx = o.X - s.X, dy = o.Y - s.Y;
+                if (Math.Abs(dx) < 24 && Math.Abs(dy) < 24 && (Math.Abs(dx) < 12 || Math.Abs(dy) < 12))
+                {
+                    await game.Emulator.PressAsync(Math.Abs(dx) > Math.Abs(dy) ? dx > 0 ? Keys.Right : Keys.Left : dy > 0 ? Keys.Down : Keys.Up, 1);
+                    await game.Emulator.PressAsync(Keys.One, 5);
+                    if (i < 40) await player.ShotAsync("gallery-swing");
+                    await game.Emulator.RunAsync(20);
+                }
+                else await player.StepTowardsAsync(o.X / 8, o.Y / 8);
+            }
+            Assert.Fail($"{name} was never beaten.");
+        }
+        int coins = await player.VariableAsync("coins");
+        foreach (int duck in new[] { 2, 3, 1 }) await BeatAsync($"Tin duck {duck}");
+        await player.ReadAsync();
+        Assert.True(await player.VariableAsync("coins") >= coins + 5);
+        Assert.Equal(1, await player.VariableAsync("ducks-won"));
+        await BeatAsync("Sergeant");
+        await player.ReadAsync();
+        await BeatAsync("Toy cannon");
+        await game.Emulator.RunAsync(30);
+        Assert.True((await player.ObjectAsync("Toy cannon")).Hidden);
+        await player.ShotAsync("gallery-won");
     }
 
     [Theory]
@@ -449,6 +526,19 @@ public class DemoTests
         foreach (var (key, _, _) in Screen.All(Support.LoadSample("clockwork-fair")))
             if (Environment.GetEnvironmentVariable("GGS_SHOTS") is { Length: > 0 } folder && ScreenPicture.Size(target) is var (w, h))
                 await File.WriteAllBytesAsync(Path.Combine(folder, $"fair-{target}-{key[3..]}.png"), PngImage.EncodeRgba(w, h, [.. ScreenPicture.Draw(Support.LoadSample("clockwork-fair"), key, target, false).SelectMany(c => new[] { (byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)255 })]));
+    }
+
+    /// <summary>A page has no objects, which must not upset the drawing in turns that an attack brings to a busy game.</summary>
+    [Theory]
+    [InlineData(Target.GameGear)]
+    [InlineData(Target.MasterSystem)]
+    public async Task Clockwork_Fair_opens_with_a_clean_page(Target target)
+    {
+        var p = Support.LoadSample("clockwork-fair");
+        p = p with { Screens = p.Screens.Clear() };
+        await using var game = await Game.StartAsync(p, target);
+        await game.Emulator.RunAsync(80);
+        await ScreenTests.LooksLikeAsync(game, ScreenPicture.Draw(p, "~2-arrival", target, false));
     }
 
     /// <summary>A frame that takes too long halves the speed of the game, and swallows quick presses.</summary>

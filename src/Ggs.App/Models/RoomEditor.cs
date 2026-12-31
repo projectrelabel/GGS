@@ -55,7 +55,8 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
 
     public string Hint => Layer switch
     {
-        Layer.Objects when HasPath => "Drag the numbered places it walks to. It goes across first, then up or down, and then back to where it stands.",
+        Layer.Objects when HasPath => "Drag the numbered places it walks to. It goes across first, then up or down, and then back to where it stands."
+            + (Kind is { Moves: Movement.Guard } ? " When it sees the player it follows, and goes back when it has lost them." : ""),
         Layer.Objects => "Drag things to move them. " + (Adding is { Kind: not null } a ? $"Click empty floor to add {A(a.Name)}." : Adding.IsArea ? "Drag on empty floor to draw an area for events." : "Drag on empty floor to draw a new exit."),
         Layer.Collision => "Paint where the player cannot walk. Erase to open a way through.",
         Layer.Reference => "Drag the picture to line it up. It never goes into your game.",
@@ -286,7 +287,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         if (Room.Objects.Length >= Validator.ObjectsPerRoom) { studio.Shell.Notify($"A room can hold {Validator.ObjectsPerRoom} objects, and this one is full."); return; }
         string name = ProjectEdit.NewName(Adding.Name, Room.Objects.Select(o => o.Name));
         var placed = new PlacedObject(name, kind, Math.Clamp(x, 0, Room.Width - 2), Math.Clamp(y, 0, Room.Height - 2));
-        if (studio.Project.Objects[kind].Moves == Movement.Path) placed = ProjectEdit.AddStop(studio.Project, Room, placed);
+        if (studio.Project.Objects[kind].Moves is Movement.Path or Movement.Guard) placed = ProjectEdit.AddStop(studio.Project, Room, placed);
         EditRoom($"Add {A(Adding.Name)}", r => r with { Objects = r.Objects.Add(placed) });
         Chosen = new(Thing.Object, Room.Objects.Length - 1);
     }
@@ -374,7 +375,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public bool KindPushable { get => Kind?.Pushable == true; set => EditKind("Change what can be pushed", k => k with { Pushable = value, Solid = value || k.Solid, Moves = value ? Movement.None : k.Moves }); }
 
     // How it moves
-    public static IReadOnlyList<string> MovementNames { get; } = ["Stays put", "Wanders about", "Walks a path", "Follows the player"];
+    public static IReadOnlyList<string> MovementNames { get; } = ["Stays put", "Wanders about", "Walks a path", "Follows the player", "Guards a path"];
     public static IReadOnlyList<string> PaceNames { get; } = ["Slow", "Normal", "Fast, as the player"];
     public int KindMoves
     {
@@ -382,7 +383,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         set { if (KindId is { } id && Kind is { } k && value >= 0 && value != (int)k.Moves) studio.Edit("Change how it moves", p => ProjectEdit.SetMovement(p, id, (Movement)value)); }
     }
     public bool KindWalks => Kind is { Moves: not Movement.None };
-    public bool KindFollows => Kind is { Moves: Movement.Chase };
+    public bool KindSees => Kind is { Follows: true } or { Shot: not null };
     public int KindPace { get => Kind is { } k ? (int)k.Pace : -1; set { if (value >= 0) EditKind("Change its speed", k => k with { Pace = (Pace)value }); } }
     public int? KindSight { get => Kind?.Sight; set { if (value is { } v) EditKind("Change how far it sees", k => k with { Sight = Math.Clamp(v, 1, 32) }, "kind-sight"); } }
 
@@ -433,11 +434,56 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     }
     public bool KindReturns { get => Kind?.Returns == true; set => EditKind("Change whether it comes back", k => k with { Returns = value }); }
 
+    // Fighting
+    public int? KindStrength
+    {
+        get => Kind?.Strength;
+        set { if (value is { } v) EditKind("Change how many hits beat it", k => k with { Strength = Math.Clamp(v, 0, ObjectKind.MostStrength) }, "kind-strength"); }
+    }
+    public bool KindBeatable => Kind is { Strength: > 0 };
+    public bool NoAttack => KindBeatable && studio.Project.Attack is null;
+    public void AddAttack() { if (NoAttack) studio.Edit("Give the player an attack", p => ReadyKind.TurnOnAttack(p, AttackWay.Swing)); }
+    private Kept _leaves, _shots;
+    private string[] LeavesIds => studio.IsOpen ? [.. studio.Project.Objects.Keys.Where(k => k != KindId)] : [];
+    public IReadOnlyList<string> LeavesNames => _leaves.Of(["Nothing", .. LeavesIds.Select(id => studio.Project.Objects[id].Name)]);
+    public int KindLeaves
+    {
+        get => Kind is not { } k ? -1 : k.Leaves is null ? 0 : Array.IndexOf(LeavesIds, k.Leaves) is >= 0 and var i ? i + 1 : -1;
+        set { if (!_telling && value >= 0 && value <= LeavesIds.Length) EditKind("Change what it leaves", k => k with { Leaves = value == 0 ? null : LeavesIds[value - 1] }); }
+    }
+    public int KindBeatenSound
+    {
+        get => Kind is not { } k ? -1 : k.BeatenSound is null ? 0 : Array.IndexOf(SoundIds, k.BeatenSound) is >= 0 and var i ? i + 1 : -1;
+        set { if (!_telling && value >= 0 && value <= SoundIds.Length) EditKind("Change its sound when beaten", k => k with { BeatenSound = value == 0 ? null : SoundIds[value - 1] }); }
+    }
+    public bool KindStaysBeaten { get => Kind?.StaysBeaten == true; set => EditKind("Change whether it comes back", k => k with { StaysBeaten = value }); }
+    private string[] ShotIds => studio.IsOpen ? [.. studio.Project.Sprites.Keys] : [];
+    public IReadOnlyList<string> ShotNames => _shots.Of(["Nothing", .. ShotIds]);
+    public int KindShot
+    {
+        get => Kind is not { } k ? -1 : k.Shot is null ? 0 : Array.IndexOf(ShotIds, k.Shot) is >= 0 and var i ? i + 1 : -1;
+        set
+        {
+            if (_telling || value < 0 || value > ShotIds.Length || value == KindShot || KindId is not { } id) return;
+            string? shot = value == 0 ? null : ShotIds[value - 1];
+            bool hadHealth = studio.Project.Health is not null;
+            studio.Edit("Change what it shoots", p => (shot is null ? p : ProjectEdit.TurnOnHealth(p)) is var q
+                ? q with { Objects = q.Objects.SetItem(id, q.Objects[id] with { Shot = shot, Pushable = q.Objects[id].Pushable && shot is null }) } : p);
+            if (!hadHealth && studio.Project.Health is not null) studio.Shell.Notify("The player now has health, shown in the corner. Change it in Screens.");
+        }
+    }
+    public bool KindShoots => Kind is { Shot: not null };
+    public int KindShotSound
+    {
+        get => Kind is not { } k ? -1 : k.ShotSound is null ? 0 : Array.IndexOf(SoundIds, k.ShotSound) is >= 0 and var i ? i + 1 : -1;
+        set { if (!_telling && value >= 0 && value <= SoundIds.Length) EditKind("Change its sound when it shoots", k => k with { ShotSound = value == 0 ? null : SoundIds[value - 1] }); }
+    }
+
     // The path of the one that is chosen
     [ObservableProperty] public partial int ChosenStop { get; set; } = -1;
     public int StopIndex { get => ChosenStop; set { if (!_telling) ChosenStop = value; } }
     partial void OnChosenStopChanged(int value) { OnPropertyChanged(nameof(HasStop)); OnPropertyChanged(nameof(StopIndex)); Redraw?.Invoke(); }
-    public bool HasPath => Placed is { } o && studio.Project.Objects.GetValueOrDefault(o.Kind)?.Moves == Movement.Path;
+    public bool HasPath => Placed is { } o && studio.Project.Objects.GetValueOrDefault(o.Kind)?.Moves is Movement.Path or Movement.Guard;
     public ImmutableArray<MapPosition> Stops => HasPath ? Placed!.Path : [];
     public bool HasStop => ChosenStop >= 0 && ChosenStop < Stops.Length;
     public bool CanAddStop => HasPath && Stops.Length < PlacedObject.MostStops;
