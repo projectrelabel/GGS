@@ -73,7 +73,7 @@ public class LessonTests
             Assert.Equal("Saved ", desk.Studio.SavedText + " " + desk.Studio.Session!.UndoLabel);
             var music = desk.Window.GetVisualDescendants().OfType<Avalonia.Controls.ComboBox>().First(c => AutomationProperties.GetName(c) == "Music of the room");
             Assert.Equal(desk.Rooms.MusicIndex, music.SelectedIndex);
-            Assert.True(desk.Studio.HasNoBudget && !desk.Studio.CannotMeasure); // still being measured
+            Assert.False(desk.Studio.CannotMeasure); // it is still being measured, or done already on a fast computer
             await desk.WaitAsync(() => desk.Studio.HasBudget, "the budget");
             if (p.Screens.TryGetValue(ScreenKind.Title, out var title)) Assert.Contains("Moon", title.Heading);
             desk.Shot($"starter-{starter.Id}");
