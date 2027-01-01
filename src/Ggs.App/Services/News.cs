@@ -16,6 +16,7 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
             ("Drag to put in order", "Drag a rule or an action by its dots. The up and down arrow keys move it too."),
             ("Places by a click", "\"Show in the room\", beside a place in an event, shows where it is. Click another place to change it."),
             ("Folders and a filter", "Put sprites, sets of tiles, events, music and sounds in folders: right-click one, or use the folder button. Long lists have a filter on top."),
+            ("Fixed: the name at the top", "Clicking the name of the open room, sprite or event shows the others again. In 0.14.0 the list stayed empty."),
             ("Advice where it helps", "What the hardware box says about a room is shown in that room. Elsewhere it is one line."),
         ]),
         new("0.14.0",

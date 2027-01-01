@@ -17,7 +17,6 @@ public sealed class ToolRow : Panel
 
     private const double Gap = 4, Between = 8;
     private readonly Button _more = new() { Name = "MoreTools", Content = "More", Classes = { "quiet" } };
-    private readonly MenuFlyout _menu = new() { Placement = PlacementMode.BottomEdgeAlignedRight };
     private readonly Dictionary<Control, IDisposable> _away = [];
     private readonly Dictionary<Control, double> _widths = [];
 
@@ -25,8 +24,7 @@ public sealed class ToolRow : Panel
     {
         Mark.SetIcon(_more, "More");
         ToolTip.SetTip(_more, "The tools that do not fit here");
-        _more.Flyout = _menu;
-        _menu.Opening += (_, _) => { _menu.Items.Clear(); foreach (var c in Tools.Where(_away.ContainsKey)) Offer(c); };
+        FreshMenu.Attach(_more, PlacementMode.BottomEdgeAlignedRight, menu => { foreach (var c in Tools.Where(_away.ContainsKey)) Offer(menu, c); });
         Children.Add(_more);
     }
 
@@ -77,9 +75,9 @@ public sealed class ToolRow : Panel
         return finalSize;
     }
 
-    private void Offer(Control tool)
+    private void Offer(MenuFlyout menu, Control tool)
     {
-        if (tool is Panel group) { foreach (var c in group.Children.Where(c => c.IsVisible)) Offer(c); return; }
+        if (tool is Panel group) { foreach (var c in group.Children.Where(c => c.IsVisible)) Offer(menu, c); return; }
         if (tool is not Button button) return;
         string name = AutomationProperties.GetName(button) is { Length: > 0 } said ? said : button.Content as string ?? "";
         string? icon = Mark.GetIcon(button) ?? (button.Content as Icon)?.Kind;
@@ -94,6 +92,6 @@ public sealed class ToolRow : Panel
             else button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             InvalidateMeasure(); // what is in use now comes out of the menu
         };
-        _menu.Items.Add(item);
+        menu.Items.Add(item);
     }
 }

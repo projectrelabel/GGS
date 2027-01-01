@@ -20,14 +20,20 @@ public sealed class TopBarTests
     {
         var at = desk.Get<Button>(button);
         desk.Click(at); desk.Settle();
-        Assert.True(at.Flyout!.IsOpen);
-        return [.. ((MenuFlyout)at.Flyout).Items.OfType<MenuItem>()];
+        var menu = MenuOf(at);
+        Assert.True(menu.IsOpen);
+        MenuItem[] items = [.. menu.Items.OfType<MenuItem>()];
+        // Being in the menu is not enough: each has to be there to click.
+        Assert.NotEmpty(items);
+        Assert.All(items.Where(i => i.IsVisible), i => Assert.True(i.IsEffectivelyVisible && i.Bounds.Height > 10, $"{NameOf(i)} does not show"));
+        return items;
     }
+    private static MenuFlyout MenuOf(Button button) => (MenuFlyout)(button.Flyout ?? Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(button))!;
     private static string NameOf(MenuItem item) => AutomationProperties.GetName(item) ?? item.Header as string ?? "";
     private static void Choose(Desk desk, string button, string name)
     {
         Open(desk, button).Single(i => NameOf(i) == name).RaiseEvent(new(MenuItem.ClickEvent));
-        desk.Get<Button>(button).Flyout!.Hide();
+        MenuOf(desk.Get<Button>(button)).Hide();
         desk.Settle(); desk.Settle();
     }
 
@@ -110,7 +116,7 @@ public sealed class TopBarTests
         desk.Shot("top-places");
         Assert.Equal(s.Project.Rooms.Values.Select(r => r.Name), rooms.Select(NameOf));
         Assert.Equal(s.Rooms.RoomName, NameOf(rooms.Single(r => r.IsChecked)));
-        desk.Get<Button>("PlaceButton").Flyout!.Hide(); desk.Settle();
+        MenuOf(desk.Get<Button>("PlaceButton")).Hide(); desk.Settle();
         var other = s.Project.Rooms.First(r => r.Key != s.Rooms.RoomId);
         Choose(desk, "PlaceButton", other.Value.Name);
         Assert.Equal(other.Key, s.Rooms.RoomId);

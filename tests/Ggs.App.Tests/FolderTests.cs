@@ -69,7 +69,11 @@ public sealed class FolderTests
         // A new folder, by way of the button.
         desk.Click(desk.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "FolderButton" && b.IsEffectivelyVisible)); desk.Settle();
         desk.Press(Key.Escape); desk.Settle();
-        Choose(list.Folders(s.Places.Here), "New folder"); desk.Settle(); desk.Settle();
+        var folders = list.Folders(s.Places.Here);
+        folders.ShowAt(list); desk.Settle();
+        Assert.All(folders.Items.OfType<MenuItem>(), i => Assert.True(i.IsEffectivelyVisible && i.Bounds.Height > 10));
+        folders.Hide(); desk.Settle();
+        Choose(folders, "New folder"); desk.Settle(); desk.Settle();
         var name = list.Asking!;
         name.Text = "Prizes";
         name.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
@@ -141,7 +145,9 @@ public sealed class FolderTests
             Assert.All(seen, b => Assert.InRange(b.TranslatePoint(new(b.Bounds.Width, 0), row)!.Value.X, 0, row.Bounds.Width + 0.5));
             if (seen.FirstOrDefault(b => b.Name == "MoreTools") is not { } more) continue;
             desk.Click(more); desk.Settle();
-            var items = ((MenuFlyout)more.Flyout!).Items.OfType<MenuItem>().ToList();
+            var menu = (MenuFlyout)Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(more)!;
+            var items = menu.Items.OfType<MenuItem>().ToList();
+            Assert.All(items, i => Assert.True(i.IsEffectivelyVisible && i.Bounds.Height > 10, $"{AutomationProperties.GetName(i)} does not show"));
             Assert.NotEmpty(items);
             Assert.All(items, i => Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(i))));
             desk.Shot($"tools-more-{section}-{width}-{scale}");
@@ -149,11 +155,11 @@ public sealed class FolderTests
             {
                 erase.RaiseEvent(new(MenuItem.ClickEvent));
                 Assert.True(section == Section.Rooms ? s.Rooms.IsErase : s.Art.IsErase);
-                more.Flyout!.Hide(); desk.Settle(); desk.Settle();
+                menu.Hide(); desk.Settle(); desk.Settle();
                 // What is in use is always in sight.
                 Assert.Contains(All<RadioButton>(row), b => b.Content as string == "Erase" && b.IsChecked == true);
             }
-            more.Flyout!.Hide(); desk.Settle();
+            menu.Hide(); desk.Settle();
         }
         // The layers are over the room, at any size.
         s.Section = Section.Rooms; desk.Settle(); desk.Settle();

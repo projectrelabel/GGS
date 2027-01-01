@@ -109,6 +109,8 @@ Limits: a project with folders does not open in GGS 0.14.0 or older. Things are 
 
 ## Version 0.14.0: released
 
+Known fault, fixed in 0.15.0: the list under the name of what is open, in the bar at the top, comes up empty.
+
 Works, checked by tests that use the real window with mouse and keys:
 - The top bar: Save, undo history, back and forward, a list behind the name of what is open, a count of all problems, more ways to play, recent projects and a help menu.
 - At every width from 900 to 1920, at 100, 150 and 200% scale, with a long project name and an update waiting, nothing in it overlaps or is cut off.

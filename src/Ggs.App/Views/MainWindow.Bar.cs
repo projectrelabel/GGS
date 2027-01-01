@@ -17,7 +17,7 @@ public sealed partial class MainWindow
 {
     private void PrepareBar()
     {
-        ((MenuFlyout)PlaceButton.Flyout!).Opening += (_, _) => ListPlaces((MenuFlyout)PlaceButton.Flyout);
+        FreshMenu.Attach(PlaceButton, PlacementMode.BottomEdgeAlignedLeft, ListPlaces);
         ((MenuFlyout)ProjectButton.Flyout!).Opening += (_, _) => ListRecent();
 
         var list = new StackPanel { Spacing = 4, Width = 420, Margin = new(4) };
@@ -77,7 +77,6 @@ public sealed partial class MainWindow
     /// <summary>Everything in the section that is open, with a tick at what is open now.</summary>
     private void ListPlaces(MenuFlyout menu)
     {
-        menu.Items.Clear();
         var here = Studio.Places.Here;
         string kind = "";
         foreach (var (place, name) in Studio.Places.In(Studio.Section))
