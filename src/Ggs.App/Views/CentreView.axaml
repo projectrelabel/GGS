@@ -7,15 +7,15 @@
       <Panel DockPanel.Dock="Bottom" />
       <Panel DataContext="{Binding Rooms}">
         <DockPanel IsVisible="{Binding !ShowMap}">
-          <Border DockPanel.Dock="Top" Classes="bar">
+          <Border Name="Tools" DockPanel.Dock="Top" Classes="bar">
             <c:SpreadPanel>
               <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4">
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsSelect}" ToolTip.Tip="Select an area to copy (S)">Select</RadioButton>
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsPaint}" ToolTip.Tip="Paint tiles (B). Right-click picks up a tile.">Paint</RadioButton>
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsFill}" ToolTip.Tip="Fill joined tiles (G)">Fill</RadioButton>
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsRectangle}" ToolTip.Tip="Draw a rectangle (R)">Rectangle</RadioButton>
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsErase}" ToolTip.Tip="Put back the first tile (E)">Erase</RadioButton>
-                <ToggleButton Classes="quiet" IsChecked="{Binding IsCollision}" ToolTip.Tip="Show and paint where the player cannot walk">Collision</ToggleButton>
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsSelect}" ToolTip.Tip="Select an area to copy (S)" c:Mark.Icon="Select">Select</RadioButton>
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsPaint}" ToolTip.Tip="Paint tiles (B). Alt+click picks up a tile." c:Mark.Icon="Paint">Paint</RadioButton>
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsFill}" ToolTip.Tip="Fill joined tiles (G)" c:Mark.Icon="Fill">Fill</RadioButton>
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsRectangle}" ToolTip.Tip="Draw a rectangle (R)" c:Mark.Icon="Rectangle">Rectangle</RadioButton>
+                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsErase}" ToolTip.Tip="Put back the first tile (E)" c:Mark.Icon="Erase">Erase</RadioButton>
+                <ToggleButton Classes="quiet" IsChecked="{Binding IsCollision}" ToolTip.Tip="Show and paint where the player cannot walk" c:Mark.Icon="Collision">Collision</ToggleButton>
               </WrapPanel>
               <WrapPanel Name="ViewTools" Orientation="Horizontal" ItemSpacing="4" LineSpacing="4">
                 <ToggleButton Classes="outline" IsChecked="{Binding ReferenceVisible}" IsVisible="{Binding HasReference}" Content="{Binding ReferenceButton}" Margin="0 0 8 0" />

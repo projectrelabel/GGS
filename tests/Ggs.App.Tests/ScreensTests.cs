@@ -468,17 +468,17 @@ public class ScreensTests
     public async Task News_is_told_once_after_an_update_and_never_to_a_new_user()
     {
         Assert.Equal(Updates.Version, News.All[0].Version);
-        Assert.Equal(["0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0"], News.Since("0.2.0").Select(n => n.Version));
-        Assert.Equal(["0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0"], News.Since(null).Select(n => n.Version)); // 0.2.0 and older did not say
-        Assert.Equal(["0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0", "0.2.0"], News.Since("0.1.0").Select(n => n.Version));
-        Assert.Equal(["0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1"], News.Since("0.3.0").Select(n => n.Version));
-        Assert.Equal(["0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0"], News.Since("0.5.0").Select(n => n.Version));
-        Assert.Equal(["0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0"], News.Since("0.6.0").Select(n => n.Version));
-        Assert.Equal(["0.9.2", "0.9.1", "0.9.0", "0.8.0"], News.Since("0.7.0").Select(n => n.Version));
-        Assert.Equal(["0.9.2", "0.9.1", "0.9.0"], News.Since("0.8.0").Select(n => n.Version));
-        Assert.Equal(["0.9.2", "0.9.1"], News.Since("0.9.0").Select(n => n.Version));
-        Assert.Equal(["0.9.2"], News.Since("0.9.1").Select(n => n.Version));
-        Assert.Empty(News.Since("0.9.2"));
+        Assert.Equal(["0.10.0", "0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0"], News.Since("0.2.0").Select(n => n.Version));
+        Assert.Equal(["0.10.0", "0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0"], News.Since(null).Select(n => n.Version)); // 0.2.0 and older did not say
+        Assert.Equal(["0.10.0", "0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1", "0.3.0", "0.2.0"], News.Since("0.1.0").Select(n => n.Version));
+        Assert.Equal(["0.10.0", "0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.1"], News.Since("0.3.0").Select(n => n.Version));
+        Assert.Equal(["0.10.0", "0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0"], News.Since("0.5.0").Select(n => n.Version));
+        Assert.Equal(["0.10.0", "0.9.2", "0.9.1", "0.9.0", "0.8.0", "0.7.0"], News.Since("0.6.0").Select(n => n.Version));
+        Assert.Equal(["0.10.0", "0.9.2", "0.9.1", "0.9.0", "0.8.0"], News.Since("0.7.0").Select(n => n.Version));
+        Assert.Equal(["0.10.0", "0.9.2", "0.9.1", "0.9.0"], News.Since("0.8.0").Select(n => n.Version));
+        Assert.Equal(["0.10.0", "0.9.2", "0.9.1"], News.Since("0.9.0").Select(n => n.Version));
+        Assert.Equal(["0.10.0", "0.9.2"], News.Since("0.9.1").Select(n => n.Version));
+        Assert.Empty(News.Since("0.10.0"));
 
         await using var desk = await Desk.OpenAsync(project: false);
         var shown = desk.Studio.ShowNewsAsync();

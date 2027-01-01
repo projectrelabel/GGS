@@ -74,6 +74,10 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public bool IsCode { get => Section == Section.Code; set { if (value) Section = Section.Code; } }
     public bool IsBuild { get => Section == Section.Build; set { if (value) Section = Section.Build; } }
 
+    /// <summary>The room map under the editor shows only its name. The workbench decides, by what was chosen for the section.</summary>
+    [ObservableProperty] public partial bool MapFolded { get; set; }
+    public string MapNote => Session is null ? "" : $"{Rooms.RoomName}, {(Project.Rooms.Count == 1 ? "1 room" : $"{Project.Rooms.Count} rooms")}";
+
     [ObservableProperty, NotifyPropertyChangedFor(nameof(TargetName), nameof(TargetIndex))] public partial Target Target { get; set; }
     public string TargetName => HardwareProfile.For(Target).DisplayName;
     private Kept _targetNames;
@@ -469,13 +473,13 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public object? Copied { get; private set; }
 
     /// <param name="words">What other programs get if it is pasted there.</param>
-    public async Task CopyAsync(object thing, string words, string note)
+    public async Task CopyAsync(object thing, string words, string note, Offer? offer = null)
     {
         Copied = thing;
         await Shell.CopyWordsAsync(words);
         Events.CopiedChanged();
         RefreshCommands();
-        Shell.Notify(note);
+        Shell.Notify(note, offer: offer);
     }
 
     /// <summary>Raised when a game has started to run.</summary>

@@ -12,6 +12,7 @@ public sealed partial class CentreView : UserControl
     public CentreView()
     {
         InitializeComponent();
+        SizeChanged += (_, e) => Tools.Classes.Set("slim", e.NewSize.Width < 780);
         Canvas.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = e.DataTransfer.TryGetFiles() is { Length: > 0 } || e.DataTransfer.TryGetBitmap() is not null ? DragDropEffects.Copy : DragDropEffects.None);
         Canvas.AddHandler(DragDrop.DropEvent, OnDrop);
         // In a narrow editor the view buttons make way for the tools; the wheel and the +, - and 0 keys still zoom.

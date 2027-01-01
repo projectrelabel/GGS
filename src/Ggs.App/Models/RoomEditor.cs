@@ -167,15 +167,16 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     /// <summary>Copies the selected tiles, or the chosen object or area.</summary>
     public async Task CopyAsync()
     {
-        const string note = "Copied. Paste it here or in another room.";
+        string note = $"{(Selection is null ? Placed?.Name ?? AreaChosen?.Name ?? "" : "Tiles")} copied. Paste here or in another room.";
+        var paste = new Offer("Paste", () => _ = PasteAsync());
         if (!CanCopy) return;
         if (Selection is { } area)
         {
             Stamp = null;
-            await studio.CopyAsync(RoomEdit.Copy(Room, area), $"{area.Width} by {area.Height} tiles of {Room.Name}", note);
+            await studio.CopyAsync(RoomEdit.Copy(Room, area), $"{area.Width} by {area.Height} tiles of {Room.Name}", note, paste);
         }
-        else if (Placed is { } o) await studio.CopyAsync(o, o.Name, note);
-        else if (AreaChosen is { } t) await studio.CopyAsync(t, t.Name, note);
+        else if (Placed is { } o) await studio.CopyAsync(o, o.Name, note, paste);
+        else if (AreaChosen is { } t) await studio.CopyAsync(t, t.Name, note, paste);
     }
 
     /// <summary>Tiles become the brush. An object or area is put under the mouse, or beside the one it was copied from. A picture from another program becomes the reference image.</summary>
@@ -337,6 +338,21 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         }, mergeKey is null ? null : $"{mergeKey}-{Chosen}");
     }
 
+    /// <summary>Chooses a thing in the room, wherever the user was working.</summary>
+    public void Choose(ObjectChoice thing)
+    {
+        if (thing != ObjectChoice.None) Layer = Layer.Objects;
+        Chosen = thing;
+    }
+
+    /// <summary>Puts one of a kind in the room, which then is also what a click adds.</summary>
+    public void AddObject(string kind, int x, int y)
+    {
+        Layer = Layer.Objects;
+        AddingIndex = Addables.ToList().FindIndex(a => a.Kind == kind);
+        AddObject(x, y);
+    }
+
     public void AddObject(int x, int y)
     {
         if (Adding.Kind is not { } kind) return;
@@ -424,6 +440,43 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     }
     public bool HasObject => Placed is not null;
     public bool HasArea => AreaChosen is not null;
+
+    /// <summary>What the side panel is called: the name of whatever is chosen.</summary>
+    public string ChosenName => Placed?.Name ?? AreaChosen?.Name ?? (IsPlayerChosen ? "Player" : HasExit ? "Exit" : "Inspector");
+    /// <summary>The sprite of whatever is chosen, or of the kind in hand.</summary>
+    public string? ChosenSprite => IsPlayerChosen ? studio.Project.Settings.Player.Sprite : Kind?.Sprite;
+
+    private string[] KindIds => studio.IsOpen ? [.. studio.Project.Objects.Keys] : [];
+    private Kept _kindNames;
+    public IReadOnlyList<string> KindNames => _kindNames.Of(KindIds.Select(k => studio.Project.Objects[k].Name));
+    /// <summary>Which kind of object the chosen one is.</summary>
+    public int PlacedKind
+    {
+        get => Placed is { } o ? Array.IndexOf(KindIds, o.Kind) : -1;
+        set
+        {
+            if (studio.IsTelling || Placed is null || value < 0 || value >= KindIds.Length || value == PlacedKind) return;
+            string kind = KindIds[value];
+            EditPlaced("Change the kind of object", o =>
+            {
+                o = o with { Kind = kind };
+                return o.Path.IsEmpty && studio.Project.Objects[kind].Moves is Movement.Path or Movement.Guard ? ProjectEdit.AddStop(studio.Project, Room, o) : o;
+            });
+        }
+    }
+
+    /// <summary>The rules in this room that mention the chosen object or area, in words, and the event each is in.</summary>
+    public IReadOnlyList<(string Event, string Words)> EventsAbout
+    {
+        get
+        {
+            var (type, name) = Placed is { } o ? (FieldType.Object, o.Name) : AreaChosen is { } t ? (FieldType.Trigger, t.Name) : (FieldType.Number, "");
+            if (name.Length == 0) return [];
+            bool About(EventPart p) => (EventCatalogue.Find(p.Is)?.Fields ?? []).Any(f => f.Type == type && p[f.Name] == name);
+            return [.. studio.Project.Events.Where(e => e.Value.Room == RoomId).SelectMany(e => e.Value.Rules.Where(r => About(r.When) || r.If.Any(About) || r.Then.Any(About))
+                .Select(r => (e.Key, EventCatalogue.Describe(r.When))).Distinct())];
+        }
+    }
     public string ObjectName { get => Placed?.Name ?? ""; set { if (Placed is not null && value is not null) studio.Edit("Rename the object", p => ProjectEdit.RenameObject(p, RoomId, Chosen.Index, value.Trim()), $"object-name-{Chosen}"); } }
     public string AreaName { get => AreaChosen?.Name ?? ""; set { if (AreaChosen is not null && value is not null) studio.Edit("Rename the area", p => ProjectEdit.RenameTrigger(p, RoomId, Chosen.Index, value.Trim()), $"area-name-{Chosen}"); } }
     public string KindNote => Kind is { } k ? $"These apply to every {k.Name.ToLowerInvariant()} in the game." : "";
@@ -642,6 +695,8 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public Reference? Reference => HasRoom ? Room.Reference : null;
     public bool HasReference => Reference is not null;
     public bool HasNoReference => !HasReference;
+    /// <summary>Whether the reference image matters less than what is above it in the side panel.</summary>
+    public bool ReferenceIsAside => !HasReference || !ShowsRoom;
     public bool ReferenceVisible { get => Reference?.Visible == true; set => EditReference("Show or hide the reference", r => r with { Visible = value }); }
     public string ReferenceButton => ReferenceVisible ? "Hide reference" : "Show reference";
     public double ReferenceOpacity { get => Reference?.Opacity ?? 0; set => EditReference("Change the reference opacity", r => r with { Opacity = Math.Clamp(Math.Round(value), 0, 100) }, "opacity"); }

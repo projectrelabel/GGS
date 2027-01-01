@@ -22,6 +22,8 @@ public sealed class RoomPicture : Control
     private (ImmutableArray<Cell>, Tileset?, Palette?, Target) _drawn;
     private Bitmap? _picture;
     private Size _size;
+    /// <summary>Cover the whole of the space, and cut off what does not fit.</summary>
+    public bool Fills { get; init; }
 
     public void Show(Project project, Room room, Target target)
     {
@@ -39,7 +41,8 @@ public sealed class RoomPicture : Control
         using var clip = context.PushClip(new RoundedRect(all, 4));
         context.FillRectangle(this.Token("Canvas"), all);
         if (_picture is null) return;
-        double scale = Math.Min(all.Width / _size.Width, all.Height / _size.Height);
+        var (across, down) = (all.Width / _size.Width, all.Height / _size.Height);
+        double scale = Fills ? Math.Max(across, down) : Math.Min(across, down);
         var place = all.CenterRect(new Rect(_size * scale));
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.MediumQuality })) context.DrawImage(_picture, new(_size), place);
     }

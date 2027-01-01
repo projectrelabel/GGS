@@ -4,7 +4,7 @@ GGS makes games for the Sega Game Gear and Master System. You draw rooms, add th
 
 ## Your first game, step by step
 
-Choose **Make your first game, step by step** on the welcome screen, or **Your first game, step by step** in the project menu. You get an empty meadow, and a panel at the top that says what to do next. In eleven steps it gets coins, someone to talk to, a second room, an enemy, a player of your own, a title and an ending.
+Choose **Start** beside "New here?" on the welcome screen, or **Your first game, step by step** in the project menu. You get an empty meadow, and a panel at the top that says what to do next. In eleven steps it gets coins, someone to talk to, a second room, an enemy, a player of your own, a title and an ending.
 
 **Show me** opens the right place and draws a ring round what to use. GGS notices when a step is done, and **Next step** then appears. You can skip a step, go back, or close the panel at any time, and your game stays as it is. If you stop halfway, the same choice opens it again where you were.
 
@@ -40,6 +40,7 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 - Ctrl+Z undoes and Ctrl+Y does it again. Code has its own undo.
 - Ctrl+C and Ctrl+V copy and paste tiles, objects, areas and events within a project.
 - Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time. With **Save by itself as you work**, in Preferences, GGS saves two seconds after each change instead, and you can still undo.
+- The room map lies open under Rooms and is folded to one line elsewhere. **Show** and **Hide**, at its right end, change that, and GGS remembers it for each section.
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
 - Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it. A hardware limit that is passed still shows when its section is folded.
 - The top of each window has the colours of the theme. **Top of the window**, in Preferences, brings back the Windows title bar.
@@ -60,7 +61,7 @@ The first time a new version opens, it says what changed. **What's new**, in the
 
 ## Rooms
 
-Choose **Tiles** under Layers to paint. The tools are Select, Paint, Fill, Rectangle and Erase, with the keys S, B, G, R and E. Right-click picks up the tile under the pointer. X and Y flip the tile you paint with.
+Choose **Tiles** under Layers to paint. The tools are Select, Paint, Fill, Rectangle and Erase, with the keys S, B, G, R and E. Alt+click picks up the tile under the pointer. X and Y flip the tile you paint with.
 
 **Collision** shows where the player cannot walk. Most tiles know this already. Painting here makes an exception for one place.
 
@@ -69,6 +70,8 @@ Under **Objects** you can add:
 - **Exits**, which lead to another room. Choose where to on the right.
 - **Areas**, which players cannot see. Events use them to know where something happens.
 - **Objects**, such as crates, coins and enemies. **New kind of object** makes one that is ready to use, or one of your own.
+
+Right-click anything in the room to edit, copy or delete it, or to make an event for it. Right-click the floor to paste, to put an object there, to start the player there, or to play from there. Shift+F10 opens the same menu from the keyboard.
 
 Copy the chosen object or area with Ctrl+C. Ctrl+V puts a copy under the mouse, in this room or another. An object's path comes along.
 

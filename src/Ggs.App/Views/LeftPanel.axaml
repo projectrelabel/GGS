@@ -9,11 +9,11 @@
           <StackPanel Spacing="8" IsVisible="{Binding ShowObjects}">
             <TextBlock Classes="title" Text="Add" />
             <ListBox Name="Adding" ItemsSource="{Binding AddableNames}" SelectedIndex="{Binding AddingIndex}" AutomationProperties.Name="Add" />
-            <Button HorizontalAlignment="Stretch" Name="NewKind">New kind of object</Button>
+            <Button HorizontalAlignment="Stretch" Name="NewKind" c:Mark.Icon="Plus">New kind of object</Button>
           </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding !ShowObjects}">
             <c:TilePicker Name="Tiles" Editor="{Binding}" AutomationProperties.Name="Tiles" />
-            <Button HorizontalAlignment="Stretch" Click="DrawTile">Draw a new tile</Button>
+            <Button HorizontalAlignment="Stretch" Click="DrawTile" c:Mark.Icon="Plus">Draw a new tile</Button>
             <TextBlock Classes="muted" Text="{Binding BrushText}" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Classes="icon" Click="FlipAcross" ToolTip.Tip="Flip across (X)" AutomationProperties.Name="Flip across"><c:Icon Kind="FlipX" /></Button>
@@ -23,10 +23,10 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="title" Text="Layers" />
             <ListBox Name="Layers" SelectedIndex="{Binding LayerIndex}" AutomationProperties.Name="Layers">
-              <ListBoxItem>Objects</ListBoxItem>
-              <ListBoxItem>Tiles</ListBoxItem>
-              <ListBoxItem>Collision</ListBoxItem>
-              <ListBoxItem>Reference image</ListBoxItem>
+              <ListBoxItem c:Mark.Icon="Box">Objects</ListBoxItem>
+              <ListBoxItem c:Mark.Icon="Grid">Tiles</ListBoxItem>
+              <ListBoxItem c:Mark.Icon="Collision">Collision</ListBoxItem>
+              <ListBoxItem c:Mark.Icon="Image">Reference image</ListBoxItem>
             </ListBox>
             <TextBlock Classes="body muted" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
           </StackPanel>
@@ -39,7 +39,7 @@
     <DockPanel Margin="{DynamicResource PanelPadding}" IsVisible="{Binding IsScreens}">
       <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
       <DockPanel DataContext="{Binding Screens}">
-        <Button Name="NewCard" DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" Margin="0 8 0 0">New chapter screen</Button>
+        <Button Name="NewCard" DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" Margin="0 8 0 0" c:Mark.Icon="Plus">New chapter screen</Button>
         <ListBox Name="ScreenList" ItemsSource="{Binding Names}" SelectedIndex="{Binding Index}" AutomationProperties.Name="Screens" />
       </DockPanel>
     </DockPanel>
@@ -47,11 +47,11 @@
     <DockPanel Margin="{DynamicResource PanelPadding}" IsVisible="{Binding IsBuild}">
       <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
       <StackPanel Spacing="8">
-        <Button HorizontalAlignment="Stretch" Command="{Binding Build}" ToolTip.Tip="{Binding Build.Tip}">Build ROM</Button>
+        <Button HorizontalAlignment="Stretch" Command="{Binding Build}" ToolTip.Tip="{Binding Build.Tip}" c:Mark.Icon="Build">Build ROM</Button>
         <TextBlock Classes="body muted" TextWrapping="Wrap">Builds a ROM file for the console chosen at the top of the window.</TextBlock>
-        <Button HorizontalAlignment="Stretch" Command="{Binding Export}" ToolTip.Tip="{Binding Export.Tip}" Margin="0 8 0 0">Export the game</Button>
+        <Button HorizontalAlignment="Stretch" Command="{Binding Export}" ToolTip.Tip="{Binding Export.Tip}" Margin="0 8 0 0" c:Mark.Icon="Export">Export the game</Button>
         <TextBlock Classes="body muted" TextWrapping="Wrap">Writes the finished ROM for every console, a report about each, and a checklist for real hardware.</TextBlock>
-        <Button HorizontalAlignment="Stretch" Command="{Binding PlayBoth}" ToolTip.Tip="{Binding PlayBoth.Tip}" Margin="0 8 0 0">Play on both consoles</Button>
+        <Button HorizontalAlignment="Stretch" Command="{Binding PlayBoth}" ToolTip.Tip="{Binding PlayBoth.Tip}" Margin="0 8 0 0" c:Mark.Icon="Gamepad">Play on both consoles</Button>
       </StackPanel>
     </DockPanel>
   </Panel>

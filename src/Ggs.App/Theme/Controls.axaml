@@ -1,5 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:c="using:Ggs.App.Controls" xmlns:u="https://irihi.tech/ursa" xmlns:dmc="using:Dock.Model.Controls" xmlns:ae="https://github.com/avaloniaui/avaloniaedit">
+        xmlns:c="using:Ggs.App.Controls" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:dmc="using:Dock.Model.Controls" xmlns:ae="https://github.com/avaloniaui/avaloniaedit">
   <!-- Our versions of the standard controls. Values come from Tokens.axaml only. -->
 
   <Style Selector="Window">
@@ -116,6 +116,13 @@
       <DataTemplate DataType="Geometry"><Path Data="{Binding}" Width="10" Height="10" Stretch="Uniform" Fill="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" /></DataTemplate>
     </Setter>
   </Style>
+  <!-- Messages come up beside the work, and not over the top bar. -->
+  <Style Selector="u|WindowToastManager /template/ ReversibleStackPanel#PART_Items"><Setter Property="VerticalAlignment" Value="Bottom" /><Setter Property="HorizontalAlignment" Value="Right" /></Style>
+  <Style Selector="u|ToastCard"><Setter Property="HorizontalAlignment" Value="Right" /><Setter Property="MaxWidth" Value="460" /></Style>
+  <Style Selector="Expander /template/ ToggleButton"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+  <Style Selector="MenuItem.danger"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
+  <!-- In a narrow editor the tools are words alone, so that they stay on one line. -->
+  <Style Selector="Border.slim c|Icon.mark"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="Button.danger"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
   <Style Selector="Button.row"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Left" /></Style>
   <Style Selector="Button.link">
@@ -144,6 +151,8 @@
     <Setter Property="Padding" Value="8" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>
   <Style Selector="Button.card.current"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="BorderThickness" Value="{DynamicResource FocusThickness}" /></Style>
+  <Style Selector="Border.word"><Setter Property="Background" Value="{DynamicResource PrimaryFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource PrimaryEdgeBrush}" /><Setter Property="BorderThickness" Value="{DynamicResource LineThickness}" /><Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" /><Setter Property="Padding" Value="12 6" /></Style>
+  <Style Selector="Border.word TextBlock"><Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" /></Style>
   <Style Selector="Button.problem"><Setter Property="Padding" Value="{DynamicResource PanelPadding}" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style>
 
   <!-- Dock's own buttons keep its sizes: ours would squeeze their icons away. -->
@@ -161,7 +170,10 @@
       <ControlTemplate>
         <DockableControl Name="PART_DockableControl" TrackingMode="Visible" DockProperties.IsDropArea="True" DockProperties.IsDockTarget="True">
           <Border CornerRadius="{DynamicResource PanelRadius}" ClipToBounds="True" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelLineBrush}" BorderThickness="{DynamicResource PanelEdge}">
-            <ToolChromeControl x:DataType="dmc:IToolDock" IsActive="{Binding IsActive}" IsVisible="{Binding !!VisibleDockables.Count}"><ToolControl /></ToolChromeControl>
+            <Panel>
+              <ToolChromeControl x:DataType="dmc:IToolDock" IsActive="{Binding IsActive}" IsVisible="{Binding !!VisibleDockables.Count}"><ToolControl /></ToolChromeControl>
+              <v:MapButton HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0 4 60 0" />
+            </Panel>
           </Border>
         </DockableControl>
       </ControlTemplate>

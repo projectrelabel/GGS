@@ -1,33 +1,53 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models"
              x:Class="Ggs.App.Views.WelcomeView" x:DataType="m:Studio">
   <ScrollViewer>
-  <StackPanel Width="460" VerticalAlignment="Center" Spacing="24" Margin="0 24">
+  <StackPanel Name="Page" MaxWidth="1200" VerticalAlignment="Center" Spacing="20" Margin="24 16">
+    <c:SpreadPanel>
+      <StackPanel Spacing="4">
+        <TextBlock Classes="display" Text="Make a game" />
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="For Sega Game Gear and Master System. Everything here can be played straight away, so you can start by changing something." />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+        <Button Command="{Binding Open}" c:Mark.Icon="Folder">Open project</Button>
+        <Button Classes="primary" Command="{Binding New}" c:Mark.Icon="Plus">New project</Button>
+      </StackPanel>
+    </c:SpreadPanel>
+
+    <Grid Name="Top">
+      <ContentControl Name="Latest" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      <StackPanel Name="Beside" Spacing="16">
+        <StackPanel Spacing="8" Name="RecentPanel">
+          <TextBlock Classes="title" Text="Recent" />
+          <c:CardPanel x:Name="RecentList" LeastWidth="160" />
+        </StackPanel>
+        <Border Classes="note" Padding="16">
+          <Grid ColumnDefinitions="Auto,16,*,16,Auto">
+            <c:Icon Kind="Flag" Width="24" Height="24" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Classes="title" Text="New here?" />
+              <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Make your first game in eleven short steps, from an empty meadow to an ending. GGS shows you where everything is, and notices when a step is done." />
+            </StackPanel>
+            <Button Grid.Column="4" Name="LessonButton" VerticalAlignment="Center" Command="{Binding StartLesson}" AutomationProperties.Name="Make your first game, step by step">Start</Button>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Grid>
+
     <StackPanel Spacing="8">
-      <TextBlock Classes="display" Text="Make a game" />
-      <TextBlock Classes="body muted" TextWrapping="Wrap" Text="For Sega Game Gear and Master System. A new project is already playable, so you can start by changing something." />
+      <TextBlock Classes="title" Text="Start from" />
+      <c:CardPanel x:Name="StarterList" LeastWidth="200" />
     </StackPanel>
-    <StackPanel Orientation="Horizontal" Spacing="8">
-      <Button Classes="primary" Command="{Binding New}">New project</Button>
-      <Button Command="{Binding Open}">Open project</Button>
-    </StackPanel>
-    <StackPanel Spacing="8">
-      <TextBlock Classes="title" Text="New here?" />
-      <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Make your first game in eleven short steps, from an empty meadow to an ending. GGS shows you where everything is, and notices when a step is done." />
-      <Button Name="LessonButton" HorizontalAlignment="Left" Command="{Binding StartLesson}">Make your first game, step by step</Button>
-    </StackPanel>
+
     <StackPanel Spacing="8">
       <TextBlock Classes="title" Text="See how it is done" />
-      <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Two finished games to play and take apart. You get your own copy. Clockwork Fair uses everything GGS can do. Tidewick Annex is a longer look at puzzles and scripts." />
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Name="FairButton" Command="{Binding OpenFair}">Open Clockwork Fair</Button>
-        <Button Name="AnnexButton" Command="{Binding OpenAnnex}">Open Tidewick Annex</Button>
-        <Button Classes="quiet" Command="{Binding Guide}">User guide</Button>
-      </StackPanel>
+      <c:CardPanel x:Name="ExampleList" LeastWidth="360" />
     </StackPanel>
-    <StackPanel Spacing="8" Name="RecentPanel">
-      <TextBlock Classes="title" Text="Recent" />
-      <StackPanel Name="RecentList" Spacing="4" />
+
+    <StackPanel Orientation="Horizontal" Spacing="8" Margin="-12 -12 0 0">
+      <Button Classes="quiet" Command="{Binding Guide}" c:Mark.Icon="Info">User guide</Button>
+      <Button Classes="quiet" Command="{Binding WhatsNew}" c:Mark.Icon="Star">What's new</Button>
+      <Button Classes="quiet" Command="{Binding Preferences}" c:Mark.Icon="Settings">Preferences</Button>
     </StackPanel>
   </StackPanel>
   </ScrollViewer>

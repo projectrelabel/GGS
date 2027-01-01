@@ -129,7 +129,7 @@ internal sealed class Picker(IShell real) : IShell
     public Task CopyWordsAsync(string words) => real.CopyWordsAsync(words);
     public Task<Answer> AskAsync(string title, string message, string yes, string? no = null, bool danger = false) => Answer is { } a ? Task.FromResult(a) : real.AskAsync(title, message, yes, no, danger);
     public Task ShowDialogAsync(object model) => real.ShowDialogAsync(model);
-    public void Notify(string message, bool isError = false) { Told.Add(message); real.Notify(message, isError); }
+    public void Notify(string message, bool isError = false, Offer? offer = null) { Told.Add(message); real.Notify(message, isError, offer); }
     public void ShowGuide() => real.ShowGuide();
     public void ShowPortWindow() => real.ShowPortWindow();
     public void Close() { }

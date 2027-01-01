@@ -6,7 +6,11 @@ namespace Ggs.App.Views;
 
 public sealed partial class ArtView : UserControl
 {
-    public ArtView() => InitializeComponent();
+    public ArtView() 
+    {
+        InitializeComponent();
+        SizeChanged += (_, e) => Tools.Classes.Set("slim", e.NewSize.Width < 780);
+    }
     private ArtEditor Art => ((Studio)DataContext!).Art;
 
     protected override void OnDataContextChanged(EventArgs e)

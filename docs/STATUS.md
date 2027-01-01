@@ -97,6 +97,16 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.10.0: done
+
+- The room map folds outside Rooms, by section. Where it was moved to another side or taken out of the window, it does not fold.
+- Messages come up at the bottom, left of the side panel. A message can hold one thing to do.
+- A right-click in a room opens a menu, as do Shift+F10 and the menu key. Alt+click picks up a tile. In Sprites and tiles, a right-click still takes a colour.
+- Icons beside sections, tools and common buttons. In a narrow editor the tools are words alone.
+- The welcome screen shows up to seven recent games, the starters and the examples by picture. They are read in the background.
+- The side panel in Rooms starts with what is chosen.
+- From the mockups, not made yet: groups of tiles, pictures of screens, the checklist under Build, a one-line hardware budget, the list of changes, hiding all panels, the sheet of keys, the grid of colours, colours in events.
+
 ## Version 0.9.2: done
 
 - GGS draws the top of its main, play, guide and porting windows, in the theme. In the main window it is one bar with the header. The Windows title bar is a choice in Preferences.

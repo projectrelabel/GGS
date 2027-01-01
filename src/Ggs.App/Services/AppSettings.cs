@@ -69,9 +69,14 @@ public sealed class AppSettings
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // preferences are not worth interrupting work for
     }
 
-    public void KeepFold(string key, bool folded)
+    /// <summary>Whether a section is folded away: as the user left it, or else as it starts. One that was opened by hand is kept with a plus.</summary>
+    public bool IsFolded(string key, bool starts) => Folded.Contains(key) || starts && !Folded.Contains("+" + key);
+
+    public void KeepFold(string key, bool folded, bool starts = false)
     {
-        if (folded ? Folded.Add(key) : Folded.Remove(key)) Save();
+        bool changed = Folded.Remove(key) | Folded.Remove("+" + key);
+        if (folded != starts) changed |= Folded.Add(folded ? key : "+" + key);
+        if (changed) Save();
     }
 
     public void Remember(string folder)

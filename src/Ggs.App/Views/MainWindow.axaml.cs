@@ -96,6 +96,7 @@ public sealed partial class MainWindow : Window, IShell
     private void PointAt(string? name)
     {
         Ring.IsVisible = false;
+        if (name is "Open full map" or "Add a room" && Studio.MapFolded) _workbench.FoldMap(false);
         // The section that holds it may only now have been opened, and has no size yet.
         if (name is not null) Dispatcher.UIThread.Post(() =>
         {
@@ -263,8 +264,23 @@ public sealed partial class MainWindow : Window, IShell
         }
     }
 
-    public void Notify(string message, bool isError = false) =>
-        _toasts?.Show(message, isError ? NotificationType.Error : NotificationType.Information, TimeSpan.FromSeconds(isError ? 8 : 4), showIcon: true, showClose: true);
+    public void Notify(string message, bool isError = false, Offer? offer = null)
+    {
+        if (_toasts is null) return;
+        // Beside the panel on the right, where there is one, because its foot tells what the game takes up.
+        var side = Docks.GetVisualDescendants().OfType<Inspector>().FirstOrDefault();
+        double left = side?.TranslatePoint(default, this)?.X ?? 0;
+        _toasts.Margin = new(0, 0, left > Bounds.Width * 0.6 ? Bounds.Width - left + 4 : 4, 4);
+        object content = message;
+        if (offer is not null)
+        {
+            var button = new Button { Classes = { "link" }, Content = offer.Words, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var line = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12, Children = { new TextBlock { Text = message, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, button } };
+            button.Click += (_, _) => { line.FindAncestorOfType<ToastCard>()?.Close(); offer.Run(); };
+            content = line;
+        }
+        _toasts.Show(content, isError ? NotificationType.Error : NotificationType.Information, TimeSpan.FromSeconds(isError ? 8 : 4), showIcon: true, showClose: true);
+    }
 
     private GuideWindow? _guide;
     public void ShowGuide()

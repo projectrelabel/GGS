@@ -1,11 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views" xmlns:u="https://irihi.tech/ursa" xmlns:core="using:Ggs.Core"
              x:Class="Ggs.App.Views.RoomStripView" x:DataType="m:Studio">
-  <Grid ColumnDefinitions="*,Auto" Margin="{DynamicResource PanelPadding}">
+  <Grid IsVisible="{Binding !MapFolded}" ColumnDefinitions="*,Auto" Margin="{DynamicResource PanelPadding}">
     <c:RoomStrip />
     <StackPanel Grid.Column="1" Spacing="8" Margin="12 0 0 0">
       <Button Classes="link" Command="{Binding FullMap}" HorizontalAlignment="Right">Open full map</Button>
-      <Button Click="AddRoom">Add a room</Button>
+      <Button Click="AddRoom" c:Mark.Icon="Plus">Add a room</Button>
     </StackPanel>
   </Grid>
 </UserControl>

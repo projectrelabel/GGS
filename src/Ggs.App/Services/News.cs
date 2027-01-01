@@ -8,6 +8,15 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.10.0",
+        [
+            ("More room to draw", "The room map folds to one line outside Rooms. \"Show\" at its right end opens it, and each section remembers what you chose."),
+            ("Right-click in a room", "On an object: edit it, make an event, give it a path, copy or delete it. On the floor: paste, put something there, or play from there. Right-click used to pick up a tile. That is now Alt+click, and it is in the menu too."),
+            ("Your games by picture", "The welcome screen shows your latest game, the ones before it, and everything you can start from, each with a picture of its first room."),
+            ("The side panel follows you", "What you click comes first, with its picture, its kind and the events that mention it. Room and Reference image fold away below. You can also make an object another kind."),
+            ("Icons", "Sections, tools and common buttons have one beside their words, and sprites have a small picture in their list."),
+            ("Messages out of the way", "They come up at the bottom, and no longer cover the top bar. After copying, \"Paste\" is in the message."),
+        ]),
         new("0.9.2",
         [
             ("A top that matches", "The top of each window now has the colours of your theme, with its own minimise, maximise and close. The main window has one bar instead of two, which leaves more room for your game."),

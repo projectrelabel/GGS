@@ -2,6 +2,9 @@ namespace Ggs.App.Services;
 
 public enum Answer { Cancel, Yes, No }
 
+/// <summary>Something that a message lets the user do straight away.</summary>
+public sealed record Offer(string Words, Action Run);
+
 /// <summary>What the models need from the window, kept small so that tests can stand in for it.</summary>
 public interface IShell
 {
@@ -17,7 +20,7 @@ public interface IShell
     void ShowPortWindow();
     /// <summary>Closes the main window, which first asks about unsaved work.</summary>
     void Close();
-    void Notify(string message, bool isError = false);
+    void Notify(string message, bool isError = false, Offer? offer = null);
     /// <summary>One game, or the same one on both consoles.</summary>
     void ShowPlayWindow(IReadOnlyList<Models.PlaySession> sessions);
 }

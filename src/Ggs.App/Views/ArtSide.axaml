@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:v="using:Ggs.App.Views"
              x:Class="Ggs.App.Views.ArtSide" x:DataType="m:Studio">
   <DockPanel Margin="{DynamicResource PanelPadding}">
     <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
@@ -8,15 +8,15 @@
         <StackPanel Spacing="8">
           <TextBlock Classes="title" Text="Sprites" />
           <ListBox Name="Sprites" ItemsSource="{Binding SpriteNames}" SelectedIndex="{Binding SpriteIndex}" AutomationProperties.Name="Sprites" />
-          <Button HorizontalAlignment="Stretch" Click="NewSprite">New sprite</Button>
+          <Button HorizontalAlignment="Stretch" Click="NewSprite" c:Mark.Icon="Plus">New sprite</Button>
         </StackPanel>
         <StackPanel Spacing="8">
           <TextBlock Classes="title" Text="Sets of tiles" />
           <ListBox Name="Sets" ItemsSource="{Binding SetNames}" SelectedIndex="{Binding SetIndex}" AutomationProperties.Name="Sets of tiles" />
-          <Button HorizontalAlignment="Stretch" Click="NewSet">New set</Button>
+          <Button HorizontalAlignment="Stretch" Click="NewSet" c:Mark.Icon="Plus">New set</Button>
         </StackPanel>
-        <Button HorizontalAlignment="Stretch" Click="Import">Import a picture</Button>
-        <Button HorizontalAlignment="Stretch" Click="Port">Port a screenshot</Button>
+        <Button HorizontalAlignment="Stretch" Click="Import" c:Mark.Icon="Import">Import a picture</Button>
+        <Button HorizontalAlignment="Stretch" Click="Port" c:Mark.Icon="Image">Port a screenshot</Button>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

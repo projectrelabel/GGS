@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -385,7 +386,7 @@ public sealed class RoomCanvas : Control
         e.Handled = true;
 
         if (point.Properties.IsMiddleButtonPressed || _spaceHeld) { (_drag, _dragOrigin) = (Drag.Pan, _origin); Cursor = new(StandardCursorType.SizeAll); return; }
-        if (point.Properties.IsRightButtonPressed) { PickTile(); return; }
+        if (point.Properties.IsRightButtonPressed) { e.Pointer.Capture(null); ShowMenu(byPointer: true); return; }
         if (!point.Properties.IsLeftButtonPressed) return;
         if (editor.PickingSpot) editor.PlayFrom(_cursor.X, _cursor.Y);
         else if (e.KeyModifiers.HasFlag(KeyModifiers.Alt)) PickTile();
@@ -401,6 +402,30 @@ public sealed class RoomCanvas : Control
         if (Editor is not { } editor || !Inside(_cursor)) return;
         if (editor.Layer == Layer.Tiles) { editor.Brush = editor.Room[_cursor.X, _cursor.Y]; if (editor.Tool is Tool.Erase or Tool.Select) editor.Tool = Tool.Paint; }
     }
+
+    /// <summary>The menu for the cell under the cursor, beside the mouse or, from the keyboard, beside the cell.</summary>
+    private void ShowMenu(bool byPointer)
+    {
+        if (Editor is not { HasRoom: true } editor || !Inside(_cursor)) return;
+        var at = _cursor;
+        // On the Objects layer things can be chosen anyway, and then the side panel tells about this one.
+        if (editor.Layer == Layer.Objects) editor.Choose(editor.ThingAt(at.X, at.Y));
+        var menu = RoomMenu.For(editor, at, () => { if (editor.Layer != Layer.Tiles) editor.Layer = Layer.Tiles; _cursor = at; PickTile(); });
+        if (byPointer) menu.Placement = PlacementMode.Pointer;
+        else
+        {
+            var cell = CellRect(at.X, at.Y);
+            (menu.HorizontalOffset, menu.VerticalOffset) = (cell.Right, cell.Bottom);
+            (menu.PlacementAnchor, menu.PlacementGravity, menu.Placement) = (PopupAnchor.TopLeft, PopupGravity.BottomRight, PlacementMode.AnchorAndGravity);
+        }
+        menu.Closed += (_, _) => { if (_menu == menu) _menu = null; InvalidateVisual(); };
+        _menu = menu;
+        menu.ShowAt(this, byPointer);
+        InvalidateVisual();
+    }
+    private MenuFlyout? _menu;
+    /// <summary>The menu that is open, if any.</summary>
+    internal MenuFlyout? Menu => _menu;
 
     private bool Inside((int X, int Y) c) => c.X >= 0 && c.Y >= 0 && c.X < Editor!.Room.Width && c.Y < Editor.Room.Height;
 
@@ -555,6 +580,7 @@ public sealed class RoomCanvas : Control
         switch (e.Key)
         {
             case Key.Enter: UseToolAtCursor(editor); break;
+            case Key.Apps: case Key.F10 when e.KeyModifiers == KeyModifiers.Shift: ShowMenu(byPointer: false); break;
             case Key.Space: if (_pointerInside && !_keyboardCursor) _spaceHeld = true; else UseToolAtCursor(editor); break;
             case Key.Escape: Escape(editor); break;
             case Key.Delete or Key.Back: editor.DeleteChosen(); break;
