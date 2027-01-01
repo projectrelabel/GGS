@@ -11,7 +11,10 @@
             <CheckBox VerticalAlignment="Center" IsVisible="{Binding !IsSound}" IsChecked="{Binding Repeats}">Repeat</CheckBox>
             <TextBlock Classes="muted number" Text="{Binding LengthText}" VerticalAlignment="Center" />
           </WrapPanel>
-          <Button Classes="danger" Click="Delete">Delete</Button>
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button Name="TuneUses" Classes="icon quiet" Click="ShowUses" ToolTip.Tip="Where is it used?" AutomationProperties.Name="Where is it used?"><c:Icon Kind="Search" /></Button>
+            <Button Classes="danger" Click="Delete">Delete</Button>
+          </StackPanel>
         </c:SpreadPanel>
       </Border>
       <Panel>

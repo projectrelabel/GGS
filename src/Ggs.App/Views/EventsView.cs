@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Ggs.App.Controls;
 using Ggs.App.Models;
 using Ggs.Core;
@@ -77,9 +78,9 @@ public sealed partial class EventsView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_editor is not null) _editor.Changed -= Show;
+        if (_editor is not null) { _editor.Changed -= Show; _editor.Pointed -= PointAt; }
         _editor = (DataContext as Studio)?.Events;
-        if (_editor is not null) _editor.Changed += Show;
+        if (_editor is not null) { _editor.Changed += Show; _editor.Pointed += PointAt; }
         Show();
     }
 
@@ -88,6 +89,15 @@ public sealed partial class EventsView : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == IsVisibleProperty && IsVisible) Show();
     }
+
+    /// <summary>Scrolls to a rule, and gives the focus to it.</summary>
+    private void PointAt(int rule) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (rule >= _rules.Children.Count) return;
+        UpdateLayout();
+        _rules.Children[rule].BringIntoView();
+        _rules.Children[rule].GetVisualDescendants().OfType<Avalonia.Controls.ComboBox>().FirstOrDefault()?.Focus();
+    }, Avalonia.Threading.DispatcherPriority.Background);
 
     /// <summary>A button that offers events which work as soon as they are added.</summary>
     internal static Button ReadyButton(Func<EventEditor?> editor)
@@ -138,15 +148,20 @@ public sealed partial class EventsView : UserControl
     {
         var body = new StackPanel { Spacing = 8 };
         var kinds = editor.KindsFor(PartRole.When).ToList();
-        var when = new Avalonia.Controls.ComboBox { ItemsSource = kinds.Select(k => k.Label).ToList(), SelectedIndex = kinds.FindIndex(k => k.Id == r.When.Is), Width = 230, HorizontalAlignment = HorizontalAlignment.Left };
+        var when = new Avalonia.Controls.ComboBox { ItemsSource = kinds.Select(k => k.Label).ToList(), SelectedIndex = kinds.FindIndex(k => k.Id == r.When.Is), HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(when, "When");
         when.SelectionChanged += (_, _) => { if (!_updating && when.SelectedIndex >= 0) editor.ChooseWhen(rule, kinds[when.SelectedIndex]); };
         var delete = Small("Delete", "Delete this rule", () => editor.DeleteRule(rule));
-        body.Children.Add(Line("When", new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { when } }, [Small("Copy", "Copy this rule", async () => await editor.CopyRuleAsync(rule)), delete]));
-        if (EventCatalogue.Find(r.When.Is) is { Fields.Length: > 0 }) body.Children.Add(PartLine("", rule, PartRole.When, 0, r.When, editor));
-        for (int i = 0; i < r.If.Length; i++) body.Children.Add(PartLine(i == 0 ? "If" : "and", rule, PartRole.If, i, r.If[i], editor));
-        for (int i = 0; i < r.Then.Length; i++) body.Children.Add(PartLine(i == 0 ? "Then" : "", rule, PartRole.Then, i, r.Then[i], editor));
-        body.Children.Add(Line("", new StackPanel { Orientation = Dir.Horizontal, Spacing = 8, Children = { Adder(editor, "Add an action", rule), Adder(editor, "Add a condition", rule, role: PartRole.If) } }, []));
+        var parts = new StackPanel { Spacing = 8 };
+        void Part(string role) => body.Children.Add(new Border { Classes = { "part", role }, Child = parts = new() { Spacing = 8 } });
+        Part("when");
+        parts.Children.Add(Line("When", new Grid { ColumnDefinitions = { new() { MaxWidth = 230 } }, Children = { when } }, [Small("Copy", "Copy this rule", async () => await editor.CopyRuleAsync(rule)), delete]));
+        if (EventCatalogue.Find(r.When.Is) is { Fields.Length: > 0 }) parts.Children.Add(PartLine("", rule, PartRole.When, 0, r.When, editor));
+        if (!r.If.IsEmpty) Part("if");
+        for (int i = 0; i < r.If.Length; i++) parts.Children.Add(PartLine(i == 0 ? "If" : "and", rule, PartRole.If, i, r.If[i], editor));
+        Part("then");
+        for (int i = 0; i < r.Then.Length; i++) parts.Children.Add(PartLine(i == 0 ? "Then" : "", rule, PartRole.Then, i, r.Then[i], editor));
+        parts.Children.Add(Line("", new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { Adder(editor, "Add an action", rule), Adder(editor, "Add a condition", rule, role: PartRole.If) } }, []));
         return new Border { Classes = { "note" }, Child = body };
     }
 
@@ -171,7 +186,7 @@ public sealed partial class EventsView : UserControl
 
     private static DockPanel Line(string word, Control content, Control[] buttons)
     {
-        var label = new TextBlock { Text = word, Width = 48, Classes = { "title" }, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 6, 0, 0) };
+        var label = new TextBlock { Text = word, Width = 44, Classes = { "title", "word" }, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 6, 0, 0) };
         var right = new StackPanel { Orientation = Dir.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Top };
         right.Children.AddRange(buttons);
         DockPanel.SetDock(label, Avalonia.Controls.Dock.Left);
@@ -390,9 +405,14 @@ public sealed class EventsSide : UserControl
         ToolTip.SetTip(delete, "Delete this variable");
         AutomationProperties.SetName(delete, $"Delete {v.Name}");
         delete.Click += async (_, _) => await editor.DeleteVariableAsync(v.Name);
+        var find = new Button { Classes = { "icon", "quiet" }, Content = new Icon { Kind = "Search" } };
+        ToolTip.SetTip(find, "Where is it used?");
+        AutomationProperties.SetName(find, $"Where {v.Name} is used");
+        find.Click += async (_, _) => await editor.Studio.ShowUsesAsync(Sought.Variable, v.Name);
         Grid.SetColumn(start, 1);
-        Grid.SetColumn(delete, 2);
-        return new Grid { ColumnDefinitions = new("*,56,Auto"), ColumnSpacing = 4, Children = { name, start, delete } };
+        Grid.SetColumn(find, 2);
+        Grid.SetColumn(delete, 3);
+        return new Grid { ColumnDefinitions = new("*,48,Auto,Auto"), ColumnSpacing = 2, Children = { name, start, find, delete } };
     }
 }
 

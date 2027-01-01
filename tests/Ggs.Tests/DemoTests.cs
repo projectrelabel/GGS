@@ -438,6 +438,7 @@ public class DemoTests
         Assert.Empty(Enum.GetValues<Movement>().Except(kinds.Select(k => k.Moves)));
         Assert.Empty(Enum.GetValues<Pace>().Except(kinds.Where(k => k.Moves != Movement.None).Select(k => k.Pace)));
         Assert.Empty(Enum.GetValues<TouchAction>().Except(kinds.Select(k => k.Touch)));
+        Assert.NotEmpty(p.Tilesets["fairground"].Groups);
         Assert.Contains(kinds, k => k.Pushable);
         Assert.Contains(kinds, k => k.Returns);
         Assert.Contains(kinds, k => ObjectKind.Faces(p.Sprites[k.Sprite]));

@@ -94,6 +94,23 @@ public sealed class Palette(ImmutableDictionary<string, Color> colours)
         return made.ToImmutable();
     }
 
+    /// <summary>A colour each for the three parts of a rule, as near to blue, pink and green as the theme's surfaces let words be read in.</summary>
+    public ImmutableDictionary<string, Color> Parts => _parts ??= MakeParts();
+    private ImmutableDictionary<string, Color>? _parts;
+    private ImmutableDictionary<string, Color> MakeParts()
+    {
+        bool dark = Luminance(this["Float"]) < 0.18;
+        Color far = dark ? Colors.White : Colors.Black;
+        ImmutableArray<Color> under = [.. Seen("Window"), .. Seen("Panel"), .. Seen("Raised")];
+        Color Read(string light, string shade)
+        {
+            var from = Color.Parse(dark ? light : shade);
+            for (int i = 0; i < 50; i++) if (Mix(from, far, i / 50.0) is var c && under.All(u => Contrast(c, u) >= 4.5)) return c;
+            return far;
+        }
+        return ImmutableDictionary<string, Color>.Empty.Add("When", Read("#6DB8FF", "#1459A6")).Add("If", Read("#FF9BD2", "#A12273")).Add("Then", Read("#86DB8C", "#22692E"));
+    }
+
     public static Color Mix(Color a, Color b, double part)
     {
         byte Part(byte x, byte y) => (byte)Math.Round(x + (y - x) * part);

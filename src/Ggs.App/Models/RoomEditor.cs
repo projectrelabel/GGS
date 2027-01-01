@@ -70,7 +70,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     partial void OnToolChanged(Tool value) { if (value is Tool.Erase or Tool.Select) Stamp = null; Redraw?.Invoke(); }
     partial void OnLayerChanged(Layer value) { Stamp = null; Selection = null; if (value != Layer.Objects) Chosen = ObjectChoice.None; Redraw?.Invoke(); }
     partial void OnSelectionChanged(Area? value) { studio.RefreshCommands(); Redraw?.Invoke(); }
-    partial void OnStampChanged(Stamp? value) => Redraw?.Invoke();
+    partial void OnStampChanged(Stamp? value) { if (!_keepsGroup) _group = -1; OnPropertyChanged(nameof(BrushText)); OnPropertyChanged(nameof(Group)); Redraw?.Invoke(); }
     partial void OnBrushChanged(Cell value) { Stamp = null; Redraw?.Invoke(); }
     partial void OnShowGridChanged(bool value) => Redraw?.Invoke();
     partial void OnChosenChanged(ObjectChoice value) { ChosenStop = -1; Tell(); studio.RefreshCommands(); Redraw?.Invoke(); }
@@ -101,6 +101,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         if (studio.IsOpen && !studio.Project.Rooms.ContainsKey(RoomId)) RoomId = studio.Project.Settings.Player.Room;
         if (HasRoom && Chosen.Index >= CountOf(Chosen.Thing)) Chosen = ObjectChoice.None;
         if (HasRoom && Brush.Index >= Tileset.Tiles.Length) Brush = default;
+        FollowGroup();
         Tell();
         Redraw?.Invoke();
     }
@@ -147,6 +148,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         get
         {
             if (!HasRoom || Brush.Index >= Tileset.Tiles.Length) return "";
+            if (Stamp is { } stamp) return $"{GroupInHand?.Name ?? "Copied tiles"}, {stamp.Width} by {stamp.Height} tiles";
             var tile = Tileset.Tiles[Brush.Index];
             string name = tile.Name is { } n ? char.ToUpperInvariant(n[0]) + n[1..].Replace('-', ' ') : $"Tile {Brush.Index}";
             string flip = (Brush.FlipX, Brush.FlipY) switch { (true, true) => ", flipped both ways", (true, _) => ", flipped across", (_, true) => ", flipped down", _ => "" };
@@ -156,9 +158,66 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
 
     public void FlipBrush(bool across)
     {
-        if (Stamp is { } stamp) Stamp = RoomEdit.Flip(stamp, across);
+        if (Stamp is { } stamp) { _keepsGroup = true; Stamp = RoomEdit.Flip(stamp, across); _keepsGroup = false; }
         else Brush = across ? Brush with { FlipX = !Brush.FlipX } : Brush with { FlipY = !Brush.FlipY };
     }
+
+    // ---- Groups of tiles, such as a tree, that are placed in one go
+
+    private int _group = -1;
+    private string _groupSet = "";
+    private TileGroup? _groupIs;
+    private bool _keepsGroup;
+    public ImmutableArray<TileGroup> Groups => HasRoom ? Tileset.Groups : [];
+    /// <summary>Which of <see cref="Groups"/> is in hand, or -1.</summary>
+    public int Group
+    {
+        get => _group;
+        set
+        {
+            if (value == _group || value >= Groups.Length) return;
+            if (value < 0) { Stamp = null; return; }
+            (Layer, Tool, Selection) = (Layer.Tiles, Tool.Paint, null);
+            Take(value);
+            Tell();
+        }
+    }
+    public TileGroup? GroupInHand => _group >= 0 && _group < Groups.Length ? Groups[_group] : null;
+    public string StampLabel => GroupInHand is { } g ? $"Place {g.Name}" : "Place a stamp";
+
+    private void Take(int index)
+    {
+        (_group, _groupSet, _groupIs) = (index, Room.Tileset, Groups[index]);
+        _keepsGroup = true;
+        Stamp = new(_groupIs.Width, _groupIs.Height, _groupIs.Tiles, _groupIs.Solid);
+        _keepsGroup = false;
+    }
+
+    /// <summary>What is in hand must still be there after any change, and belong to the tiles of this room.</summary>
+    private void FollowGroup()
+    {
+        if (!HasRoom || Stamp is not { } stamp) return;
+        if (_group >= 0)
+        {
+            if (Room.Tileset != _groupSet || _group >= Groups.Length) Stamp = null;
+            else if (Groups[_group] != _groupIs) Take(_group);
+        }
+        else if (stamp.Tiles.Any(t => t.Index >= Tileset.Tiles.Length)) Stamp = null;
+    }
+
+    public bool CanKeepGroup => HasRoom && Layer == Layer.Tiles && Selection is { } a && a.Width * a.Height > 1;
+    /// <summary>Keeps the selected tiles as a group of the set, and takes it in hand.</summary>
+    public void KeepGroup()
+    {
+        if (!CanKeepGroup || Selection is not { } area) return;
+        var tiles = RoomEdit.Copy(Room, area);
+        string set = Room.Tileset;
+        studio.Edit("Keep a group of tiles", p => ArtEdit.AddGroup(p, set, "Group", tiles));
+        Group = Groups.Length - 1;
+        studio.Shell.Notify($"Kept as \"{Groups[^1].Name}\". Give it a name at the left, then click in the room to place it.");
+    }
+    public void RenameGroup(string name) { if (GroupInHand is not null) { int i = _group; string set = Room.Tileset; studio.Edit("Rename the group", p => ArtEdit.RenameGroup(p, set, i, name)); } }
+    public void DeleteGroup() { if (GroupInHand is not null) { int i = _group; string set = Room.Tileset; Stamp = null; studio.Edit("Delete the group of tiles", p => ArtEdit.RemoveGroup(p, set, i)); } }
 
     /// <summary>The tile under the mouse, or null while it is elsewhere. Things are pasted there.</summary>
     public MapPosition? Pointer { get; set; }
@@ -272,7 +331,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
 
     public void PlaceStamp(int x, int y)
     {
-        if (Stamp is { } stamp) EditRoom("Place a stamp", r => RoomEdit.Paste(r, stamp, x, y));
+        if (Stamp is { } stamp) EditRoom(StampLabel, r => RoomEdit.Paste(r, stamp, x, y));
     }
 
     // ---- Objects and areas
@@ -376,6 +435,8 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     private PlacedObject? Placed => HasRoom && Chosen.Thing == Thing.Object && Chosen.Index < Room.Objects.Length ? Room.Objects[Chosen.Index] : null;
     private Trigger? AreaChosen => HasRoom && Chosen.Thing == Thing.Area && Chosen.Index < Room.Triggers.Length ? Room.Triggers[Chosen.Index] : null;
     private string? KindId => Placed?.Kind ?? (ShowObjects && Chosen == ObjectChoice.None ? Adding.Kind : null);
+    /// <summary>The kind of the chosen object, or of the one in hand.</summary>
+    public string? ChosenKind => HasKind ? KindId : null;
     private ObjectKind? Kind => studio.IsOpen && KindId is { } id ? studio.Project.Objects.GetValueOrDefault(id) : null;
     public bool HasKind => Kind is not null;
     public string KindName { get => Kind?.Name ?? ""; set { if (!string.IsNullOrWhiteSpace(value)) EditKind("Rename the kind of object", k => k with { Name = value }, "kind-name"); } }

@@ -36,6 +36,7 @@
         </StackPanel>
         <StackPanel Spacing="8">
           <CheckBox IsChecked="{Binding Comfortable}">Comfortable spacing, with taller controls</CheckBox>
+          <CheckBox IsChecked="{Binding SmallBar}" ToolTip.Tip="Rooms, Sprites and the others at the left. Point at one to read its name.">Only icons in the section bar</CheckBox>
           <CheckBox IsChecked="{Binding ReduceMotion}">Reduce motion</CheckBox>
           <CheckBox IsChecked="{Binding AutoSave}" ToolTip.Tip="GGS saves two seconds after each change. Undo still works afterwards.">Save by itself as you work</CheckBox>
           <Button HorizontalAlignment="Left" Command="{Binding ChooseButtonsCommand}">Keys and controller</Button>

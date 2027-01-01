@@ -11,8 +11,17 @@
       <StackPanel Spacing="8">
         <c:PaletteGrid Name="Palette" AutomationProperties.Name="Palette" />
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding PaletteNote}" IsVisible="{Binding PaletteNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <RadioButton Classes="tool" GroupName="ColourWay" IsChecked="{Binding ColourGrids}" ToolTip.Tip="Every colour of the console, to click" c:Mark.Icon="Grid">All colours</RadioButton>
+          <RadioButton Classes="tool" GroupName="ColourWay" IsChecked="{Binding ColourSliders}" ToolTip.Tip="A slider each for red, green and blue" c:Mark.Icon="Settings">Sliders</RadioButton>
+        </StackPanel>
         <StackPanel Spacing="4">
         <TextBlock Classes="muted" Text="On the Game Gear" />
+        <StackPanel Spacing="4" IsVisible="{Binding ColourGrids}">
+          <c:ColourGrid x:Name="GearGrid" Console="GameGear" AutomationProperties.Name="All Game Gear colours" AutomationProperties.HelpText="Arrow keys change red and green, Page Up and Page Down change blue" />
+          <TextBlock Classes="number muted" Text="{Binding GearText}" />
+        </StackPanel>
+        <StackPanel Spacing="4" IsVisible="{Binding ColourSliders}">
         <Grid ColumnDefinitions="44,*,24" ColumnSpacing="8">
           <TextBlock Classes="muted" VerticalAlignment="Center" Text="Red" />
           <Slider Grid.Column="1" Minimum="0" Maximum="15" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding GearRed}" AutomationProperties.Name="Red, Game Gear" />
@@ -29,8 +38,14 @@
           <TextBlock Grid.Column="2" Classes="number" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding GearBlue}" />
         </Grid>
         </StackPanel>
+        </StackPanel>
         <StackPanel Spacing="4">
         <TextBlock Classes="muted" Text="On the Master System" />
+        <StackPanel Spacing="4" IsVisible="{Binding ColourGrids}">
+          <c:ColourGrid x:Name="MasterGrid" Console="MasterSystem" AutomationProperties.Name="All Master System colours" />
+          <TextBlock Classes="number muted" Text="{Binding MasterText}" />
+        </StackPanel>
+        <StackPanel Spacing="4" IsVisible="{Binding ColourSliders}">
         <Grid ColumnDefinitions="44,*,24" ColumnSpacing="8">
           <TextBlock Classes="muted" VerticalAlignment="Center" Text="Red" />
           <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MasterRed}" AutomationProperties.Name="Red, Master System" />
@@ -47,6 +62,7 @@
           <TextBlock Grid.Column="2" Classes="number" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding MasterBlue}" />
         </Grid>
         </StackPanel>
+        </StackPanel>
         <Button HorizontalAlignment="Stretch" Click="Match">Match the Game Gear colour</Button>
       </StackPanel>
       </c:Fold>
@@ -56,6 +72,7 @@
           <TextBlock Classes="title" Text="Tile" />
           <TextBox Name="TileName" PlaceholderText="Name" MaxLength="32" AutomationProperties.Name="Tile name" />
           <CheckBox IsChecked="{Binding TileSolid}">Blocks the player</CheckBox>
+          <Button Name="TileUses" HorizontalAlignment="Left" Click="ShowTileUses" ToolTip.Tip="Every room and event that has this tile" c:Mark.Icon="Search">Where is it?</Button>
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="8" IsVisible="{Binding IsSprite}">
           <TextBlock Classes="title" Text="Animation" />
@@ -81,6 +98,7 @@
         </WrapPanel>
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding AnimationNote}" />
       </StackPanel>
+      <Button Name="ArtUses" HorizontalAlignment="Stretch" Click="ShowUses" c:Mark.Icon="Search">Where is it used?</Button>
       <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteArt" Content="{Binding DeleteText}" />
     </StackPanel>
   </ScrollViewer>

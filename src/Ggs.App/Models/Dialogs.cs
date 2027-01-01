@@ -124,6 +124,9 @@ public sealed partial class PreferencesDialog(Studio studio) : DialogModel("Pref
     private AppSettings S => studio.Settings;
     /// <summary>The window applies the look when this is raised.</summary>
     public static event Action? LookChanged;
+    /// <summary>Applies a preference that was changed somewhere else.</summary>
+    public static void ApplyLook() => LookChanged?.Invoke();
+    public bool SmallBar { get => S.SmallBar; set => Set(() => S.SmallBar = value); }
 
     /// <summary>A place in <see cref="Looks.Choices"/>.</summary>
     public int ThemeIndex

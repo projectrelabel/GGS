@@ -189,5 +189,49 @@
       "name": "boat-b2",
       "solid": true
     }
+  ],
+  "groups": [
+    {
+      "name": "Hedge",
+      "tiles": [
+        "hedge-a1 hedge-a2",
+        "hedge-b1 hedge-b2"
+      ]
+    },
+    {
+      "name": "Camera stall",
+      "tiles": [
+        "camera-a1 camera-a2",
+        "camera-b1 camera-b2"
+      ]
+    },
+    {
+      "name": "Album stall",
+      "tiles": [
+        "album-a1 album-a2",
+        "album-b1 album-b2"
+      ]
+    },
+    {
+      "name": "Fortune stall",
+      "tiles": [
+        "fortune-a1 fortune-a2",
+        "fortune-b1 fortune-b2"
+      ]
+    },
+    {
+      "name": "Signpost",
+      "tiles": [
+        "sign-a1 sign-a2",
+        "sign-b1 sign-b2"
+      ]
+    },
+    {
+      "name": "Boat",
+      "tiles": [
+        "boat-a1 boat-a2",
+        "boat-b1 boat-b2"
+      ]
+    }
   ]
 }

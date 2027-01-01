@@ -81,9 +81,15 @@ public sealed class RoomCanvas : Control
     {
         if (Editor is { HasRoom: true } editor && editor.RoomId != _room)
         {
+            // A room seen for the first time is not a change of rooms: the first stroke in a project must not be cut short.
+            bool another = _room.Length > 0;
             _room = editor.RoomId;
-            (_drag, _boxFromKeys) = (Drag.None, false);
-            Fit();
+            if (another || _drag == Drag.None)
+            {
+                EndDrag(finish: false);
+                _boxFromKeys = false;
+                Fit();
+            }
         }
         // Esc and the arrow keys work at once, whatever was used to ask for this.
         if (Editor?.PickingSpot == true && !_picking) Focus();
@@ -436,7 +442,7 @@ public sealed class RoomCanvas : Control
             editor.Apply(Tool.Fill, RoomEdit.Connected(editor.Room, _cursor.X, _cursor.Y), _cursor.X, _cursor.Y);
             return;
         }
-        editor.Studio.Session!.BeginGroup(editor.Layer == Layer.Collision ? "Change collision" : editor.Tool == Tool.Erase ? "Erase" : "Paint");
+        editor.Studio.Session!.BeginGroup(editor.Layer == Layer.Collision ? "Change collision" : editor.Tool == Tool.Erase ? "Erase" : editor.Stamp is not null ? editor.StampLabel : "Paint");
         (_drag, _anchor, _last) = (Drag.Stroke, _cursor, _cursor);
         Dab(editor, _cursor);
     }

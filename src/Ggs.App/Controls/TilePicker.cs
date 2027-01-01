@@ -87,6 +87,7 @@ public sealed class TilePicker : Control
     {
         if (Editor is not { } editor || index < 0 || index >= Count) return;
         editor.Brush = new(index);
+        editor.Stamp = null; // the same tile again still puts a group down
         if (editor.Tool is Tool.Erase or Tool.Select) editor.Tool = Tool.Paint;
         this.BringIntoView(Place(index));
     }

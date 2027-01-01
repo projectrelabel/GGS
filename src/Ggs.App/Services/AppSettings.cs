@@ -27,6 +27,10 @@ public sealed class AppSettings
     [System.Text.Json.Serialization.JsonIgnore] public bool IsFirstRun { get; init; }
     /// <summary>Show the picture before this one, faintly, while drawing.</summary>
     public bool SeePrevious { get; set; }
+    /// <summary>Choose colours with a slider for each part, instead of from a grid of them all.</summary>
+    public bool ColourSliders { get; set; }
+    /// <summary>The section bar shows only its icons.</summary>
+    public bool SmallBar { get; set; }
     public bool ReferenceNoteSeen { get; set; }
     /// <summary>Save by itself, a moment after each change.</summary>
     public bool AutoSave { get; set; }

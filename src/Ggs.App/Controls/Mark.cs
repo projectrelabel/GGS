@@ -23,8 +23,10 @@ public static class Mark
         Orientation = above ? Orientation.Vertical : Orientation.Horizontal, Spacing = above ? 4 : 7,
         Children =
         {
-            new Icon { Kind = icon, Classes = { "mark" }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            above ? new Panel { HorizontalAlignment = HorizontalAlignment.Center, Children = { Picture(icon), new Avalonia.Controls.Shapes.Path { Classes = { "dot" } } } } : Picture(icon),
             new TextBlock { Text = words, VerticalAlignment = VerticalAlignment.Center },
         },
     };
+
+    private static Icon Picture(string icon) => new() { Kind = icon, Classes = { "mark" }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 }

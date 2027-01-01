@@ -30,7 +30,7 @@ public sealed partial class ArtInspector : UserControl
     {
         base.OnDataContextChanged(e);
         if (_art is not null) _art.Changed -= Show;
-        _art = Palette.Editor = Steps.Editor = Preview.Editor = (DataContext as Studio)?.Art;
+        _art = Palette.Editor = GearGrid.Editor = MasterGrid.Editor = Steps.Editor = Preview.Editor = (DataContext as Studio)?.Art;
         if (_art is not null) _art.Changed += Show;
         Show();
     }
@@ -50,5 +50,7 @@ public sealed partial class ArtInspector : UserControl
     private void RemovePicture(object? sender, RoutedEventArgs e) => _art?.RemovePicture();
     private void MirrorStep(object? sender, RoutedEventArgs e) => _art?.MirrorStep();
     private void RemoveStep(object? sender, RoutedEventArgs e) => _art?.RemoveStep();
+    private async void ShowUses(object? sender, RoutedEventArgs e) { if (_art is not null) await _art.ShowUsesAsync(); }
+    private async void ShowTileUses(object? sender, RoutedEventArgs e) { if (_art is not null) await _art.ShowTileUsesAsync(); }
     private async void DeleteArt(object? sender, RoutedEventArgs e) { if (_art is not null) await _art.DeleteArtAsync(); }
 }

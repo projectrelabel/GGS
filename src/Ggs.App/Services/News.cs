@@ -8,6 +8,17 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.11.0",
+        [
+            ("Where is it used?", "For a sprite, tile, kind of object, sound, tune or variable, GGS lists every room, event and screen that uses it. Click one to go there. Ctrl+Shift+F does it for what is open."),
+            ("Undo history", "The clock beside Undo lists your changes in plain words. Click one to go back to that point, or forward again."),
+            ("Groups of tiles", "Select the tiles of a tree or a house, keep them as a group, and place the whole in one click."),
+            ("Problems show where they are", "A section with a problem has a mark: a red circle stops the game from building, a triangle is a warning. Point at it to read what it is."),
+            ("Every colour to click", "Colours are chosen from a grid of all that the console has. \"Sliders\" brings the sliders back."),
+            ("When, if and then in colour", "Each part of a rule in Events has a colour of its own."),
+            ("More room", "The hardware budget is one line until something comes close to a limit. Right-click the section bar to show only its icons."),
+            ("The first stroke", "The first tiles painted after opening a project could stop after one tile. They no longer do."),
+        ]),
         new("0.10.1",
         [
             ("Quicker between sections", "The first click on each section used to wait while GGS built it. That now happens beforehand, while you do nothing. Sections also change as the mouse button goes down."),

@@ -11,6 +11,9 @@ namespace Ggs.App.Views;
 /// <summary>One problem in plain words, with how to fix it. Clicking it goes to the cause.</summary>
 public sealed class ProblemRow : UserControl
 {
+    /// <summary>What a click does, for a row that is not on the page of problems.</summary>
+    public Action<Diagnostic>? Go { get; init; }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -24,7 +27,7 @@ public sealed class ProblemRow : UserControl
         DockPanel.SetDock(icon, Avalonia.Controls.Dock.Left);
         var button = new Button { Classes = { "row", "problem" }, Content = new DockPanel { Children = { icon, words } } };
         AutomationProperties.SetName(button, $"{(error ? "Error" : "Warning")}: {problem.Message}");
-        button.Click += (_, _) => (this.FindAncestorOfType<CentreView>()?.DataContext as Studio)?.GoTo(problem);
+        button.Click += (_, _) => { if (Go is not null) Go(problem); else (this.FindAncestorOfType<CentreView>()?.DataContext as Studio)?.GoTo(problem); };
         Content = button;
     }
 }

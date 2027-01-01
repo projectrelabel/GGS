@@ -51,6 +51,7 @@ public sealed partial class MusicView : UserControl
     }
 
     private void Toggle(object? sender, RoutedEventArgs e) => _music?.Toggle();
+    private async void ShowUses(object? sender, RoutedEventArgs e) { if (_music is not null) await _music.ShowUsesAsync(); }
     private async void Delete(object? sender, RoutedEventArgs e) { if (_music is not null) await _music.DeleteAsync(); }
     private void Earlier(object? sender, RoutedEventArgs e) => _music?.MoveStep(-1);
     private void Later(object? sender, RoutedEventArgs e) => _music?.MoveStep(1);

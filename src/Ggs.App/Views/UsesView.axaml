@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Ggs.App.Controls" xmlns:m="using:Ggs.App.Models" xmlns:edit="using:Ggs.Core.Editing" xmlns:v="using:Ggs.App.Views"
+             x:Class="Ggs.App.Views.UsesView" x:DataType="m:UsesDialog">
+  <DockPanel Margin="{DynamicResource DialogPadding}" Width="452">
+    <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" Margin="0 0 24 8" />
+    <TextBlock Name="UsesSummary" DockPanel.Dock="Top" Classes="body muted" Text="{Binding Summary}" TextWrapping="Wrap" />
+    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0 16 0 0">
+      <Button Name="First" DockPanel.Dock="Right" Classes="primary" Command="{Binding CloseCommand}" IsDefault="True" MinWidth="64">OK</Button>
+    </DockPanel>
+    <ScrollViewer Margin="0 12 0 0">
+      <ItemsControl Name="Places" ItemsSource="{Binding Uses}" Margin="0 0 12 0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="edit:Use">
+            <v:UseRow />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

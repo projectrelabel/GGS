@@ -68,7 +68,12 @@ public sealed record Tileset(string Image, string Palette, int Columns, Immutabl
 {
     /// <summary>The colours for words, if they are not the darkest and lightest. Set while a game is built, and never saved.</summary>
     public (int Dark, int Light)? Ink { get; init; }
+    /// <summary>Pieces made of several tiles, such as a tree or a house, that the editor places in one go. The game does not use them.</summary>
+    public ImmutableArray<TileGroup> Groups { get; init; } = [];
 }
+
+/// <summary>Several tiles kept as one piece, row by row, with the same exceptions about what blocks the player as a room has.</summary>
+public sealed record TileGroup(string Name, int Width, int Height, ImmutableArray<Cell> Tiles, ImmutableArray<bool?> Solid);
 
 /// <summary>Pixels are 64 palette indexes, row by row.</summary>
 public sealed record Tile(string? Name, bool Solid, ImmutableArray<byte> Pixels)

@@ -46,7 +46,8 @@ public sealed class BarTests
         desk.Shot($"bar-{width}x{height}-{scale}{(update ? "-update" : "")}");
         var header = desk.Window.FindControl<Grid>("Header")!;
         var all = header.GetVisualDescendants().OfType<Control>().Where(c => c is Button or ComboBox && c.IsEffectivelyVisible && c.TemplatedParent is null).Concat(desk.Get<WindowButtons>().Children).ToList();
-        Assert.Equal(update ? 10 : 9, all.Count);
+        int crowded = update && scale == 150 ? 1 : 0; // no room for the undo history, which the search has too
+        Assert.Equal((update ? 11 : 10) - crowded, all.Count);
         foreach (var c in all)
         {
             var place = Place(desk.Window, c);

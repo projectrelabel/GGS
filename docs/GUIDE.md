@@ -36,13 +36,16 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 ## Finding your way
 
 - Ctrl+K searches everything: rooms, objects, events, music, and every action by name.
-- Ctrl+1 to Ctrl+7 go to Rooms, Sprites, Events, Music, Screens, Code and Build.
+- Ctrl+1 to Ctrl+7 go to Rooms, Sprites, Events, Music, Screens, Code and Build. Point at a section to see its key. Right-click the section bar for **Only icons**, which leaves more space.
+- A mark on a section means there is a problem in it: a red circle for one that stops the game from building, a triangle for a warning. Point at it to read the problem, or open the section and choose **1 problem here**, at the bottom left.
 - Ctrl+Z undoes and Ctrl+Y does it again. Code has its own undo.
+- **Undo history**, the clock beside them, lists your changes, the latest first. Click one to go back to just after it. The later ones stay in the list, so you can go forward again, until you change something new. It holds the last 500 changes, and starts empty each time you open the project.
+- **Where is it used?** lists every room, event, screen and script that uses a sprite, tile, kind of object, sound, tune or variable. Click a line to go there. Ctrl+Shift+F does it for what is open. In scripts it finds names as they are written, so check those yourself.
 - Ctrl+C and Ctrl+V copy and paste tiles, objects, areas and events within a project.
 - Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time. With **Save by itself as you work**, in Preferences, GGS saves two seconds after each change instead, and you can still undo.
 - The room map lies open under Rooms and is folded to one line elsewhere. **Show** and **Hide**, at its right end, change that, and GGS remembers it for each section.
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
-- Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it. A hardware limit that is passed still shows when its section is folded.
+- Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it.
 - The top of each window has the colours of the theme. **Top of the window**, in Preferences, brings back the Windows title bar.
 - Preferences also has larger text, taller controls and less motion.
 - **Version history**, in the project menu, tells what every version of GGS brought.
@@ -62,6 +65,8 @@ The first time a new version opens, it says what changed. **What's new**, in the
 ## Rooms
 
 Choose **Tiles** under Layers to paint. The tools are Select, Paint, Fill, Rectangle and Erase, with the keys S, B, G, R and E. Alt+click picks up the tile under the pointer. X and Y flip the tile you paint with.
+
+A **group** is several tiles that belong together, such as a tree or a house. Choose Select, drag over the tiles in the room, and choose **Keep as a group** at the left. From then on, choose it under Groups and click in the room to place the whole. Groups belong to the set of tiles, so every room with that set has them. Changing or deleting a group leaves the rooms as they are.
 
 **Collision** shows where the player cannot walk. Most tiles know this already. Painting here makes an exception for one place.
 
@@ -169,7 +174,9 @@ Draw with the pencil, line, rectangle and fill tools. Colour 0 is see-through in
 
 **Previous picture**, or the O key, shows the picture before this one faintly while you draw the next. That makes it easier to see how far something moves. It is only a help on screen, and never goes into the game.
 
-The two consoles have different colours: 4096 on the Game Gear and 64 on the Master System. Each colour in a palette has one value for each console, shown side by side. **Match the Game Gear colour** finds the closest one for the Master System.
+The two consoles have different colours: 4096 on the Game Gear and 64 on the Master System. Each colour in a palette has one value for each console, shown side by side. Click a colour in the grid to use it. The Master System's grid has all 64. On the Game Gear, the square has red across and green down, and the row below it changes blue. **Sliders** gives a slider for red, green and blue instead.
+
+**Match the Game Gear colour** finds the closest one for the Master System.
 
 **Name**, at the top right, renames the sprite or the set of tiles. Everything that uses it follows, apart from your own code: GGS tells you which scripts use names that changed.
 
@@ -206,7 +213,7 @@ A title screen made this way has no heading or words, so all of the picture show
 
 ## Events
 
-An event is a list of rules. Each rule says when something happens, what must be true, and what to do then. The panel on the right reads each rule back in plain words.
+An event is a list of rules. Each rule says when something happens, what must be true, and what to do then. Each of the three has its own colour. The panel on the right reads each rule back in plain words.
 
 - **When** is what starts it, such as the player walking into an area, an object moving onto one, or button 1 pressed in front of something.
 - **If** is optional. Every condition must be true.
@@ -289,7 +296,7 @@ The panel on the right lists what the engine can do. **Names, as C** lists the n
 - F7 runs the game four times as fast, without sound. Press it again to go back.
 - You can watch variables change, set them, and stop the game when a chosen rule runs.
 
-The **Hardware budget** shows how much of the console the game uses. It warns you before something no longer fits, and says which room or sprite to change.
+The **Hardware budget** shows how much of the console the game uses. It warns you before something no longer fits, and says which room or sprite to change. While all is well it is one line, at the bottom right. Click it to see everything. Under Build it is always open.
 
 The limit people meet first is sprites on a line: eight, each 8 pixels wide. The player and every object use two. So the player and three crates can stand in one row, and a fourth crate makes something flicker. Counts on screen are sprites too, in the top rows of the picture.
 
@@ -305,7 +312,7 @@ The welcome screen opens your own copy of two finished games.
 
 **Clockwork Fair** uses every kind of event, movement, sound and screen in this guide at least once. Look here to see how something is done:
 
-- **Fair gate**: a story page at the start, a bear that wanders and answers questions, a coin that comes back, saving and loading, chance, lamps that blink on a timer, and a picture to draw over.
+- **Fair gate**: a story page at the start, a bear that wanders and answers questions, a coin that comes back, saving and loading, chance, lamps that blink on a timer, and a picture to draw over. Its set of tiles has six groups, such as a hedge, a stall and the boat.
 - **Midway**: a room larger than the screen, locked doors, music that changes in one area, a cannon and a boat that move the player, and a hedge that can be walked through. The sign by the pond opens a list of rides, with a star and a lock. The water moves, the dancer crosses her stage the first time you come near, and with three springs the picture goes to the shutter of the big wheel as it opens.
 - **Workshop**: parcels to push onto plates, a lever that puts them back, and a button that asks before it ends the game.
 - **Ghost train**: a soldier on a path, a ghost that follows the player, and a lever that stops a cart.

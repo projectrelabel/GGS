@@ -36,13 +36,17 @@ public sealed class EventEditor(Studio studio) : ObservableObject
     public IReadOnlyList<string> SheetNames => _sheetNames.Of(Ids.Select(id => studio.Project.Events[id] is var e && e.Room is { } r && studio.Project.Rooms.TryGetValue(r, out var room) ? $"{e.Name} ({room.Name})" : e.Name));
     public int SheetIndex { get => Array.IndexOf(Ids, SheetId); set { if (value >= 0 && value < Ids.Length && Ids[value] != SheetId) Open(Ids[value]); } }
 
-    public void Open(string id)
+    /// <param name="rule">A rule to bring into view, or -1.</param>
+    public void Open(string id, int rule = -1)
     {
         SheetId = id;
         studio.Section = Section.Events;
         Refresh();
         studio.Touch();
+        if (rule >= 0) Pointed?.Invoke(rule);
     }
+    /// <summary>A rule to show, wherever the page was scrolled to.</summary>
+    public event Action<int>? Pointed;
 
     public string SheetName
     {
@@ -381,13 +385,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
         get
         {
             if (Sheet is not { } sheet) return "";
-            string Say(EventPart p) => EventCatalogue.Describe(
-                p["who"].Length > 0 && studio.Project.Speakers.TryGetValue(p["who"], out var who) ? p.With("who", who.Name)
-                : p.Is == "go-to" && studio.Project.Rooms.TryGetValue(p["room"], out var to) ? p.With("room", to.Name)
-                : p["kind"].Length > 0 && studio.Project.Objects.TryGetValue(p["kind"], out var kind) ? p.With("kind", kind.Name)
-                : p.Is == "play-music" && studio.Project.Songs.TryGetValue(p["song"], out var song) ? p.With("song", song.Name)
-                : p.Is == "show-screen" && studio.Project.Cards.TryGetValue(p["screen"], out var card) ? p.With("screen", card.Title)
-                : p.Is == "play-sound" && studio.Project.Sounds.TryGetValue(p["sound"], out var sound) ? p.With("sound", sound.Name) : p);
+            string Say(EventPart p) => EventCatalogue.Describe(studio.Project, p);
             return string.Join("\n\n", sheet.Rules.Select(r =>
                 $"When {Say(r.When)}{(r.If.IsEmpty ? "" : $", if {string.Join(" and ", r.If.Select(Say))}")}, " + (r.Then.IsEmpty ? "nothing happens yet." : Steps(r.Then))));
 
@@ -456,7 +454,12 @@ public sealed class EventEditor(Studio studio) : ObservableObject
     public async Task DeleteVariableAsync(string name)
     {
         int uses = ProjectEdit.CountVariableUses(studio.Project, name);
-        if (uses > 0 && await studio.Shell.AskAsync($"Delete {name}?", $"The game uses it in {uses.ToString(CultureInfo.CurrentCulture)} {(uses == 1 ? "place" : "places")}. The game will not build until those are changed. You can undo this.", "Delete", danger: true) != Services.Answer.Yes) return;
+        if (uses > 0)
+        {
+            var answer = await studio.Shell.AskAsync($"Delete {name}?", $"The game uses it in {uses.ToString(CultureInfo.CurrentCulture)} {(uses == 1 ? "place" : "places")}. The game will not build until those are changed. You can undo this.", "Delete", "See where", danger: true);
+            if (answer == Services.Answer.No) await studio.ShowUsesAsync(Sought.Variable, name);
+            if (answer != Services.Answer.Yes) return;
+        }
         studio.Edit("Delete the variable", p => p with { Variables = p.Variables.RemoveAll(v => v.Name == name), Hud = p.Hud.RemoveAll(h => h.Variable == name) });
     }
 }

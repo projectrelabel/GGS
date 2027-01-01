@@ -31,9 +31,10 @@
                 </MenuFlyout>
               </Button.Flyout>
             </Button>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" ClipToBounds="True" IsVisible="{Binding IsOpen}">
+            <StackPanel Name="Steps" Grid.Column="1" Orientation="Horizontal" Spacing="4" ClipToBounds="True" IsVisible="{Binding IsOpen}">
               <Button Classes="icon quiet" Command="{Binding Undo}" ToolTip.Tip="{Binding Undo.Tip}" AutomationProperties.Name="Undo"><c:Icon Kind="Undo" /></Button>
               <Button Classes="icon quiet" Command="{Binding Redo}" ToolTip.Tip="{Binding Redo.Tip}" AutomationProperties.Name="Redo"><c:Icon Kind="Redo" /></Button>
+              <Button Name="PastButton" Classes="icon quiet" ToolTip.Tip="Undo history: go back to any point" AutomationProperties.Name="Undo history"><c:Icon Kind="Clock" /></Button>
               <TextBlock Name="ContextText" Classes="muted" Text="{Binding Context}" VerticalAlignment="Center" Margin="8 0 0 0" MaxWidth="260" TextTrimming="CharacterEllipsis" />
               <TextBlock Name="SavedWords" Classes="muted" Text="{Binding SavedText}" VerticalAlignment="Center" Margin="8 0 0 0" />
             </StackPanel>
@@ -58,7 +59,8 @@
           <!-- Workbench -->
           <ScrollViewer Name="Around" Grid.Row="2" HorizontalScrollBarVisibility="Auto" IsVisible="{Binding IsOpen}">
           <Grid Name="Bench" ColumnDefinitions="Auto,*" Margin="8 0 8 8" HorizontalAlignment="Left" VerticalAlignment="Top">
-            <DockPanel Width="{DynamicResource NavWidth}" Margin="0 0 8 0" LastChildFill="False">
+            <DockPanel Name="Sections" Width="{DynamicResource NavWidth}" Margin="0 0 8 0" LastChildFill="False" Background="Transparent">
+              <DockPanel.ContextFlyout><MenuFlyout><MenuItem Name="SmallBarItem" Header="Only icons" ToggleType="CheckBox" /></MenuFlyout></DockPanel.ContextFlyout>
               <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsRooms}" c:Mark.Icon="Rooms">Rooms</RadioButton>
               <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsSprites}" c:Mark.Icon="Sprites">Sprites</RadioButton>
               <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsEvents}" c:Mark.Icon="Events">Events</RadioButton>

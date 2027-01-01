@@ -3,6 +3,9 @@
              x:Class="Ggs.App.Views.StatusLine" x:DataType="m:Studio">
   <StackPanel Spacing="8">
     <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBuilding}" />
+    <Button Name="Here" Classes="row" IsVisible="{Binding HasProblemsHere}" ToolTip.Tip="Shows what is wrong in this section, and how to put it right">
+      <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Warning" Classes="warning" /><TextBlock Text="{Binding ProblemsHereText}" /></StackPanel>
+    </Button>
     <StackPanel Orientation="Horizontal" Spacing="8">
       <c:Icon Kind="{Binding StatusIcon}" Classes.success="{Binding StatusIsGood}" Classes.error="{Binding StatusIsBad}" Classes.muted="True" />
       <TextBlock Name="StatusText" Classes="number muted" Classes.success="{Binding StatusIsGood}" Classes.error="{Binding StatusIsBad}" Text="{Binding Status}" TextWrapping="Wrap" MaxWidth="260" AutomationProperties.LiveSetting="Polite" />

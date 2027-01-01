@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using Ggs.App.Controls;
 using Ggs.App.Models;
 using Ggs.App.Services;
+using Ggs.Core;
 using Ggs.App.Theme;
 using Ursa.Controls;
 
@@ -59,6 +60,13 @@ public sealed partial class MainWindow : Window, IShell
         // The first handler to see a key, so that Tab order and shortcuts agree whatever has the focus.
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Bubble);
         studio.Lesson.Point += PointAt;
+        PastButton.Flyout = new Flyout { Content = new PastView(studio), Placement = PlacementMode.BottomEdgeAlignedLeft };
+        studio.History.CanExecuteChanged += (_, _) => PastButton.IsEnabled = studio.History.CanExecute();
+        PastButton.IsEnabled = studio.History.CanExecute();
+        studio.PastAsked += () => PastButton.Flyout.ShowAt(PastButton.IsVisible ? PastButton : ProjectTitle);
+        SmallBarItem.Click += (_, _) => { studio.Settings.SmallBar = !studio.Settings.SmallBar; studio.Settings.Save(); ApplyLook(); };
+        studio.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(Studio.Findings) or nameof(Studio.BuildWorked) or nameof(Studio.Problems)) MarkSections(); };
+        MarkSections();
         AddHandler(PointerPressedEvent, (_, _) => Ring.IsVisible = false, RoutingStrategies.Tunnel);
     }
 
@@ -74,7 +82,27 @@ public sealed partial class MainWindow : Window, IShell
         WindowButtons.IsVisible = !s.WindowsTitleBar && WindowBar.IsPossible;
         WindowBar.Use(this, !s.WindowsTitleBar, Header.Height * s.Scale / 100.0);
         foreach (var window in OwnedWindows) WindowBar.Use(window, !s.WindowsTitleBar);
+        Sections.Classes.Set("slim", s.SmallBar);
+        Sections[!WidthProperty] = s.SmallBar ? new Avalonia.Data.Binding { Source = 44d } : Sections.GetResourceObservable("NavWidth").ToBinding();
+        SmallBarItem.IsChecked = s.SmallBar;
         FitDesk();
+    }
+
+    /// <summary>Marks the sections that have something wrong in them. What it is, and the section's key, are told when the button is pointed at.</summary>
+    private void MarkSections()
+    {
+        foreach (var (i, button) in Sections.Children.OfType<RadioButton>().Index())
+        {
+            var found = Studio.ProblemsIn((Section)i);
+            bool wrong = found.HasErrors();
+            button.Classes.Set("wrong", wrong);
+            button.Classes.Set("warned", !wrong && !found.IsEmpty);
+            string key = Studio.Commands.First(c => c.Key is { KeyModifiers: KeyModifiers.Control } k && k.Key == Key.D1 + i).KeyText;
+            string told = found.Length switch { 0 => "", 1 => $"1 problem: {found[0].Message}", var n => $"{n} problems. The first: {found[0].Message}" };
+            ToolTip.SetTip(button, $"{button.Content} ({key}){(told.Length == 0 ? "" : "\n" + told)}");
+            ToolTip.SetPlacement(button, PlacementMode.Right);
+            AutomationProperties.SetHelpText(button, told);
+        }
     }
 
     /// <summary>The panels fill the window. Where they would be too small to use, they keep a size that works, and scroll below the top bar.</summary>
@@ -88,11 +116,13 @@ public sealed partial class MainWindow : Window, IShell
         double room = Desk.Bounds.Width - buttons;
         double left = room - (UpdateButton.IsVisible ? UpdateButton.Bounds.Width + 12 : 0);
         bool narrow = room < 1100, tight = left < 680;
-        (SearchBox.Width, ProjectTitle.MaxWidth, ContextText.MaxWidth) = tight ? (76, 110, 90) : narrow ? (150, 150, 90) : (300, 320, 260);
+        (SearchBox.Width, ProjectTitle.MaxWidth, ContextText.MaxWidth) = tight ? (76, 110, 90) : narrow ? (150, left < 800 ? 110 : 150, 90) : (300, 320, 260);
         SearchWords.Text = narrow ? "Search" : "Search actions and rooms";
-        SearchKey.IsVisible = ContextText.IsVisible = !tight;
+        SearchKey.IsVisible = !tight;
+        ContextText.IsVisible = left > 880; // the panels tell it too
         TargetBox.Width = tight ? 130 : 150;
-        SavedWords.IsVisible = left > 560;
+        SavedWords.IsVisible = left > 660;
+        PastButton.IsVisible = left > 530; // the search has it too
     }
 
     /// <summary>Draws a ring round something, until the next click. It is found by its name or by the words on it.</summary>

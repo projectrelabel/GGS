@@ -71,6 +71,7 @@
           </StackPanel>
           <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding KindNote}" />
           <Button HorizontalAlignment="Stretch" Click="DrawKind">Draw it</Button>
+          <Button Name="KindUses" HorizontalAlignment="Stretch" Click="ShowKindUses" c:Mark.Icon="Search">Where is it used?</Button>
           <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteKind" IsVisible="{Binding KindUnused}">Delete this kind</Button>
         </StackPanel>
         </c:Fold>

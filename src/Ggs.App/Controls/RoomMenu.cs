@@ -37,6 +37,7 @@ internal static class RoomMenu
                 if (kind is { Moves: Movement.Path or Movement.Guard }) { if (placed.Path.Length < PlacedObject.MostStops) Item("Add a stop to its path", "Move", With(rooms.AddStop)); }
                 else if (kind is not null)
                     Item(studio.Project.Rooms.Values.Sum(r => r.Objects.Count(o => o.Kind == placed.Kind)) > 1 ? $"Give every {kind.Name.ToLowerInvariant()} a path" : "Give it a path", "Move", With(() => rooms.KindMoves = (int)Movement.Path));
+                if (kind is not null) Item($"Find where {kind.Name.ToLowerInvariant()} is used", "Search", () => _ = studio.ShowUsesAsync(Sought.Kind, placed.Kind));
                 if (kind is not null) Item("Draw it", "Sprites", With(rooms.DrawKind));
                 Item("Copy", "Copy", With(() => _ = rooms.CopyAsync()), new(Key.C, KeyModifiers.Control));
                 break;
@@ -61,6 +62,7 @@ internal static class RoomMenu
             if (found.Thing == Thing.None && rooms.Selection is { } area && area.Contains(at.X, at.Y))
             {
                 Item("Copy these tiles", "Copy", () => _ = rooms.CopyAsync(), new(Key.C, KeyModifiers.Control));
+                if (rooms.CanKeepGroup) Item("Keep as a group", "Layers", rooms.KeepGroup);
                 Item("Erase these tiles", "Erase", rooms.DeleteChosen);
             }
             Line();

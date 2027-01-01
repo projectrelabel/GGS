@@ -128,6 +128,27 @@ public static partial class EventCatalogue
     public static string Describe(EventPart part) => Find(part.Is) is not { } kind ? part.Is
         : FieldName().Replace(Bracketed().Replace(kind.Sentence, m => part[FieldName().Match(m.Value).Groups[1].Value].Length > 0 ? m.Groups[1].Value : ""), m => part[m.Groups[1].Value] is { Length: > 0 } v ? v : "...");
 
+    /// <summary>The part in plain words, with things by the names that the user gave them.</summary>
+    public static string Describe(Project p, EventPart part)
+    {
+        foreach (var field in Find(part.Is)?.Fields ?? [])
+        {
+            string id = part[field.Name];
+            string? name = id.Length == 0 ? null : field.Type switch
+            {
+                FieldType.Speaker => p.Speakers.GetValueOrDefault(id)?.Name,
+                FieldType.Room => p.Rooms.GetValueOrDefault(id)?.Name,
+                FieldType.Kind => p.Objects.GetValueOrDefault(id)?.Name,
+                FieldType.Song => p.Songs.GetValueOrDefault(id)?.Name,
+                FieldType.Screen => p.Cards.GetValueOrDefault(id)?.Title,
+                FieldType.Sound => p.Sounds.GetValueOrDefault(id)?.Name,
+                _ => null,
+            };
+            if (name is not null) part = part.With(field.Name, name);
+        }
+        return Describe(part);
+    }
+
     /// <summary>Whether what comes after this line is only done for some answers, or no longer.</summary>
     public static bool IsDivider(EventPart part) => part.Is is IfAnswer or AfterAnswer;
 

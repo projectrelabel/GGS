@@ -92,7 +92,7 @@ public static class ArtEdit
         }
         return project with
         {
-            Tilesets = project.Tilesets.SetItem(id, next),
+            Tilesets = project.Tilesets.SetItem(id, next with { Groups = [.. next.Groups.Select(g => g with { Tiles = [.. g.Tiles.Select(Moved)] })] }),
             Rooms = project.Rooms.SetItems(project.Rooms.Where(r => r.Value.Tileset == id).Select(r => KeyValuePair.Create(r.Key, r.Value with
             {
                 Tiles = [.. r.Value.Tiles.Select(Moved)],
@@ -118,6 +118,24 @@ public static class ArtEdit
         {
             Rules = [.. e.Value.Rules.Select(r => r with { Then = [.. r.Then.Select(p => p.Is == "set-tile" ? p.With("tile", edit(p["tile"])) : p)] })],
         })));
+
+    // ---- Groups of tiles
+
+    /// <summary>Keeps some tiles as one piece, under a name that no other group of the set has.</summary>
+    public static Project AddGroup(Project project, string id, string name, Stamp stamp) => project.EditTileset(id, t => t with
+    {
+        Groups = t.Groups.Add(new(ProjectEdit.NewName(name, t.Groups.Select(g => g.Name)), stamp.Width, stamp.Height, stamp.Tiles, stamp.Solid)),
+    });
+
+    public static Project RenameGroup(Project project, string id, int index, string name)
+    {
+        name = name.Trim();
+        var groups = project.Tilesets[id].Groups;
+        if (name.Length == 0 || name == groups[index].Name) return project;
+        return project.EditTileset(id, t => t with { Groups = groups.SetItem(index, groups[index] with { Name = ProjectEdit.NewName(name, groups.RemoveAt(index).Select(g => g.Name)) }) });
+    }
+
+    public static Project RemoveGroup(Project project, string id, int index) => project.EditTileset(id, t => t with { Groups = t.Groups.RemoveAt(index) });
 
     /// <summary>A new set to start drawing in: a floor and a wall in the colours of an existing set.</summary>
     public static (Project Project, string Id) AddTileset(Project project, string name, Palette palette, ImmutableArray<Tile>? tiles = null)

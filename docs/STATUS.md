@@ -97,7 +97,16 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
-## Version 0.10.1: done
+## Version 0.11.0: done
+
+- Problems are found while the user works, and marked on the section where they are solved. What only a build finds is marked after a build.
+- The undo history lists up to 500 changes and is not saved with the project.
+- Groups of tiles are kept in the set's `.json` file as `groups`. Older versions of GGS ignore them, and lose them when they save.
+- "Where is it used?" looks in rooms, events, kinds of object, screens, people and scripts. In scripts it looks for the name as a word.
+- An old fault is gone: the first stroke after a project was opened stopped after one tile, and the next changes joined it in one undo step.
+- `pack.ps1` did not work in PowerShell with the option added in 0.10.1, so 0.10.1 was never released. Its changes are in this version.
+
+## Version 0.10.1: not released by itself
 
 - Sections that have not been opened are built while the user does nothing (`Views/Readiness.cs`). On Clockwork Fair, on a Linux test machine, the first click on Events went from 1.3 seconds to 0.1, and on the others from about 0.25 to 0.1.
 - The Windows package is compiled ahead of time. On Linux that halved the time to the first window, from 1.4 to 0.7 seconds. Not measured on Windows.
@@ -111,7 +120,7 @@ Limits by design, for now:
 - Icons beside sections, tools and common buttons. In a narrow editor the tools are words alone.
 - The welcome screen shows up to seven recent games, the starters and the examples by picture. They are read in the background.
 - The side panel in Rooms starts with what is chosen.
-- From the mockups, not made yet: groups of tiles, pictures of screens, the checklist under Build, a one-line hardware budget, the list of changes, hiding all panels, the sheet of keys, the grid of colours, colours in events.
+- From the mockups, not made yet: pictures of screens, the checklist under Build, hiding all panels, the sheet of keys.
 
 ## Version 0.9.2: done
 

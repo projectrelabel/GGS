@@ -397,6 +397,14 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     /// <summary>What is wrong with the one that is open.</summary>
     public string Problem => !studio.IsOpen ? "" : _problem.Of((studio.Project, Index), () => string.Join("\n", Validator.Check(studio.Project).Where(d => IndexOf(d) == Index).Select(d => d.Fix is null ? d.Message : $"{d.Message} {d.Fix}").Append(TooMany).Where(t => t.Length > 0)));
     /// <summary>The entry of the list that a problem is about, or -1 if it is about something else.</summary>
+    /// <summary>The place in the list of a screen, by its key from <see cref="Screen.All"/>, or -1.</summary>
+    public int IndexOf(string key)
+    {
+        foreach (var kind in Enum.GetValues<ScreenKind>()) if (key == $"~1-{kind.ToString().ToLowerInvariant()}") return (int)kind;
+        foreach (var (i, id) in studio.Project.Cards.Keys.Index()) if (key == $"~2-{id}") return Play + 1 + i;
+        return -1;
+    }
+
     public int IndexOf(Diagnostic problem)
     {
         if (problem.File != ProjectStore.ProjectFile || !studio.IsOpen) return -1;

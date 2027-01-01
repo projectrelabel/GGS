@@ -32,6 +32,48 @@ public sealed class EditSession(Project project)
     public bool IsChanged => !ReferenceEquals(Project, _saved);
     public Project LastSaved => _saved;
 
+    /// <summary>One change in the history: what it was called, and the project before and after it.</summary>
+    public readonly record struct Change(string Label, Project Before, Project After);
+
+    /// <summary>Every change that can be taken back or done again, oldest first. The first <see cref="Done"/> of them are in the project now.</summary>
+    public ImmutableArray<Change> History
+    {
+        get
+        {
+            Step[] steps = [.. _past, .. _groupStart is { } start && !ReferenceEquals(start, Project) ? [new Step(start, _groupLabel)] : Array.Empty<Step>()];
+            var all = ImmutableArray.CreateBuilder<Change>(steps.Length + _future.Count);
+            for (int i = 0; i < steps.Length; i++) all.Add(new(steps[i].Label, steps[i].Before, i + 1 < steps.Length ? steps[i + 1].Before : Project));
+            // A step to do again holds the project as it is after it.
+            var before = Project;
+            foreach (var next in _future) { all.Add(new(next.Label, before, next.Before)); before = next.Before; }
+            return all.ToImmutable();
+        }
+    }
+    /// <summary>How many changes of <see cref="History"/> are in the project now.</summary>
+    public int Done => _past.Count + (_groupStart is { } start && !ReferenceEquals(start, Project) ? 1 : 0);
+
+    /// <summary>Takes changes back, or does them again, until so many of <see cref="History"/> are in the project. The window hears of it once.</summary>
+    public void GoTo(int done)
+    {
+        EndGroup();
+        done = Math.Clamp(done, 0, _past.Count + _future.Count);
+        var target = Project;
+        while (_past.Count > done)
+        {
+            var step = _past.Last!.Value;
+            _past.RemoveLast();
+            _future.Push(new(target, step.Label));
+            target = step.Before;
+        }
+        while (_past.Count < done)
+        {
+            var next = _future.Pop();
+            _past.AddLast(new Step(target, next.Label));
+            target = next.Before;
+        }
+        if (!ReferenceEquals(target, Project)) Go(target);
+    }
+
     /// <param name="mergeKey">Edits in a row with the same key, such as one slider being dragged, become one undo step.</param>
     public void Apply(string label, Func<Project, Project> edit, string? mergeKey = null)
     {

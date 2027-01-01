@@ -158,7 +158,12 @@ public sealed class ArtEditor(Studio studio) : ObservableObject
         int i = _index;
         if (!IsTiles) { studio.Edit("Delete the frame", p => ArtEdit.RemoveFrame(p, _sprite!, i)); return; }
         int uses = ArtEdit.CountUses(studio.Project, _set!, i);
-        if (uses > 0 && await studio.Shell.AskAsync("Delete this tile?", $"Rooms and events use it in {uses:N0} {(uses == 1 ? "place" : "places")}. Those will show the first tile instead. You can undo this.", "Delete", danger: true) != Answer.Yes) return;
+        if (uses > 0)
+        {
+            var answer = await studio.Shell.AskAsync("Delete this tile?", $"Rooms and events use it in {uses:N0} {(uses == 1 ? "place" : "places")}. Those will show the first tile instead. You can undo this.", "Delete", "See where", danger: true);
+            if (answer == Answer.No) await ShowTileUsesAsync();
+            if (answer != Answer.Yes) return;
+        }
         studio.Edit("Delete the tile", p => ArtEdit.RemoveTile(p, _set!, i));
     }
 
@@ -240,6 +245,18 @@ public sealed class ArtEditor(Studio studio) : ObservableObject
     public int MasterGreen { get => this[Target.MasterSystem].G / 85; set => SetColour(Target.MasterSystem, c => c with { G = (byte)(value * 85) }); }
     public int MasterBlue { get => this[Target.MasterSystem].B / 85; set => SetColour(Target.MasterSystem, c => c with { B = (byte)(value * 85) }); }
 
+    public string GearText => $"Red {GearRed}, green {GearGreen}, blue {GearBlue}";
+    public string MasterText => $"Red {MasterRed}, green {MasterGreen}, blue {MasterBlue}";
+    public Rgb ColourOn(Target target) => this[target];
+    public void SetColour(Target target, Rgb to) => SetColour(target, _ => to);
+    /// <summary>Every colour of the console as a grid, or a slider for each part of a colour.</summary>
+    public bool ColourSliders
+    {
+        get => studio.Settings.ColourSliders;
+        set { if (value == ColourSliders) return; studio.Settings.ColourSliders = value; studio.Settings.Save(); Refresh(); }
+    }
+    public bool ColourGrids { get => !ColourSliders; set { if (value) ColourSliders = false; } }
+
     private void SetColour(Target target, Func<Rgb, Rgb> edit)
     {
         if (Palette is not { } palette) return;
@@ -285,13 +302,15 @@ public sealed class ArtEditor(Studio studio) : ObservableObject
         static string Shout(string name) => $"TILE_{name.ToUpperInvariant().Replace('-', '_')}_";
     }
 
+    public Task ShowUsesAsync() => HasArt ? studio.ShowUsesAsync(IsTiles ? Sought.Tileset : Sought.Sprite, Id) : Task.CompletedTask;
+    public Task ShowTileUsesAsync() => Set is null ? Task.CompletedTask : studio.ShowUsesAsync(Sought.Tile, _set!, _index);
     public string DeleteText => IsTiles ? "Delete this set" : "Delete this sprite";
     public async Task DeleteArtAsync()
     {
         var p = studio.Project;
         string id = Id;
         string? user = IsTiles ? p.Rooms.Values.FirstOrDefault(r => r.Tileset == id)?.Name : ArtEdit.UserOf(p, id);
-        if (user is not null) { studio.Shell.Notify($"\"{id}\" is used by {user}, so it cannot be deleted yet."); return; }
+        if (user is not null) { studio.Shell.Notify($"\"{id}\" is used by {user}, so it cannot be deleted yet.", offer: new("See where", () => _ = ShowUsesAsync())); return; }
         if (await studio.Shell.AskAsync($"Delete {id}?", "You can undo this.", "Delete", danger: true) != Answer.Yes) return;
         string palette = PaletteId;
         studio.Edit(IsTiles ? "Delete the set of tiles" : "Delete the sprite", q =>

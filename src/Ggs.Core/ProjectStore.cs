@@ -50,7 +50,9 @@ public static partial class ProjectStore
     private sealed record EntryDto(string Text, EntryGoes? Goes = null, string? Room = null, int? X = null, int? Y = null, string? Done = null, string? Needs = null);
     private sealed record PlayerDto(string Sprite, string Room, int X, int Y, WalkSpeed? Speed = null);
     private sealed record PaletteDto(int Format, string[] GameGear, string[] MasterSystem);
-    private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles);
+    private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles, GroupDto[]? Groups = null);
+    /// <summary>Each row of tiles is one line, with spaces between the tiles. Solid is written as in a room.</summary>
+    private sealed record GroupDto(string Name, string[] Tiles, string[]? Solid = null);
     private sealed record TileDto(string? Name = null, bool? Solid = null, int? Pictures = null, Pace? Pace = null);
     private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations);
     private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedDto[]? Objects = null, Trigger[]? Triggers = null, MapPosition? Map = null, ReferenceDto? Reference = null, string? Music = null);
@@ -341,8 +343,26 @@ public static partial class ProjectStore
             // A set that does not fill its last row leaves blank squares in the image, which are not tiles.
             int count = pictures.Length;
             while (count > Math.Max(1, d.Tiles.Length) && pictures[count - 1].All(v => v == 0)) count--;
-            return new(d.Image, d.Palette, png.Width / 8,
+            var set = new Tileset(d.Image, d.Palette, png.Width / 8,
                 [.. pictures.Take(count).Select((p, i) => new Tile(d.Tiles.ElementAtOrDefault(i)?.Name, d.Tiles.ElementAtOrDefault(i)?.Solid ?? false, p) { Frames = d.Tiles.ElementAtOrDefault(i)?.Pictures ?? 1, Pace = d.Tiles.ElementAtOrDefault(i)?.Pace ?? Pace.Normal })]);
+            return d.Groups is null ? set : set with { Groups = [.. d.Groups.Select(g => ToGroup(g, file, set)).OfType<TileGroup>()] };
+        }
+
+        private TileGroup? ToGroup(GroupDto g, string file, Tileset set)
+        {
+            var rows = g.Tiles.Select(r => r.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray();
+            int width = rows.Length == 0 ? 0 : rows[0].Length;
+            if (width is 0 or > HardwareProfile.MapColumns || rows.Length > HardwareProfile.MapRows || rows.Any(r => r.Length != width)
+                || g.Solid is { } solid && (solid.Length != rows.Length || solid.Any(r => r.Length != width || r.Any(c => c is not ('#' or 'o' or '.')))))
+            {
+                Error("GGS039", file, $"The group \"{g.Name}\" does not have rows of the same length.", "Write one line for each row of tiles, with a space between the tiles.");
+                return null;
+            }
+            var cells = new List<Cell>();
+            foreach (string text in rows.SelectMany(r => r))
+                if (FindTile(set, text) is { } cell) cells.Add(cell);
+                else { Error("GGS039", file, $"The group \"{g.Name}\" names the tile \"{text}\", which is not in the set."); return null; }
+            return new(g.Name, width, rows.Length, [.. cells], g.Solid is null ? [.. new bool?[cells.Count]] : [.. g.Solid.SelectMany(r => r).Select(c => c switch { '#' => true, 'o' => false, _ => (bool?)null })]);
         }
 
         private Sprite? ToSprite(SpriteDto d, string file, ImmutableSortedDictionary<string, Palette> palettes)
@@ -550,7 +570,8 @@ public static partial class ProjectStore
             int described = t.Tiles.Length;
             if (!t.Tiles[^1].Pixels.All(v => v == 0)) while (described > 0 && t.Tiles[described - 1] is { Name: null, Solid: false, Frames: 1 }) described--;
             Add($"tiles/{id}.json", new TilesetDto(f, t.Image, t.Palette,
-                [.. t.Tiles.Take(described).Select(x => new TileDto(x.Name, x.Solid ? true : null, x.Frames > 1 ? x.Frames : null, x.Frames > 1 && x.Pace != Pace.Normal ? x.Pace : null))]));
+                [.. t.Tiles.Take(described).Select(x => new TileDto(x.Name, x.Solid ? true : null, x.Frames > 1 ? x.Frames : null, x.Frames > 1 && x.Pace != Pace.Normal ? x.Pace : null))],
+                t.Groups.IsDefaultOrEmpty ? null : [.. t.Groups.Select(g => ToDto(g, t))]));
             files[$"tiles/{t.Image}"] = DrawSheet([.. t.Tiles.Select(x => x.Pixels)], 8, 8, t.Columns, project.Palettes[t.Palette]);
         }
         foreach (var (id, sprite) in project.Sprites)
@@ -600,9 +621,14 @@ public static partial class ProjectStore
 
     private const string Symbols = ".#abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789~=+-*%&@!?/|<>()[]{}^_$;,:";
 
+    private static string NameOf(Cell c, Tileset set) => (set.Tiles[c.Index].Name ?? $"#{c.Index}") + c.Suffix;
+
+    private static GroupDto ToDto(TileGroup g, Tileset set) => new(g.Name,
+        [.. Enumerable.Range(0, g.Height).Select(y => string.Join(' ', Enumerable.Range(0, g.Width).Select(x => NameOf(g.Tiles[y * g.Width + x], set))))],
+        g.Solid.All(s => s is null) ? null : [.. Enumerable.Range(0, g.Height).Select(y => string.Concat(Enumerable.Range(0, g.Width).Select(x => g.Solid[y * g.Width + x] switch { true => '#', false => 'o', null => '.' })))]);
+
     private static RoomDto ToDto(Room room, Tileset tileset)
     {
-        string NameOf(Cell c) => (tileset.Tiles[c.Index].Name ?? $"#{c.Index}") + c.Suffix;
         var used = room.Tiles.ToHashSet();
         var symbols = new Dictionary<Cell, char>();
         foreach (var (symbol, cell) in room.Legend.OrderBy(l => l.Key))
@@ -618,7 +644,7 @@ public static partial class ProjectStore
             for (int x = 0; x < s.Length; x++) s[x] = at(row * s.Length + x);
         }))];
         return new(Migrator.CurrentFormat, room.Name, room.Tileset,
-            symbols.OrderBy(p => p.Value).ToDictionary(p => p.Value.ToString(), p => NameOf(p.Key)),
+            symbols.OrderBy(p => p.Value).ToDictionary(p => p.Value.ToString(), p => NameOf(p.Key, tileset)),
             Rows(i => symbols[room.Tiles[i]]),
             room.Solid.IsDefaultOrEmpty || room.Solid.All(v => v is null) ? null : Rows(i => room.Solid[i] switch { true => '#', false => 'o', null => '.' }),
             room.Exits.IsEmpty ? null : [.. room.Exits.Select(e => new ExitDto(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],

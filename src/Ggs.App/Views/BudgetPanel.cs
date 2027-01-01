@@ -10,7 +10,10 @@ using Ggs.Compiler;
 
 namespace Ggs.App.Views;
 
-/// <summary>What the game takes up, always in view. Anything close to its limit says what to do about it.</summary>
+/// <summary>
+/// What the game takes up, always in view: one line while all is well, and a bar with advice for anything close to its
+/// limit. The line opens to show everything, and the build page always does.
+/// </summary>
 public sealed class BudgetPanel : UserControl
 {
     private readonly StackPanel _lines = new() { Spacing = 8 };
@@ -23,7 +26,7 @@ public sealed class BudgetPanel : UserControl
     {
         _lines.Margin = new(0, 0, 12, 0); // room for the scroll bar
         _scroll.Content = _lines;
-        _fold = new() { Header = "Hardware budget", Key = "budget", Content = _scroll };
+        _fold = new() { Header = "Hardware budget", Key = "budget-all", StartsFolded = true, Content = _scroll };
         _fold.PropertyChanged += (_, e) => { if (e.Property == Fold.IsOpenProperty) Show(); };
         Content = new StackPanel
         {
@@ -46,18 +49,29 @@ public sealed class BudgetPanel : UserControl
 
     private void Show()
     {
+        bool build = _studio?.IsBuild == true;
+        // Each page keeps its own folding: the build page starts open.
+        if (_fold.Key != (build ? "budget" : "budget-all")) { (_fold.Key, _fold.StartsFolded) = (build ? "budget" : "budget-all", !build); }
         _lines.Children.Clear();
         _alerts.Children.Clear();
         _scroll.MaxHeight = _studio?.IsBuild == true ? 520 : 300;
         if (_studio is null) return;
+        var tight = _studio.Budget.Where(NeedsCare).ToArray();
+        int over = tight.Count(l => l.Level == BudgetLevel.Over);
+        _fold.Header = _fold.IsOpen || build ? "Hardware budget"
+            : _studio.Budget.IsEmpty ? _studio.CannotMeasure ? "Hardware: cannot be measured" : "Hardware: measuring"
+            : over > 0 ? $"Hardware: {over} over the limit" : tight.Length > 0 ? $"Hardware: {tight.Length} near the limit" : "Hardware: all within limits";
         if (_studio.Budget.IsEmpty) { _lines.Children.Add(new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = _studio.CannotMeasure ? "Fix the problems in the project to measure it." : "Measuring" }); return; }
-        // What is too much is said even when the rest is folded away.
-        if (!_fold.IsOpen) { foreach (var line in _studio.Budget.Where(l => l.Level == BudgetLevel.Over)) _alerts.Children.Add(Row(line)); return; }
+        // What needs care is said even when the rest is folded away.
+        if (!_fold.IsOpen) { foreach (var line in tight) _alerts.Children.Add(Row(line)); return; }
         // The build page has room for everything. Elsewhere, what is fine and rarely matters stays out of the way.
         foreach (var line in _studio.Budget)
             if (_studio.IsBuild || line.Level != BudgetLevel.Fine || line.Name is not ("Sprites in a room" or "Work RAM")) _lines.Children.Add(Row(line));
         if (_studio.IsBuild && !_studio.ColourBudget.IsDefaultOrEmpty) foreach (var line in _studio.ColourBudget) _lines.Children.Add(Row(line));
     }
+
+    /// <summary>Over its limit, or close enough to it that there is something to do about it.</summary>
+    private static bool NeedsCare(BudgetLine line) => line.Level == BudgetLevel.Over || line.Level == BudgetLevel.Close && line.Advice is not null;
 
     private static StackPanel Row(BudgetLine line)
     {

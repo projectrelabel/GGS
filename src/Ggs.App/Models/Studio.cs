@@ -64,7 +64,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public string Context => Session is null ? "" : Section switch { Section.Rooms => Rooms.RoomName, Section.Sprites => Art.Id, Section.Events => Events.SheetName, Section.Music => Music.Name, Section.Screens => Screens.Title, Section.Code => Code.Title, _ => "Build" };
     public string SavedText => Session is null ? "" : Session.IsChanged ? "Not saved yet" : "Saved";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsSprites), nameof(IsEvents), nameof(IsMusic), nameof(IsScreens), nameof(IsCode), nameof(IsBuild), nameof(Context))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRooms), nameof(IsSprites), nameof(IsEvents), nameof(IsMusic), nameof(IsScreens), nameof(IsCode), nameof(IsBuild), nameof(Context), nameof(ProblemsHere), nameof(HasProblemsHere), nameof(ProblemsHereText))]
     public partial Section Section { get; set; }
     public bool IsRooms { get => Section == Section.Rooms; set { if (value) Section = Section.Rooms; } }
     public bool IsSprites { get => Section == Section.Sprites; set { if (value) Section = Section.Sprites; } }
@@ -90,9 +90,9 @@ public sealed partial class Studio : ObservableObject, IDisposable
 
     // ---- Build state
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(HasProblems), nameof(IsUntried))] public partial ImmutableArray<Diagnostic> Problems { get; set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(HasProblems), nameof(IsUntried), nameof(ProblemsHere), nameof(HasProblemsHere), nameof(ProblemsHereText))] public partial ImmutableArray<Diagnostic> Problems { get; set; } = [];
     [ObservableProperty] public partial string Status { get; set; } = "Not built yet";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(StatusIsGood), nameof(StatusIsBad))] public partial bool? BuildWorked { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(StatusIsGood), nameof(StatusIsBad), nameof(ProblemsHere), nameof(HasProblemsHere), nameof(ProblemsHereText))] public partial bool? BuildWorked { get; set; }
     [ObservableProperty] public partial bool IsBuilding { get; set; }
     /// <summary>Says what the last export wrote and where.</summary>
     [ObservableProperty] public partial string Exported { get; private set; } = "";
@@ -144,10 +144,15 @@ public sealed partial class Studio : ObservableObject, IDisposable
             if (Session is null) return;
             var (project, target, report) = (Project, Target, _report?.Target == Target ? _report : null);
             bool current = ReferenceEquals(project, _reported);
-            var work = Task.Run(() => Validator.Check(project).HasErrors() ? ([], []) : (Compiler.Budget.Measure(project, target, report, current), Compiler.Budget.Colours(project)));
+            var work = Task.Run(() =>
+            {
+                ImmutableArray<Diagnostic> found = [.. Validator.Check(project)];
+                try { return found.HasErrors() ? (found, [], []) : (found, Compiler.Budget.Measure(project, target, report, current), Compiler.Budget.Colours(project)); }
+                catch (ProjectException) { return (found, ImmutableArray<BudgetLine>.Empty, ImmutableArray<BudgetLine>.Empty); }
+            });
             _measuring = work;
-            var (budget, colours) = (ImmutableArray<BudgetLine>.Empty, ImmutableArray<BudgetLine>.Empty);
-            try { (budget, colours) = await work; } catch (ProjectException) { }
+            var (found, budget, colours) = await work;
+            if (!found.SequenceEqual(Findings)) Findings = found;
             CannotMeasure = budget.IsEmpty;
             (Budget, ColourBudget) = (budget, colours);
             if (Session is null || ReferenceEquals(project, Project) && target == Target && (_report?.Target != Target || ReferenceEquals(report, _report))) return;
@@ -270,7 +275,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         StopPoints.Clear();
         Copied = null;
         if (Session is not null) { Session.Changed -= OnSessionChanged; Session.GroupEnded -= OnGroupEnded; }
-        (Folder, Session, _report, _reported, Budget) = (null, null, null, null, []);
+        (Folder, Session, _report, _reported, Budget, Findings) = (null, null, null, null, [], []);
         (Exported, CannotMeasure) = ("", false);
         (Problems, BuildWorked, Status, ReportText) = ([], null, "Not built yet", "");
     }
@@ -613,6 +618,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             Build = new("Build ROM", "Build", async () => { if (await BuildAsync() is { Succeeded: true }) Section = Section.Build; }, Ready, new(Key.B, ctrl)),
             Undo = new("Undo", "Undo", () => Session!.Undo(), () => Session?.CanUndo == true && Section != Section.Code, new(Key.Z, ctrl)),
             Redo = new("Redo", "Redo", () => Session!.Redo(), () => Session?.CanRedo == true && Section != Section.Code, new(Key.Y, ctrl)),
+            History = new("Undo history", "Clock", () => PastAsked?.Invoke(), () => Session is { } s && (s.CanUndo || s.CanRedo) && Section != Section.Code),
+            FindUses = new("Find where this is used", "Search", () => InHand is var (what, id) ? ShowUsesAsync(what, id) : Task.CompletedTask, () => InHand is not null, new(Key.F, ctrl | KeyModifiers.Shift)),
             Save = new("Save", "Save", async () => { await SaveAsync(); }, () => Session?.IsChanged == true, new(Key.S, ctrl)),
             New = new("New project", "Plus", () => Shell.ShowDialogAsync(new NewProjectDialog(this)), null, new(Key.N, ctrl)),
             Open = new("Open project", "Folder", async () =>
@@ -638,7 +645,9 @@ public sealed partial class Studio : ObservableObject, IDisposable
             new("Import a reference image", "Image", () => Rooms.ImportReferenceAsync(), InRooms),
             new("Paste", "Copy", () => Section == Section.Events ? Events.PasteAsync() : Rooms.PasteAsync(), () => InRooms() || IsOpen && Section == Section.Events && Events.CanPaste, new(Key.V, ctrl)),
             new("Copy", "Copy", () => Section == Section.Events ? Events.CopySheetAsync() : Rooms.CopyAsync(), () => InRooms() && Rooms.CanCopy || IsOpen && Section == Section.Events && Events.HasSheet, new(Key.C, ctrl)),
+            new("Keep the selected tiles as a group", "Layers", Rooms.KeepGroup, () => InRooms() && Rooms.CanKeepGroup),
             new("Show or hide the reference image", "Eye", () => Rooms.ReferenceVisible = !Rooms.ReferenceVisible, () => InRooms() && Rooms.HasReference, new(Key.H, ctrl)),
+            new("Show only icons in the section bar, or words too", "Layers", () => { Settings.SmallBar = !Settings.SmallBar; Settings.Save(); PreferencesDialog.ApplyLook(); }),
             new("Go to rooms", "Rooms", () => Section = Section.Rooms, Ready, new(Key.D1, ctrl)),
             new("Go to sprites and tiles", "Sprites", () => Section = Section.Sprites, Ready, new(Key.D2, ctrl)),
             new("Import a picture as tiles or a sprite", "Import", () => { Section = Section.Sprites; return Art.ImportAsync(); }, Ready),
@@ -679,6 +688,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command Build { get; private set; } = null!;
     public Command Undo { get; private set; } = null!;
     public Command Redo { get; private set; } = null!;
+    public Command History { get; private set; } = null!;
+    public Command FindUses { get; private set; } = null!;
     public Command Save { get; private set; } = null!;
     public Command New { get; private set; } = null!;
     public Command Open { get; private set; } = null!;

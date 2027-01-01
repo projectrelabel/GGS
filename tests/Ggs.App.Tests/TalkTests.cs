@@ -116,7 +116,8 @@ public class TalkTests
         Assert.False(decoration.IsOpen);
         Assert.DoesNotContain(All<ComboBox>(desk), b => b.Name == "FrameBox");
         Assert.Contains("screen-decoration", desk.Studio.Settings.Folded);
-        desk.Click(Part("Hardware budget").GetVisualDescendants().OfType<Button>().First(b => b.Name == "PART_Head"));
+        await desk.WaitAsync(() => desk.Studio.HasBudget, "the budget");
+        desk.Click(Part("Hardware: all within limits").GetVisualDescendants().OfType<Button>().First(b => b.Name == "PART_Head"));
         desk.Shot("folds-shut");
 
         // Another section and back, and a window that opens later, find it the same.
