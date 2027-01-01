@@ -8,6 +8,15 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.16.0",
+        [
+            ("Room for large text", "In a narrow window or with large text, the side panels become tabs at the edge. Click one, and its panel slides over the editor. Nothing scrolls sideways any more."),
+            ("Is my game ready?", "The Build page says so first. Each thing to fix or to look at has a button that leads to it. The numbers are below."),
+            ("Zoom the full map", "The full map opens with every room in sight. Zoom with the buttons, with + and -, or with Ctrl and the wheel. 0 shows all of it again."),
+            ("Drag into folders", "Drag a sprite, a set of tiles, an event, music or a sound onto a folder. While you drag, \"New folder\" and \"No folder\" wait below the list."),
+            ("Help behind a question mark", "Long explanations in the panels are behind a question mark beside the title, so the controls are closer together."),
+            ("Every menu tried", "Each version is now tested by opening every menu and list and pressing the buttons of every section, in several window sizes and themes."),
+        ]),
         new("0.15.0",
         [
             ("Layers over the room", "Objects, Tiles, Collision and Reference are buttons above the room now, always in sight."),

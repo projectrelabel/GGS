@@ -4,7 +4,7 @@
   <ScrollViewer>
     <Panel Margin="{DynamicResource PanelPadding}" DataContext="{Binding Music}">
       <StackPanel Spacing="16" IsVisible="{Binding HasTracks}">
-        <c:Fold Header="Timing" Key="music-timing">
+        <c:Fold Header="Timing" Help="Speed is how long each row lasts, and Rows is how long the pattern is. Click a piano key, or press Z to M and Q to P, to write a note. 1 stops a note. Space plays from the cursor." Key="music-timing">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,8,*">
             <u:NumericIntUpDown Value="{Binding Speed}" Minimum="1" Maximum="60" InnerLeftContent="Speed" ToolTip.Tip="Sixtieths of a second for each row. Lower is faster." AutomationProperties.Name="Speed" />
@@ -33,12 +33,10 @@
         </StackPanel>
         </StackPanel>
         </c:Fold>
-        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Click a piano key, or press Z to M and Q to P, to write a note. 1 stops a note. Space plays from the cursor." />
       </StackPanel>
       <StackPanel Spacing="8" IsVisible="{Binding HasSettings}">
-        <TextBlock Classes="title" Text="Start from" />
+        <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="title" Text="Start from" VerticalAlignment="Center" /><c:HelpMark About="Start from" Text="Choosing one replaces the settings. You can undo it. Sounds borrow the third tone, and hiss and buzz borrow the noise, so the music's other parts carry on." /></StackPanel>
         <StackPanel Name="Starters" Spacing="4" />
-        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Choosing one replaces the settings. You can undo it. Sounds borrow the third tone, and hiss and buzz borrow the noise, so the music's other parts carry on." />
       </StackPanel>
     </Panel>
   </ScrollViewer>

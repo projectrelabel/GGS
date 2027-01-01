@@ -20,6 +20,8 @@ public sealed partial class SpeedMeter(Studio studio) : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasLines))] public partial ImmutableArray<SpeedLine> Lines { get; private set; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ButtonText))] public partial bool IsMeasuring { get; private set; }
     [ObservableProperty] public partial string Note { get; private set; } = "";
+    /// <summary>The game has changed since.</summary>
+    public bool IsOld => _measured is null;
     public bool HasLines => !Lines.IsEmpty;
     public string ButtonText => IsMeasuring ? "Stop" : HasLines ? "Measure again" : "Measure every room";
 
@@ -45,8 +47,8 @@ public sealed partial class SpeedMeter(Studio studio) : ObservableObject
             var progress = new Progress<int>(done => { if (_stop == stop && IsMeasuring) Note = $"Playing room {Math.Min(done + 1, count)} of {count}"; });
             var found = await Task.Run(() => SpeedCheck.MeasureAsync(project, built.Rom!, target, built.Symbols, progress, stop.Token), stop.Token);
             if (_stop != stop) return;
-            Lines = [.. found.OrderByDescending(s => s.Late).ThenByDescending(s => s.Most).Select(s => new SpeedLine(s.Room, project.Rooms[s.Room].Name, s.IsSlow ? 100 : s.Most, Describe(s), s.IsSlow, s.IsClose))];
             _measured = edited;
+            Lines = [.. found.OrderByDescending(s => s.Late).ThenByDescending(s => s.Most).Select(s => new SpeedLine(s.Room, project.Rooms[s.Room].Name, s.IsSlow ? 100 : s.Most, Describe(s), s.IsSlow, s.IsClose))];
             string console = HardwareProfile.For(target).DisplayName;
             int slow = found.Count(s => s.IsSlow), close = found.Count(s => s.IsClose);
             Note = slow > 0 ? $"On {console}, {(slow == 1 ? "1 room slows" : $"{slow} rooms slow")} the game down. Fewer enemies near each other help the most." : close > 0 ? $"On {console} every room keeps up, but {(close == 1 ? "1 is" : $"{close} are")} nearly full." : $"On {console} every room keeps up.";

@@ -21,10 +21,9 @@ public class SideTests
         var studio = desk.Studio;
         Assert.Equal(0, studio.Rooms.ViewIndex);
         Assert.False(studio.Screens.CanJump);
-        Assert.False(Seen(desk, "The player jumps and falls"));
         studio.Rooms.ViewIndex = 1; desk.Settle();
         Assert.True(studio.Rooms.Room.Side);
-        Assert.True(Seen(desk, "The player jumps and falls"));
+        Assert.Contains(desk.Window.GetVisualDescendants().OfType<Ggs.App.Controls.HelpMark>(), h => h.IsEffectivelyVisible && h.Text!.Contains("the player jumps and falls", StringComparison.Ordinal));
         desk.Shot("side-room");
 
         studio.Section = Section.Sprites; studio.Art.Open(studio.Rooms.Room.Tileset, true); desk.Settle(); desk.Settle();

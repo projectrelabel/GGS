@@ -54,7 +54,113 @@ public sealed class PlaceList : UserControl
                 e.Handled = true;
             }
         };
-        Content = new StackPanel { Spacing = 8, Children = { _top, _nothing, _groups } };
+        Content = new StackPanel { Spacing = 8, Children = { _top, _nothing, _groups, _drops } };
+        AddHandler(PointerPressedEvent, OnDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnMove, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, OnUp, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        PointerCaptureLost += (_, _) => StopDrag();
+        KeyDown += (_, e) => { if (e.Key == Key.Escape && _dragging) { StopDrag(); e.Handled = true; } };
+        _scroll = new(TimeSpan.FromMilliseconds(30), Avalonia.Threading.DispatcherPriority.Background, (_, _) => ScrollAlong());
+        _scroll.Stop();
+    }
+
+    // ---- Dragging into a folder
+
+    private readonly StackPanel _drops = new() { Spacing = 4, IsVisible = false };
+    private readonly List<(Control Zone, string? Folder)> _zones = [];
+    private readonly Avalonia.Threading.DispatcherTimer _scroll;
+    private (Place Place, ListBoxItem Item)? _held;
+    private (Control Zone, string? Folder)? _over;
+    private Point _from, _at;
+    private bool _dragging;
+
+    private void OnDown(object? sender, PointerPressedEventArgs e)
+    {
+        StopDrag();
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { } item) return;
+        foreach (var (list, places) in _lists)
+            if (list.IndexFromContainer(item) is >= 0 and var i) (_held, _from) = ((places[i], item), e.GetPosition(this));
+    }
+
+    private void OnMove(object? sender, PointerEventArgs e)
+    {
+        if (_held is not { } held || _studio is not { IsOpen: true } studio) return;
+        var at = e.GetPosition(this);
+        if (!_dragging)
+        {
+            if (Math.Abs(at.X - _from.X) + Math.Abs(at.Y - _from.Y) < 8) return;
+            _dragging = true;
+            e.Pointer.Capture(this);
+            Cursor = new(StandardCursorType.DragMove);
+            Tips(false);
+            held.Item.Opacity = 0.5;
+            // Below the list, so that nothing moves from under the pointer.
+            _drops.Children.Clear();
+            Drop("New folder", null);
+            if (studio.Places.FolderOf(held.Place).Length > 0) Drop("No folder", "");
+            _drops.IsVisible = true;
+            _scroll.Start();
+        }
+        _at = at;
+        Aim();
+        e.Handled = true;
+    }
+
+    /// <summary>A tip would cover the folders that one is looking for.</summary>
+    private void Tips(bool on) { foreach (var (zone, _) in _zones) ToolTip.SetServiceEnabled(zone, on); }
+
+    private void Drop(string words, string? folder)
+    {
+        var zone = new Border { Classes = { "drop" }, Child = new TextBlock { Text = words } };
+        _drops.Children.Add(zone);
+        _zones.Add((zone, folder));
+    }
+
+    private void Aim()
+    {
+        (Control Zone, string? Folder)? over = null;
+        foreach (var zone in _zones)
+            if (zone.Zone is { IsEffectivelyVisible: true } control && control.TranslatePoint(default, this) is { } corner && new Rect(corner, control.Bounds.Size).Contains(_at)) { over = zone; break; }
+        if (over?.Zone == _over?.Zone) return;
+        _over?.Zone.Classes.Set("target", false);
+        over?.Zone.Classes.Set("target", true);
+        _over = over;
+    }
+
+    private void ScrollAlong()
+    {
+        if (!_dragging || this.FindAncestorOfType<ScrollViewer>() is not { } around || this.TranslatePoint(_at, around) is not { } at) { _scroll.Stop(); return; }
+        double by = at.Y < 28 ? -10 : at.Y > around.Bounds.Height - 28 ? 10 : 0;
+        if (by == 0) return;
+        double was = around.Offset.Y;
+        around.Offset = around.Offset.WithY(Math.Clamp(was + by, 0, Math.Max(0, around.Extent.Height - around.Viewport.Height)));
+        _at += new Vector(0, around.Offset.Y - was);
+        Aim();
+    }
+
+    private void OnUp(object? sender, PointerReleasedEventArgs e)
+    {
+        var (held, over, dragged) = (_held, _over, _dragging);
+        StopDrag();
+        if (!dragged) return;
+        e.Handled = true;
+        if (held is not { } what || over is not var (_, folder) || _studio is not { } studio) return;
+        if (folder is null) Ask("", "Make the folder", to => studio.Places.PutIn(what.Place, to));
+        else studio.Places.PutIn(what.Place, folder);
+    }
+
+    private void StopDrag()
+    {
+        if (_held is { } held) held.Item.Opacity = 1;
+        _over?.Zone.Classes.Set("target", false);
+        bool was = _dragging;
+        (_held, _over, _dragging) = (null, null, false);
+        if (!was) return;
+        _scroll.Stop();
+        Cursor = null;
+        Tips(true);
+        _drops.IsVisible = false;
+        _zones.RemoveAll(z => _drops.Children.Contains(z.Zone));
     }
 
     private Place? Here => _studio is { IsOpen: true } s && s.Places.Here is var here && here.Kind == Kind ? here : null;
@@ -99,14 +205,17 @@ public sealed class PlaceList : UserControl
             _top.IsVisible = all.Count > Long || folders.Count > 0 || filter.Length > 0;
             _groups.Children.Clear();
             _lists.Clear();
+            _zones.Clear();
             if (filter.Length > 0) Add([.. all.Where(a => a.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase) || a.Folder.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).Select(a => (a.Place, a.Name))], "");
             else
             {
                 foreach (string folder in folders)
                 {
                     var held = all.Where(a => a.Folder == folder).Select(a => (a.Place, a.Name)).ToList();
-                    _groups.Children.Add(Head(studio, folder, held.Count, Folded(folder)));
-                    if (!Folded(folder)) Add(held, folder);
+                    var head = Head(studio, folder, held.Count, Folded(folder));
+                    _groups.Children.Add(head);
+                    _zones.Add((head, folder));
+                    if (!Folded(folder)) _zones.Add((Add(held, folder)!, folder));
                 }
                 Add([.. all.Where(a => a.Folder.Length == 0).Select(a => (a.Place, a.Name))], "");
             }
@@ -119,9 +228,9 @@ public sealed class PlaceList : UserControl
         _folder.IsEnabled = here is not null;
     }
 
-    private void Add(List<(Place Place, string Name)> held, string folder)
+    private ListBox? Add(List<(Place Place, string Name)> held, string folder)
     {
-        if (held.Count == 0) return;
+        if (held.Count == 0) return null;
         var studio = _studio!;
         Place[] places = [.. held.Select(h => h.Place)];
         var list = new ListBox { ItemsSource = held.Select(h => h.Name).ToList(), Margin = new(folder.Length > 0 ? 12 : 0, 0, 0, 0) };
@@ -141,6 +250,7 @@ public sealed class PlaceList : UserControl
         };
         _lists.Add((list, places));
         _groups.Children.Add(list);
+        return list;
     }
 
     private Button Head(Studio studio, string folder, int count, bool folded)
@@ -153,7 +263,7 @@ public sealed class PlaceList : UserControl
             Content = new DockPanel { Children = { number, new StackPanel { Orientation = Dir.Horizontal, Spacing = 6, Children = { new Icon { Kind = folded ? "ChevronRight" : "ChevronDown" }, new TextBlock { Text = folder, Classes = { "title" } } } } } },
         };
         AutomationProperties.SetName(head, $"Folder {folder}, {count}, {(folded ? "folded away" : "open")}");
-        ToolTip.SetTip(head, "Right-click to rename it or take it away");
+        ToolTip.SetTip(head, "Drag things here. Right-click to rename it or take it away.");
         head.Click += (_, _) => { studio.Settings.KeepFold(FoldKey(Kind, folder), !folded, false); Show(); };
         var rename = new MenuItem { Header = "Rename the folder", Icon = new Icon { Kind = "Pencil" } };
         rename.Click += (_, _) => Ask(folder, "Rename", to => studio.Places.RenameFolder(Kind, folder, to));

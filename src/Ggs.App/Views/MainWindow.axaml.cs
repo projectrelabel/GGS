@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window, IShell
 {
     private readonly string _host = Guid.NewGuid().ToString("n");
     private readonly Workbench _workbench;
+    private readonly SideDrawer _left, _right;
     internal Readiness Readiness { get; }
     private WindowToastManager? _toasts;
     private int _dialogs;
@@ -53,6 +54,24 @@ public sealed partial class MainWindow : Window, IShell
         Dialogs.HostId = _host;
         _workbench = new(studio, Docks);
         Readiness = new(studio, Docks);
+        _left = new("Left", right: false, () => new LeftPanel { DataContext = studio });
+        _right = new("Right", right: true, () => new Inspector { DataContext = studio });
+        foreach (var (drawer, column) in new[] { (_left, 1), (_right, 3) })
+        {
+            Grid.SetColumn(drawer.Tab, column);
+            Grid.SetColumn(drawer.Panel, 2);
+            Bench.Children.Add(drawer.Tab);
+            Bench.Children.Add(drawer.Panel);
+        }
+        _left.Opened += () => _right.Close(false);
+        _right.Opened += () => _left.Close(false);
+        void Names() { _left.Call(_workbench.LeftTitle); _right.Call(_workbench.RightTitle); }
+        _workbench.Renamed += Names;
+        Names();
+        _workbench.AsideChanged += () => { _left.Use(_workbench.Aside.Left); _right.Use(_workbench.Aside.Right); };
+        // Going back to the editor puts the panel away, and does there what it would have done.
+        Docks.AddHandler(PointerPressedEvent, (_, _) => { _left.Close(false); _right.Close(false); }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        studio.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Studio.MapFolded)) FitDesk(); };
         foreach (var input in new RoutedEvent[] { PointerPressedEvent, PointerMovedEvent, PointerWheelChangedEvent, KeyDownEvent }) AddHandler(input, (object? _, RoutedEventArgs _) => Readiness.Touch(), RoutingStrategies.Tunnel, handledEventsToo: true);
         ApplyLook();
         PreferencesDialog.LookChanged += ApplyLook;
@@ -109,12 +128,20 @@ public sealed partial class MainWindow : Window, IShell
         }
     }
 
-    /// <summary>The panels fill the window. Where they would be too small to use, they keep a size that works, and scroll below the top bar.</summary>
+    /// <summary>The panels fill the window. In a narrow one the side panels become tabs that slide over the editor. Only where even the editor would be too small does it keep a size that works, and scroll.</summary>
     private void FitDesk()
     {
-        const double leastWidth = 884, leastHeight = 470;
-        Bench.Width = Math.Max(leastWidth, Around.Bounds.Width - 16);
-        Bench.Height = Math.Max(leastHeight, Around.Bounds.Height - 8);
+        if (_workbench is not null && Around.Bounds is { Width: > 0, Height: > 0 } around)
+        {
+            // First the panel on the right makes way, then the one on the left, and the map folds.
+            const double three = 884, two = 640, least = 380, high = 470, low = 280;
+            double wide = around.Width - 16, tall = around.Height - 8;
+            _workbench.Squeeze(left: wide < two, right: wide < three);
+            _workbench.Low = tall < high;
+            bool whole = (_workbench.Aside.Right || Studio.PanelsHidden || wide >= three) && (_workbench.Aside.Left || Studio.PanelsHidden || wide >= two);
+            Bench.Width = Math.Max(whole ? least : three, wide);
+            Bench.Height = Math.Max(Studio.MapFolded || Studio.PanelsHidden ? low : high, tall);
+        }
         double buttons = WindowButtons.IsVisible ? 3 * WindowButtons.ButtonWidth : 0;
         Header.Margin = new(8, 0, 8 + buttons, 0);
         double room = Desk.Bounds.Width - buttons;
@@ -130,8 +157,21 @@ public sealed partial class MainWindow : Window, IShell
         if (name is not null) Studio.PanelsHidden = false;
         if (name is not null) Dispatcher.UIThread.Post(() =>
         {
-            var all = Desk.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
-            if ((all.FirstOrDefault(c => c.Name == name) ?? all.FirstOrDefault(c => c is Button { Content: string words } && words == name || AutomationProperties.GetName(c) == name)) is not { } control) return;
+            Control? Seek()
+            {
+                var all = Desk.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
+                return all.FirstOrDefault(c => c.Name == name) ?? all.FirstOrDefault(c => c is Button { Content: string words } && words == name || AutomationProperties.GetName(c) == name);
+            }
+            var control = Seek();
+            // It may be in a panel that is put away.
+            foreach (var drawer in new[] { _left, _right })
+            {
+                if (control is not null || !drawer.Tab.IsVisible || drawer.IsOpen) continue;
+                drawer.Open();
+                UpdateLayout();
+                if ((control = Seek()) is null) drawer.Close(false);
+            }
+            if (control is null) return;
             control.BringIntoView();
             UpdateLayout();
             if (control.TranslatePoint(default, Pointing) is not { } at) return;

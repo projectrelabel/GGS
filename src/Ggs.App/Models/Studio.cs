@@ -90,16 +90,14 @@ public sealed partial class Studio : ObservableObject, IDisposable
 
     // ---- Build state
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(HasProblems), nameof(IsUntried), nameof(ProblemsHere), nameof(HasProblemsHere), nameof(ProblemsHereText))] public partial ImmutableArray<Diagnostic> Problems { get; set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(ProblemsHere), nameof(HasProblemsHere), nameof(ProblemsHereText))] public partial ImmutableArray<Diagnostic> Problems { get; set; } = [];
     [ObservableProperty] public partial string Status { get; set; } = "Not built yet";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusIcon), nameof(StatusIsGood), nameof(StatusIsBad), nameof(ProblemsHere), nameof(HasProblemsHere), nameof(ProblemsHereText))] public partial bool? BuildWorked { get; set; }
     [ObservableProperty] public partial bool IsBuilding { get; set; }
     /// <summary>Says what the last export wrote and where.</summary>
     [ObservableProperty] public partial string Exported { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsUntried))] public partial string ReportText { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsUntried))] public partial bool NeedsCompiler { get; set; }
-    public bool HasProblems => !Problems.IsEmpty;
-    public bool IsUntried => !HasProblems && !NeedsCompiler && ReportText.Length == 0;
+    [ObservableProperty] public partial string ReportText { get; set; } = "";
+    [ObservableProperty] public partial bool NeedsCompiler { get; set; }
     public bool StatusIsGood => BuildWorked == true;
     public bool StatusIsBad => BuildWorked == false;
     public string StatusIcon => BuildWorked switch { true => "Check", false => "Error", null => "Info" };

@@ -201,8 +201,78 @@ public sealed class RoomMap : UserControl
     {
         _links.Draw = DrawLinks;
         _canvas.Children.Add(_links);
-        Content = new ScrollViewer { Content = _canvas, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        _canvas.Background = Brushes.Transparent; // so that it can be dragged
+        _canvas.HorizontalAlignment = HorizontalAlignment.Left;
+        _canvas.VerticalAlignment = VerticalAlignment.Top;
+        _sized = new() { Child = _canvas, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        Content = _scroll = new ScrollViewer { Content = _sized, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         ActualThemeVariantChanged += (_, _) => _links.InvalidateVisual();
+        SizeChanged += (_, _) => { if (_fits) Fit(); };
+        AddHandler(PointerWheelChangedEvent, (_, e) =>
+        {
+            if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+            if (e.Delta.Y != 0) ZoomBy(Math.Sign(e.Delta.Y), e.GetPosition(_scroll));
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+        Point from = default;
+        Vector? at = null;
+        _canvas.PointerPressed += (_, e) => { if (e.Source == _canvas && e.GetCurrentPoint(_canvas).Properties.IsLeftButtonPressed) { (from, at) = (e.GetPosition(_scroll), _scroll.Offset); e.Pointer.Capture(_canvas); } };
+        _canvas.PointerMoved += (_, e) => { if (at is { } was) _scroll.Offset = was - (e.GetPosition(_scroll) - from); };
+        _canvas.PointerReleased += (_, _) => at = null;
+        _canvas.PointerCaptureLost += (_, _) => at = null;
+    }
+
+    // ---- Zoom
+
+    public static readonly DirectProperty<RoomMap, string> ZoomTextProperty = AvaloniaProperty.RegisterDirect<RoomMap, string>(nameof(ZoomText), m => m.ZoomText);
+    private static readonly double[] Steps = [0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1, 1.25, 1.5];
+    private readonly ScrollViewer _scroll;
+    private readonly LayoutTransformControl _sized;
+    private double _zoom = 1;
+    private bool _fits = true;
+    public string ZoomText { get; private set => SetAndRaise(ZoomTextProperty, ref field, value); } = "100%";
+    internal double Zoom => _zoom;
+
+    /// <summary>Every room in sight, and none larger than it is made.</summary>
+    public void Fit()
+    {
+        _fits = true;
+        if (_places.Count == 0 || Bounds.Width < 1) return;
+        // With a free place at the right and below, to drag a room to.
+        double wide = _canvas.Width, high = _canvas.Height;
+        Use(Math.Clamp(Math.Floor(Math.Min(Bounds.Width / wide, Bounds.Height / high) * 100) / 100, 0.1, 1));
+        _scroll.Offset = default;
+    }
+
+    public void ZoomBy(int steps, Point? round = null)
+    {
+        double to = steps > 0 ? Steps.FirstOrDefault(s => s > _zoom + 0.001, Steps[^1]) : Steps.LastOrDefault(s => s < _zoom - 0.001, Math.Min(_zoom, Steps[0]));
+        var centre = round ?? new Point(_scroll.Viewport.Width / 2, _scroll.Viewport.Height / 2);
+        var under = (centre + _scroll.Offset) / _zoom;
+        _fits = false;
+        Use(to);
+        _scroll.UpdateLayout();
+        // What was there stays there.
+        var offset = under * _zoom - centre;
+        _scroll.Offset = new(Math.Max(0, offset.X), Math.Max(0, offset.Y));
+    }
+
+    private void Use(double zoom)
+    {
+        _zoom = zoom;
+        _sized.LayoutTransform = zoom == 1 ? null : new ScaleTransform(zoom, zoom);
+        ZoomText = $"{zoom * 100:0}%";
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift)) return;
+        if (e.Key is Key.Add or Key.OemPlus) ZoomBy(1);
+        else if (e.Key is Key.Subtract or Key.OemMinus) ZoomBy(-1);
+        else if (e.Key is Key.D0 or Key.NumPad0) Fit();
+        else return;
+        e.Handled = true;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -213,6 +283,7 @@ public sealed class RoomMap : UserControl
         if (_studio is null) return;
         _studio.PropertyChanged += OnStudioChanged;
         _cards = new(_studio);
+        _studio.Rooms.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(RoomEditor.ShowMap) && _studio is { IsOpen: true, Rooms.ShowMap: true }) Fit(); };
         Refresh();
     }
 

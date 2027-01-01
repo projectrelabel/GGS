@@ -32,7 +32,7 @@ The name you give the project is also put on the title screen, if the game has o
 7. Click the crate, then choose **Make an event for it** on the right. It reads: when the crate moves onto the plate, say something. Type the words you want.
 8. Go back to **Rooms** and choose **Play from this room**, or press F6. Push the crate onto the plate.
 
-To let the player get to the new room, open the full map with Ctrl+M and drag from a room's dot to another room. This makes a door in both.
+To let the player get to the new room, open the full map with Ctrl+M and drag from a room's dot to another room. This makes a door in both. The map opens with every room in sight. Zoom with its buttons, with + and -, or with Ctrl and the wheel, and press 0 to see all of it again.
 
 ## Finding your way
 
@@ -49,6 +49,8 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 - Ctrl+C and Ctrl+V copy and paste tiles, objects, areas and events within a project.
 - Ctrl+S saves. **Save** at the top turns into **Saved**, with a tick, when there is nothing left to save. If GGS closes before you save, it offers to bring the work back next time. With **Save by itself as you work**, in Preferences, GGS saves two seconds after each change instead, and you can still undo.
 - The room map lies open under Rooms and is folded to one line elsewhere. **Show** and **Hide**, at its right end, change that, and GGS remembers it for each section.
+- In a narrow window, or with large text, the side panels become tabs at the edge. Click a tab, and the panel slides over the editor. It goes away when you click in the editor, press Esc there, or click the tab again. In a wider window the panels are back in their places.
+- A question mark beside a title explains what is under it.
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
 - Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it.
 - The top of each window has the colours of the theme. **Top of the window**, in Preferences, brings back the Windows title bar.
@@ -214,7 +216,7 @@ A chapter screen shows when an event does **Show a chapter screen**. **Make an e
 
 ## Folders and long lists
 
-Sprites, sets of tiles, events, music and sounds can be put in folders. Right-click one in its list, or use the folder button over the list, and choose **New folder** or one that is there. Click a folder to fold it away. Right-click it to rename it, or to take it away and keep what is in it. Folders are only for you: they change nothing in the game.
+Sprites, sets of tiles, events, music and sounds can be put in folders. Right-click one in its list, or use the folder button over the list, and choose **New folder** or one that is there. You can also drag it onto a folder. While you drag, **New folder** and **No folder** are below the list. Click a folder to fold it away. Right-click it to rename it, or to take it away and keep what is in it. Folders are only for you: they change nothing in the game.
 
 A long list has a filter on top. Type part of a name, or the name of a folder. Esc shows everything again.
 
@@ -350,6 +352,8 @@ The panel on the right lists what the engine can do. **Names, as C** lists the n
 - F2 keeps the moment you are at, and F3 goes back to it as often as you like. It is forgotten when the window closes.
 - F7 runs the game four times as fast, without sound. Press it again to go back.
 - You can watch variables change, set them, and stop the game when a chosen rule runs.
+
+**Build** answers first whether the game is ready. What has to be fixed, or is worth a look, is listed below the answer, each with a button that leads there.
 
 **Measure every room**, under Build, shows how fast each room is. The console has a fixed time for each frame, and GGS plays every room for a few seconds to see how much of it the game uses. A room near 100% still keeps up. Above that, everything in it slows down. Fewer enemies near each other help the most. GGS only walks to and fro and presses buttons, so a fight that it never gets into can take longer. **Look inside**, in the play window, shows the same while you play.
 

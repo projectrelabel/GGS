@@ -72,7 +72,7 @@ public class FitTests
         desk.Settle();
         string size = $"{width}x{height}-{scale}";
         var problems = new List<string>();
-        void Look(string what, Visual? within = null) { desk.Shot($"fit-{size}-{what}"); problems.AddRange(OutOfReach(desk.Window, within).Select(p => $"{what}: {p}")); }
+        void Look(string what, Visual? within = null) { desk.Shot($"fit-{size}-{what}"); problems.AddRange(OutOfReach(desk.Window, within).Select(p => $"{what}: {p}")); if (desk.Window.FindControl<ScrollViewer>("Around") is { IsEffectivelyVisible: true } around && around.Extent.Width > around.Viewport.Width + 1) problems.Add($"{what}: scrolls sideways"); }
         Look("welcome");
         async Task DialogAsync(string what, DialogModel model)
         {

@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Ggs.App.Controls;
 using Ggs.App.Models;
+using Ggs.App.Services;
 using Ggs.App.Views;
 using Ggs.Core;
 using Ggs.Core.Editing;
@@ -20,9 +21,9 @@ public sealed class FolderTests
     private static List<T> All<T>(Visual within) where T : Visual => [.. within.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible)];
     private static string[] Shown(PlaceList list) => [.. All<ListBoxItem>(list).Select(i => (string)i.DataContext!)];
     private static void Choose(MenuFlyout menu, string name) => menu.Items.OfType<MenuItem>().First(i => (AutomationProperties.GetName(i) ?? i.Header as string) == name || i.Header as string == name).RaiseEvent(new(MenuItem.ClickEvent));
-    private static async Task<Desk> Fair(int width = 1440, int height = 900, int scale = 100)
+    internal static async Task<Desk> Fair(int width = 1440, int height = 900, int scale = 100, LookChoice? look = null)
     {
-        var desk = await Desk.OpenAsync(s => s.Scale = scale, project: false);
+        var desk = await Desk.OpenAsync(s => { s.Scale = scale; if (look is { } l) s.Theme = l; }, project: false);
         (desk.Window.Width, desk.Window.Height) = (width, height);
         string folder = Path.Combine(Path.GetTempPath(), "ggs-fair-" + Guid.NewGuid().ToString("N"));
         foreach (string file in Directory.EnumerateFiles(Sample, "*", SearchOption.AllDirectories))

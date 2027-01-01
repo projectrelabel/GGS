@@ -436,7 +436,7 @@ public class ProjectTests
         await desk.WaitAsync(() => desk.Studio.BuildWorked == false, "the build to fail", 60);
         Assert.Equal(Section.Build, desk.Studio.Section);
         desk.Shot("problems");
-        desk.Click(desk.Window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("problem")));
+        desk.Click(desk.Window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Show me" && b.IsEffectivelyVisible));
         Assert.Equal("pump-hall", desk.Rooms.RoomId);
         Assert.Equal(Section.Rooms, desk.Studio.Section);
     }

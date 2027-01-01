@@ -76,13 +76,12 @@
           <Button Name="TileUses" HorizontalAlignment="Left" Click="ShowTileUses" ToolTip.Tip="Every room and event that has this tile" c:Mark.Icon="Search">Where is it?</Button>
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="8" IsVisible="{Binding IsSprite}">
-          <TextBlock Classes="title" Text="Animation" />
+          <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="title" Text="Animation" VerticalAlignment="Center" /><c:HelpMark About="Animation" Text="{Binding AnimationNote}" /></StackPanel>
           <ComboBox ItemsSource="{Binding AnimationNames}" SelectedIndex="{Binding AnimationIndex}" AutomationProperties.Name="Animation" />
         </StackPanel>
       </Grid>
-      <c:Fold Header="Movement" Key="art-moving" IsVisible="{Binding IsTiles}">
+      <c:Fold Header="Movement" Help="{Binding MovingText}" Key="art-moving" IsVisible="{Binding IsTiles}">
       <StackPanel Spacing="8">
-        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding MovingText}" />
         <WrapPanel ItemSpacing="8" LineSpacing="8">
           <Button Click="AddPicture" IsEnabled="{Binding CanAddPicture}">Add a picture</Button>
           <Button Click="RemovePicture" IsVisible="{Binding IsMoving}">Remove the last</Button>
@@ -97,7 +96,6 @@
           <Button Click="MirrorStep" IsEnabled="{Binding HasSteps}">Mirror</Button>
           <Button Click="RemoveStep" IsEnabled="{Binding HasSteps}">Remove</Button>
         </WrapPanel>
-        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding AnimationNote}" />
       </StackPanel>
       <Button Name="ArtUses" HorizontalAlignment="Stretch" Click="ShowUses" c:Mark.Icon="Search">Where is it used?</Button>
       <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteArt" Content="{Binding DeleteText}" />

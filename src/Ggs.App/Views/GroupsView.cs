@@ -48,7 +48,7 @@ public sealed class GroupsView : UserControl
         delete.Click += (_, _) => _rooms?.DeleteGroup();
         Grid.SetColumn(delete, 1);
         _edit = new() { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4, Children = { _name, delete } };
-        Content = new Fold { Header = "Groups", Key = "tile-groups", Content = new StackPanel { Spacing = 8, Children = { _list, _edit, _joins, _hint, _keep, _wall } } };
+        Content = new Fold { Header = "Groups", Key = "tile-groups", Help = "A tree or a house can be one piece, placed in one click. Choose Select above the room, drag over its tiles, then keep them as a group. A wall with all its corners can join itself.", Content = new StackPanel { Spacing = 8, Children = { _list, _edit, _joins, _hint, _keep, _wall } } };
     }
 
     private void Rename()
@@ -113,7 +113,7 @@ public sealed class GroupsView : UserControl
         _keep.IsVisible = rooms.CanKeepGroup;
         _wall.IsVisible = rooms.CanKeepWall;
         _hint.IsVisible = !rooms.CanKeepGroup && rooms.Group < 0;
-        _hint.Text = rooms.Groups.IsEmpty ? "A tree or a house can be one piece, placed in one click. Choose Select above the room, drag over its tiles, then keep them as a group. A wall with all its corners can join itself." : "Choose one, then click in the room.";
+        _hint.Text = rooms.Groups.IsEmpty ? "Choose Select above the room, and drag over tiles to keep them as one piece." : "Choose one, then click in the room.";
     }
     private int _named = -1;
 }

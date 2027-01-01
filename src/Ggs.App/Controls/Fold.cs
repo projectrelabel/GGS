@@ -17,12 +17,15 @@ public sealed class Fold : HeaderedContentControl
     public static readonly StyledProperty<bool> IsOpenProperty = AvaloniaProperty.Register<Fold, bool>(nameof(IsOpen), true);
     /// <summary>Folded away until the user opens it.</summary>
     public static readonly StyledProperty<bool> StartsFoldedProperty = AvaloniaProperty.Register<Fold, bool>(nameof(StartsFolded));
+    /// <summary>What a question mark beside the title explains.</summary>
+    public static readonly StyledProperty<string?> HelpProperty = AvaloniaProperty.Register<Fold, string?>(nameof(Help));
     private AppSettings? _settings;
     private Button? _head;
 
     /// <summary>What the preferences call it.</summary>
     public string Key { get; set; } = "";
     public bool StartsFolded { get => GetValue(StartsFoldedProperty); set => SetValue(StartsFoldedProperty, value); }
+    public string? Help { get => GetValue(HelpProperty); set => SetValue(HelpProperty, value); }
     public bool IsOpen { get => GetValue(IsOpenProperty); set => SetValue(IsOpenProperty, value); }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)

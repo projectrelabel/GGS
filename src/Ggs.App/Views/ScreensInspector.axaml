@@ -39,7 +39,7 @@
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding Note}" />
         <Button Name="ShowItButton" HorizontalAlignment="Stretch" Click="ShowIt" IsVisible="{Binding IsNotShown}">Make an event that shows it</Button>
       </StackPanel>
-      <c:Fold Header="Decoration" Key="screen-decoration" IsVisible="{Binding HasScreen}">
+      <c:Fold Header="Decoration" Help="Click an ornament in the picture to choose it, and drag it where you like." Key="screen-decoration" IsVisible="{Binding HasScreen}">
       <StackPanel Spacing="8">
         <TextBlock Classes="muted" Text="Frame" />
         <ComboBox Name="FrameBox" ItemsSource="{x:Static m:ScreensEditor.FrameNames}" SelectedIndex="{Binding FrameIndex}" AutomationProperties.Name="Frame" />
@@ -50,7 +50,6 @@
         <StackPanel Name="Swatches" Spacing="8" />
         <CheckBox IsChecked="{Binding HasBox}" IsVisible="{Binding HasRoom}">A box behind the words</CheckBox>
         <Button Name="AddOrnamentButton" HorizontalAlignment="Stretch" IsEnabled="{Binding CanAddOrnament}">Add an ornament</Button>
-        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Click an ornament in the picture to choose it, and drag it where you like." IsVisible="{Binding Ornaments.Length}" />
         <StackPanel Spacing="8" IsVisible="{Binding HasChosen}">
           <CheckBox Name="FlipBox" IsChecked="{Binding IsFlipped}">Turned round</CheckBox>
           <Button Name="RemoveOrnamentButton" HorizontalAlignment="Stretch" Click="RemoveOrnament">Remove this ornament</Button>
@@ -66,11 +65,10 @@
         <CheckBox Name="FadesBox" IsChecked="{Binding Fades}">Fade between rooms and screens</CheckBox>
       </StackPanel>
       </c:Fold>
-      <c:Fold Header="Health" Key="play-health" IsVisible="{Binding IsPlay}">
+      <c:Fold Header="Health" Help="Things that hurt the player take health away. At 0 the game is over." Key="play-health" IsVisible="{Binding IsPlay}">
       <StackPanel Spacing="8">
         <CheckBox IsChecked="{Binding HasHealth}">The player has health</CheckBox>
         <u:NumericIntUpDown Value="{Binding FullHealth}" Minimum="1" Maximum="99" InnerLeftContent="Full health" IsVisible="{Binding HasHealth}" AutomationProperties.Name="Full health" />
-        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Things that hurt the player take health away. At 0 the game is over." />
       </StackPanel>
       </c:Fold>
       <c:Fold Header="Jumping" Key="play-jump" IsVisible="{Binding IsPlay}">
@@ -103,11 +101,10 @@
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding AttackNote}" />
       </StackPanel>
       </c:Fold>
-      <c:Fold Header="Counts on screen" Key="play-counts" IsVisible="{Binding IsPlay}">
+      <c:Fold Header="Counts on screen" Help="Up to four, in the top corners. Numbers above 99 show as 99." Key="play-counts" IsVisible="{Binding IsPlay}">
       <StackPanel Spacing="8">
         <StackPanel Name="Counts" Spacing="8" />
         <Button HorizontalAlignment="Stretch" Click="AddCount" IsEnabled="{Binding CanAddCount}">Add a count</Button>
-        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Up to four, in the top corners. Numbers above 99 show as 99." />
       </StackPanel>
       </c:Fold>
       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

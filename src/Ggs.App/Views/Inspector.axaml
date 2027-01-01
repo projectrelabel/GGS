@@ -65,8 +65,7 @@
               <ComboBox ItemsSource="{Binding CounterNames}" SelectedIndex="{Binding KindCounter}" AutomationProperties.Name="What it counts" />
             </StackPanel>
             <StackPanel Spacing="8" IsVisible="{Binding KindIsCheckpoint}">
-              <TextBlock Classes="body muted" TextWrapping="Wrap" Text="A player who loses all health comes back here, and not to where the room was entered." />
-              <TextBlock Classes="muted" Text="Once touched it turns into" />
+              <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="muted" Text="Once touched it turns into" VerticalAlignment="Center" /><c:HelpMark About="Checkpoints" Text="A player who loses all health comes back here, and not to where the room was entered." /></StackPanel>
               <ComboBox ItemsSource="{Binding LeavesNames}" SelectedIndex="{Binding KindLeaves}" AutomationProperties.Name="What it turns into" />
             </StackPanel>
             <u:NumericIntUpDown IsVisible="{Binding !KindIsCheckpoint}" Value="{Binding KindAmount}" Minimum="1" Maximum="99" InnerLeftContent="{Binding KindAmountLabel}" AutomationProperties.Name="Amount" />
@@ -104,7 +103,7 @@
         </StackPanel>
         </c:Fold>
         <!-- Area -->
-        <c:Fold Header="Area" Key="room-area" IsVisible="{Binding HasArea}">
+        <c:Fold Header="Area" Help="Players cannot see areas. Events use them to know where something happens." Key="room-area" IsVisible="{Binding HasArea}">
         <StackPanel Spacing="8">
           <TextBox Text="{Binding AreaName}" MaxLength="30" AutomationProperties.Name="Area name" />
           <TextBlock Classes="muted" Text="Size in tiles" />
@@ -112,7 +111,6 @@
             <u:NumericIntUpDown Value="{Binding AreaWidth}" Minimum="1" Maximum="{Binding WidestRoom}" InnerLeftContent="Wide" AutomationProperties.Name="Area width" />
             <u:NumericIntUpDown Grid.Column="2" Value="{Binding AreaHeight}" Minimum="1" Maximum="28" InnerLeftContent="High" AutomationProperties.Name="Area height" />
           </Grid>
-          <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Players cannot see areas. Events use them to know where something happens." />
           <v:AboutEvents />
           <Button HorizontalAlignment="Stretch" Click="MakeEvent" c:Mark.Icon="Plus">Make an event for it</Button>
           <Button Classes="danger" HorizontalAlignment="Stretch" Click="DeleteExit">Delete area</Button>
@@ -120,8 +118,7 @@
         </c:Fold>
         <!-- Player -->
         <StackPanel Spacing="8" IsVisible="{Binding IsPlayerChosen}">
-          <TextBlock Classes="title" Text="Player" />
-          <TextBlock Classes="body muted" TextWrapping="Wrap" Text="The game starts here. Drag the player, or use the arrow keys, to move the starting place." />
+          <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="title" Text="Player" VerticalAlignment="Center" /><c:HelpMark About="Player" Text="The game starts here. Drag the player, or use the arrow keys, to move the starting place." /></StackPanel>
           <TextBlock Classes="muted" Text="Walks" />
           <ComboBox ItemsSource="{x:Static m:RoomEditor.WalkNames}" SelectedIndex="{Binding PlayerSpeed}" AutomationProperties.Name="How fast the player walks" />
         </StackPanel>
@@ -131,9 +128,8 @@
           <TextBox Text="{Binding RoomName}" MaxLength="40" AutomationProperties.Name="Room name" />
           <TextBlock Classes="muted" Text="Tiles" />
           <ComboBox ItemsSource="{Binding TilesetNames}" SelectedIndex="{Binding TilesetIndex}" AutomationProperties.Name="Tiles of the room" />
-          <TextBlock Classes="muted" Text="Seen from" />
+          <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="muted" Text="Seen from" VerticalAlignment="Center" /><c:HelpMark About="Where the room is seen from" Text="From above, the player walks in every direction. From the side, the player jumps and falls, and so do crates. How high is in Screens, under Jumping. Tiles can be ledges, in Sprites. It can be up to 240 tiles wide, and then the picture moves along with the player." /></StackPanel>
           <ComboBox ItemsSource="{x:Static m:RoomEditor.ViewNames}" SelectedIndex="{Binding ViewIndex}" AutomationProperties.Name="Where the room is seen from" />
-          <TextBlock Classes="body muted" TextWrapping="Wrap" IsVisible="{Binding IsSide}" Text="The player jumps and falls, and so do crates. How high is in Screens, under Jumping. Tiles can be ledges, in Sprites. It can be up to 240 tiles wide, and then the picture moves along with the player." />
           <TextBlock Classes="muted" Text="Music" />
           <ComboBox ItemsSource="{Binding MusicNames}" SelectedIndex="{Binding MusicIndex}" AutomationProperties.Name="Music of the room" />
           <TextBlock Classes="muted" Text="Size in tiles" />
@@ -146,10 +142,9 @@
         </StackPanel>
         </c:Fold>
         <!-- Reference -->
-        <c:Fold Header="Reference image" Key="room-reference" StartsFolded="{Binding ReferenceIsAside}">
+        <c:Fold Header="Reference image" Help="Trace over a sketch or photo. Drop one on the room, paste it, or choose a file." Key="room-reference" StartsFolded="{Binding ReferenceIsAside}">
         <StackPanel Spacing="8">
           <StackPanel Spacing="8" IsVisible="{Binding HasNoReference}">
-            <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Trace over a sketch or photo. Drop one on the room, paste it, or choose a file." />
             <Button HorizontalAlignment="Stretch" Click="ImportReference">Choose an image</Button>
           </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding HasReference}">
@@ -184,8 +179,7 @@
     <v:ScreensInspector IsVisible="{Binding IsScreens}" />
     <v:CodeHelp IsVisible="{Binding IsCode}" />
     <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="8" IsVisible="{Binding IsBuild}">
-      <TextBlock Classes="title" Text="Project" />
-      <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Name, author, version and consoles all go into the ROM." />
+      <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="title" Text="Project" VerticalAlignment="Center" /><c:HelpMark About="Project" Text="Name, author, version and consoles all go into the ROM." /></StackPanel>
       <Button HorizontalAlignment="Stretch" Command="{Binding ProjectDetails}">Edit details</Button>
     </StackPanel>
   </Panel>

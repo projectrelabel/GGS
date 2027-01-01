@@ -54,7 +54,12 @@
         <Border DockPanel.Dock="Top" Classes="bar">
           <DockPanel>
             <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding FullMap}">Close map</Button>
-            <TextBlock Classes="muted" VerticalAlignment="Center" Margin="8 0" TextWrapping="Wrap" Text="Drag rooms to arrange them. Drag from a room's dot to another room to connect them." />
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4">
+              <Button Name="MapOut" Classes="icon quiet" Click="MapZoomOut" ToolTip.Tip="Zoom out (-)" AutomationProperties.Name="Zoom out"><c:Icon Kind="ZoomOut" /></Button>
+              <Button Name="MapFit" Classes="quiet number" Click="MapZoomFit" ToolTip.Tip="Fit every room (0)" AutomationProperties.Name="Fit every room" MinWidth="58" Content="{Binding #Map.ZoomText}" />
+              <Button Name="MapIn" Classes="icon quiet" Click="MapZoomIn" ToolTip.Tip="Zoom in (+)" AutomationProperties.Name="Zoom in"><c:Icon Kind="ZoomIn" /></Button>
+            </StackPanel>
+            <c:HelpMark About="The map" HorizontalAlignment="Left" Margin="4 0 0 0" Text="Drag rooms to arrange them. Drag from a room's dot to another room to connect them. Drag the empty space to move about, and turn the wheel with Ctrl held down to zoom." />
           </DockPanel>
         </Border>
         <Border Classes="canvas"><c:RoomMap Name="Map" /></Border>
@@ -76,22 +81,9 @@
     <v:CodeView IsVisible="{Binding IsCode}" />
     <!-- Build -->
     <ScrollViewer IsVisible="{Binding IsBuild}">
-      <StackPanel Margin="16" Spacing="16" MaxWidth="760" HorizontalAlignment="Left">
-        <StackPanel Spacing="8" IsVisible="{Binding NeedsCompiler}">
-          <TextBlock Classes="heading" Text="GGS needs a compiler" />
-          <TextBlock Classes="body" TextWrapping="Wrap" Text="SDCC is a free program that turns your game into a ROM. GGS can download the right version from sourceforge.net, about 60 MB, and keep it apart from anything else on this computer." />
-          <Button Classes="primary" HorizontalAlignment="Left" Click="InstallCompiler" IsEnabled="{Binding !IsBuilding}">Download SDCC</Button>
-        </StackPanel>
-        <StackPanel Spacing="8" IsVisible="{Binding HasProblems}">
-          <TextBlock Classes="heading" Text="Problems" />
-          <ItemsControl ItemsSource="{Binding Problems}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="core:Diagnostic">
-                <v:ProblemRow Margin="0 0 0 8" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
+      <Grid Margin="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="760" /></Grid.ColumnDefinitions>
+      <StackPanel Spacing="16">
+        <v:BuildPage Name="Ready" />
         <Border Classes="note" IsVisible="{Binding Exported, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
           <StackPanel Spacing="8">
             <TextBlock Classes="title" Text="Exported" />
@@ -99,14 +91,8 @@
             <TextBlock Classes="body muted" TextWrapping="Wrap" Text="GGS has tried these in an emulator only. The checklist says what to look at on a real console." />
           </StackPanel>
         </Border>
-        <StackPanel Spacing="8" IsVisible="{Binding ReportText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-          <TextBlock Classes="heading" Text="Last ROM" />
-          <SelectableTextBlock Classes="code" Text="{Binding ReportText}" TextWrapping="Wrap" />
-        </StackPanel>
-        <TextBlock Classes="body muted" Text="Build the game to see its size and any problems here." IsVisible="{Binding IsUntried}" />
         <StackPanel Name="SpeedPart" Spacing="8" DataContext="{Binding Speed}" HorizontalAlignment="Stretch">
-          <TextBlock Classes="heading" Text="Speed" />
-          <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Each frame has a fixed time. GGS plays every room for a few seconds and shows how much of that time it takes. Above 100% the game slows down." />
+          <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Classes="title" Text="Speed of every room" VerticalAlignment="Center" /><c:HelpMark About="Speed" Text="Each frame has a fixed time. GGS plays every room for a few seconds and shows how much of that time it takes. Above 100% the game slows down." /></StackPanel>
           <ItemsControl ItemsSource="{Binding Lines}" IsVisible="{Binding HasLines}" Grid.IsSharedSizeScope="True">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="m:SpeedLine">
@@ -125,7 +111,11 @@
             <TextBlock Classes="body" Text="{Binding Note}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="540" />
           </StackPanel>
         </StackPanel>
+        <c:Fold Header="Details of the last ROM" Key="build-report" StartsFolded="True" IsVisible="{Binding ReportText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <SelectableTextBlock Classes="code" Text="{Binding ReportText}" TextWrapping="Wrap" />
+        </c:Fold>
       </StackPanel>
+      </Grid>
     </ScrollViewer>
   </Panel>
 </UserControl>

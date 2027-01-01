@@ -96,6 +96,17 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.16.0: not released yet
+
+Works, checked by tests that use the real window with mouse and keys:
+- Every menu, list, question mark and right-click menu of every section is opened at four window sizes, text sizes and themes, and must show what it holds. Every button of every section is pressed once. Those that start a program, ask for a file or measure are left out, and have tests of their own where that is possible.
+- Side panels become tabs in a narrow window. Nothing scrolls sideways at 900x600, at 150% in 1280x680, or at 200% in 1440x900.
+- The Build page says whether the game is ready, and each problem has one button.
+- The full map shows every room when it opens, and zooms from 20% to 150%.
+- Things are dragged into folders, out of them, and into a new one.
+
+Limits: a panel that was put together with another one, or in a window of its own, does not become a tab. A lesson or a low window leaves less height, and then the window can still scroll down.
+
 ## Version 0.15.0: released
 
 Works, checked by tests that use the real window with mouse and keys:
@@ -105,7 +116,7 @@ Works, checked by tests that use the real window with mouse and keys:
 - Folders and a filter for sprites, sets of tiles, events, music and sounds. A folder is kept as `folder` in the file of each thing in it.
 - Advice about the hardware shows where it can be followed.
 
-Limits: a project with folders does not open in GGS 0.14.0 or older. Things are put in folders from a menu, and cannot be dragged there.
+Limits: a project with folders does not open in GGS 0.14.0 or older. Things are put in folders from a menu. They can be dragged there from 0.16.0 on.
 
 ## Version 0.14.0: released
 

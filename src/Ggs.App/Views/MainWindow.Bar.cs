@@ -146,7 +146,7 @@ public sealed partial class MainWindow
         // Play and the arrow beside it look like one button.
         if (this.TryFindResource("ControlRadius", out var found) && found is CornerRadius r)
             (PlayButton.CornerRadius, PlayMore.CornerRadius) = (PlayMore.IsVisible ? new(r.TopLeft, 0, 0, r.BottomLeft) : r, new(0, r.TopRight, r.BottomRight, 0));
-        PlaceArrow.IsVisible = PlaceButton.IsHitTestVisible = places;
+        PlaceArrow.IsVisible = PlaceButton.IsHitTestVisible = PlaceButton.Focusable = places;
         PlaceButton.IsVisible = Take(open, Around(PlaceButton) + Words(ContextText, tightName) + (places ? 6 + icon : 0) + 4);
         HelpButton.IsVisible = Take(true, button);
         WayLine.IsVisible = BackButton.IsVisible = ForwardButton.IsVisible = Take(open, 2 * step + 13);

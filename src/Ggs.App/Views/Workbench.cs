@@ -35,7 +35,7 @@ internal sealed class Workbench : Factory
         host.Factory = this;
         Show(Load(studio.Settings.Layout) ?? CreateLayout());
         studio.Rooms.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(RoomEditor.ShowObjects)) Rename(); };
-        studio.PropertyChanged += (_, e) => { if (e.PropertyName is null or "" or nameof(Studio.Section)) { Rename(); FoldMap(); } if (e.PropertyName == nameof(Studio.PanelsHidden)) HidePanels(studio.PanelsHidden); };
+        studio.PropertyChanged += (_, e) => { if (e.PropertyName is null or "" or nameof(Studio.Section)) { Rename(); FoldMap(); } if (e.PropertyName == nameof(Studio.PanelsHidden)) Arrange(); };
         studio.Rooms.PropertyChanged += (_, e) => { if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(RoomEditor.Chosen)) Rename(); };
     }
 
@@ -89,26 +89,34 @@ internal sealed class Workbench : Factory
         FoldMap();
     }
 
+    public event Action? Renamed;
+    public string LeftTitle => _studio.Section switch { Section.Rooms => _studio.Rooms.ShowObjects ? "Things" : "Tiles", Section.Sprites => "Art", Section.Music => "Library", var other => other.ToString() };
+    public string RightTitle => _studio.Section switch { Section.Sprites => "Colours", Section.Events => "In plain words", Section.Code => "Help", Section.Music => "Sound", Section.Rooms => _studio.Rooms.ChosenName, _ => "Inspector" };
+
     private void Rename()
     {
-        if (Find(d => d.Id == Left).FirstOrDefault() is { } left) left.Title = _studio.Section switch { Section.Rooms => _studio.Rooms.ShowObjects ? "Things" : "Tiles", Section.Sprites => "Art", Section.Music => "Library", var other => other.ToString() };
-        if (Find(d => d.Id == Right).FirstOrDefault() is { } right) right.Title = _studio.Section switch { Section.Sprites => "Colours", Section.Events => "In plain words", Section.Code => "Help", Section.Music => "Sound", Section.Rooms => _studio.Rooms.ChosenName, _ => "Inspector" };
+        if (Find(d => d.Id == Left).FirstOrDefault() is { } left) left.Title = LeftTitle;
+        if (Find(d => d.Id == Right).FirstOrDefault() is { } right) right.Title = RightTitle;
+        Renamed?.Invoke();
     }
 
     // ---- The room map, which folds to one line where it is seldom needed
 
     private const double MapLeast = 184, MapFolded = 38, MapShare = 0.235;
     private double _mapShare = MapShare;
-    private string MapKey => $"map-{_studio.Section}";
+    private string MapKey => $"map-{(Low ? "low-" : "")}{_studio.Section}";
+    private bool MapStarts => Low || _studio.Section != Section.Rooms;
+    /// <summary>The window is too low for the map and the editor, so the map starts folded.</summary>
+    public bool Low { get; set { if (field == value) return; field = value; FoldMap(); } }
     /// <summary>The map's panel, if it lies above or below something else. Anywhere else it takes no height from the editor.</summary>
     private ToolDock? MapDock => Find(d => d.Id == Bottom).FirstOrDefault()?.Owner is ToolDock { VisibleDockables.Count: 1, Owner: ProportionalDock { Orientation: Dock.Model.Core.Orientation.Vertical } } dock ? dock : null;
     public bool CanFold(IDockable dock) => dock == MapDock;
 
     public void FoldMap(bool? folded = null)
     {
-        if (folded is { } chosen) _studio.Settings.KeepFold(MapKey, chosen, _studio.Section != Section.Rooms);
+        if (folded is { } chosen) _studio.Settings.KeepFold(MapKey, chosen, MapStarts);
         var dock = MapDock;
-        _studio.MapFolded = dock is not null && _studio.Settings.IsFolded(MapKey, _studio.Section != Section.Rooms);
+        _studio.MapFolded = dock is not null && _studio.Settings.IsFolded(MapKey, MapStarts);
         if (dock is not null) Size(dock, _studio.MapFolded);
     }
 
@@ -132,17 +140,31 @@ internal sealed class Workbench : Factory
         _hidden.Clear(); // these belong to the old arrangement
         Show(CreateLayout());
         _studio.PanelsHidden = false;
+        Arrange();
     }
 
-    // ---- Hiding all panels, which leaves the editor alone
+    // ---- Taking panels out, all of them to leave the editor alone, or those that a narrow window has no space for
 
     /// <summary>What was beside the editor in each dock that holds it, and its share of the space.</summary>
     private readonly List<(ProportionalDock Dock, List<(IDockable Part, double Share)> Parts)> _hidden = [];
+    private (bool Left, bool Right) _narrow;
+    /// <summary>Panels that stand beside the editor as a tab, because they had to make way.</summary>
+    public (bool Left, bool Right) Aside { get; private set; }
+    public event Action? AsideChanged;
 
-    private void HidePanels(bool hide)
+    /// <summary>Says which side panels there is no space for.</summary>
+    public void Squeeze(bool left, bool right)
     {
-        if (hide == _hidden.Count > 0) return;
-        if (hide)
+        if (_narrow == (left, right)) return;
+        _narrow = (left, right);
+        Arrange();
+    }
+
+    private void Arrange()
+    {
+        Restore();
+        var aside = (Left: false, Right: false);
+        if (_studio.PanelsHidden)
         {
             FoldMap(); // remembers the map's height
             IDockable part = Find(d => d.Id == Centre).First();
@@ -150,13 +172,35 @@ internal sealed class Workbench : Factory
             {
                 if (owner is ProportionalDock { VisibleDockables: { Count: > 1 } parts } dock)
                 {
-                    _hidden.Add((dock, [.. parts.Select(p => (p, p.Proportion))]));
+                    Keep(dock);
                     foreach (var other in parts.Where(p => p != part).ToList()) parts.Remove(other);
                 }
                 part = owner;
             }
-            return;
         }
+        else aside = (_narrow.Left && Take(Left), _narrow.Right && Take(Right));
+        bool changed = aside != Aside;
+        Aside = aside;
+        if (changed) AsideChanged?.Invoke();
+    }
+
+    private void Keep(ProportionalDock dock) { if (_hidden.All(h => h.Dock != dock)) _hidden.Add((dock, [.. dock.VisibleDockables!.Select(p => (p, p.Proportion))])); }
+
+    /// <summary>A panel that the user has put together with another one, or in a window of its own, stays where it is.</summary>
+    private bool Take(string id)
+    {
+        if (Find(d => d.Id == id).FirstOrDefault()?.Owner is not ToolDock { VisibleDockables.Count: 1, Owner: ProportionalDock { VisibleDockables: { Count: > 1 } parts } dock } panel || !parts.Contains(panel)) return false;
+        Keep(dock);
+        int at = parts.IndexOf(panel);
+        var splitter = at > 0 ? parts[at - 1] : parts[at + 1];
+        parts.Remove(panel);
+        if (splitter is IProportionalDockSplitter) parts.Remove(splitter);
+        return true;
+    }
+
+    private void Restore()
+    {
+        if (_hidden.Count == 0) return;
         foreach (var (dock, parts) in _hidden)
         {
             var now = dock.VisibleDockables!;
@@ -172,11 +216,12 @@ internal sealed class Workbench : Factory
     public string? Save()
     {
         _studio.PanelsHidden = false;
+        Restore();
         // Folding belongs to the section, and not to the arrangement.
         if (MapDock is { } map) Size(map, false);
         try { return _serializer.Serialize(_root); }
         catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException) { return null; }
-        finally { FoldMap(); }
+        finally { FoldMap(); Arrange(); }
     }
 
     private IRootDock? Load(string? saved)
@@ -196,7 +241,7 @@ internal sealed class Workbench : Factory
 internal sealed class MapButton : Button
 {
     protected override Type StyleKeyOverride => typeof(Button);
-    private readonly TextBlock _note = new() { Classes = { "muted" } }, _word = new();
+    private readonly TextBlock _note = new() { Classes = { "muted" }, MaxWidth = 150, TextTrimming = TextTrimming.CharacterEllipsis }, _word = new();
     private readonly Icon _down = new() { Kind = "ChevronDown" }, _up = new() { Kind = "ChevronRight", RenderTransform = new RotateTransform(-90) };
     private Studio? _studio;
 

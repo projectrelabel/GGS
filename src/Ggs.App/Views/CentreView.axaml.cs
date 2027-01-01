@@ -23,6 +23,9 @@ public sealed partial class CentreView : UserControl
     private void ZoomIn(object? sender, RoutedEventArgs e) => Canvas.ZoomBy(1);
     private void ZoomOut(object? sender, RoutedEventArgs e) => Canvas.ZoomBy(-1);
     private void ZoomFit(object? sender, RoutedEventArgs e) => Canvas.Fit();
+    private void MapZoomIn(object? sender, RoutedEventArgs e) => Map.ZoomBy(1);
+    private void MapZoomOut(object? sender, RoutedEventArgs e) => Map.ZoomBy(-1);
+    private void MapZoomFit(object? sender, RoutedEventArgs e) => Map.Fit();
     private void AddScreen(object? sender, RoutedEventArgs e) => Studio.Screens.Add();
     private async void MeasureSpeed(object? sender, RoutedEventArgs e) => await Studio.Speed.MeasureAsync();
     private void OpenRoom(object? sender, RoutedEventArgs e)
@@ -32,7 +35,6 @@ public sealed partial class CentreView : UserControl
         Studio.Rooms.ShowMap = false;
         Studio.Rooms.Open(line.Id);
     }
-    private async void InstallCompiler(object? sender, RoutedEventArgs e) => await Studio.InstallCompilerAsync();
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {

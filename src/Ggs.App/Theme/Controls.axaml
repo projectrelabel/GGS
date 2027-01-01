@@ -270,15 +270,18 @@
     <Setter Property="Template">
       <ControlTemplate>
         <StackPanel Spacing="4">
-          <Button Name="PART_Head" Classes="quiet fold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <DockPanel>
-              <Panel DockPanel.Dock="Right" VerticalAlignment="Center">
-                <c:Icon Kind="ChevronDown" IsVisible="{TemplateBinding IsOpen}" />
-                <c:Icon Name="PART_Folded" Kind="ChevronRight" />
-              </Panel>
-              <TextBlock Classes="title" Text="{TemplateBinding Header}" VerticalAlignment="Center" />
-            </DockPanel>
-          </Button>
+          <Panel>
+            <Button Name="PART_Head" Classes="quiet fold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <DockPanel>
+                <Panel DockPanel.Dock="Right" VerticalAlignment="Center">
+                  <c:Icon Kind="ChevronDown" IsVisible="{TemplateBinding IsOpen}" />
+                  <c:Icon Name="PART_Folded" Kind="ChevronRight" />
+                </Panel>
+                <TextBlock Classes="title" Text="{TemplateBinding Header}" VerticalAlignment="Center" />
+              </DockPanel>
+            </Button>
+            <c:HelpMark Text="{TemplateBinding Help}" About="{TemplateBinding Header}" HorizontalAlignment="Right" Margin="0 0 16 0" />
+          </Panel>
           <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" IsVisible="{TemplateBinding IsOpen}" />
         </StackPanel>
       </ControlTemplate>
@@ -290,6 +293,13 @@
     <Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     <Setter Property="Padding" Value="{DynamicResource PanelPadding}" />
   </Style>
+  <Style Selector="Button.edge.on"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
+  <Style Selector="Button.icon.help"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /><Setter Property="Width" Value="26" /><Setter Property="Height" Value="26" /><Setter Property="MinHeight" Value="0" /><Setter Property="Padding" Value="0" /></Style>
+  <Style Selector="StackPanel > Button.icon.help"><Setter Property="Margin" Value="0 -5" /></Style>
+  <Style Selector="Border.drawer"><Setter Property="Background" Value="{DynamicResource FloatBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource PanelRadius}" /><Setter Property="BoxShadow" Value="{DynamicResource FloatShadow}" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="{DynamicResource LineThickness}" /><Setter Property="ClipToBounds" Value="True" /></Style>
+  <Style Selector="Button.row.target, ListBox.target"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
+  <Style Selector="Border.drop"><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" /><Setter Property="Padding" Value="8 6" /></Style>
+  <Style Selector="Border.drop.target"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
   <Style Selector="Border.note.folded"><Setter Property="Padding" Value="8 4" /></Style>
   <Style Selector="ae|TextEditor">
     <Setter Property="FontFamily" Value="{DynamicResource CodeFont}" /><Setter Property="FontSize" Value="{DynamicResource CodeSize}" /><Setter Property="FontWeight" Value="Regular" />

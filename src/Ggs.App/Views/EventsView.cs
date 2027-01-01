@@ -348,8 +348,8 @@ public sealed class EventsSide : UserControl
                         Children =
                         {
                             new StackPanel { Spacing = 8, Children = { _list, add, ready } },
-                            new Fold { Header = "People who speak", Key = "events-people", Content = new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = "A name over the words, and if you like a picture beside them and a sound while they appear." }, _people, _addPerson } } },
-                            new Fold { Header = "Variables", Key = "events-variables", Content = new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = "Numbers the game remembers, from 0 to 255. The box is where each one starts." }, _variables, addVariable } } },
+                            new Fold { Header = "People who speak", Key = "events-people", Help = "A name over the words, and if you like a picture beside them and a sound while they appear.", Content = new StackPanel { Spacing = 8, Children = { _people, _addPerson } } },
+                            new Fold { Header = "Variables", Key = "events-variables", Help = "Numbers the game remembers, from 0 to 255. The box is where each one starts.", Content = new StackPanel { Spacing = 8, Children = { _variables, addVariable } } },
                         },
                     },
                 },
