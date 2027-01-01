@@ -11,8 +11,12 @@ namespace Ggs.App.Tests;
 public static class TestApp
 {
     /// <summary>The real app and the real renderer, without a screen.</summary>
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseSkia().UseHarfBuzz()
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        Ggs.App.Controls.WindowBar.IsPossible = true; // as on Windows, wherever the tests run
+        return AppBuilder.Configure<App>().UseSkia().UseHarfBuzz()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+    }
 }
 
 internal static class Shots

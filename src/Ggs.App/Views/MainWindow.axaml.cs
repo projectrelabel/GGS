@@ -1,10 +1,12 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Notifications;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -40,8 +42,12 @@ public sealed partial class MainWindow : Window, IShell
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Around.SizeChanged += (_, _) => FitDesk();
         Desk.SizeChanged += (_, _) => FitDesk();
-        // A picture that gets the focus is mostly in sight already. Moving the panels for it would hide their tops.
-        Bench.AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= e.TargetObject is RoomCanvas or ArtCanvas or TrackCanvas or ScreenPreview);
+        UpdateButton.SizeChanged += (_, _) => FitDesk();
+        // The header is also the title bar, except where it has something to click.
+        WindowDecorationProperties.SetElementRole(Header, WindowDecorationsElementRole.TitleBar);
+        foreach (var control in Header.GetLogicalDescendants().OfType<Control>().Where(c => c is Button or ComboBox)) WindowDecorationProperties.SetElementRole(control, WindowDecorationsElementRole.User);
+        // A picture that gets the focus is mostly in sight already. Moving the panels for it would hide their tops. So would a list that only shows which line is chosen.
+        Bench.AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= e.TargetObject is RoomCanvas or ArtCanvas or TrackCanvas or ScreenPreview or ListBoxItem { IsFocused: false });
         Dialogs.HostId = _host;
         _workbench = new(studio, Docks);
         ApplyLook();
@@ -62,6 +68,10 @@ public sealed partial class MainWindow : Window, IShell
         if (((App)Application.Current!).Look.Apply(s)) foreach (var window in OwnedWindows.Prepend(this)) ThemeBridge.Redraw(window);
         Frost();
         Scaler.LayoutTransform = s.Scale == 100 ? null : new ScaleTransform(s.Scale / 100.0, s.Scale / 100.0);
+        WindowButtons.IsVisible = !s.WindowsTitleBar && WindowBar.IsPossible;
+        WindowBar.Use(this, !s.WindowsTitleBar, Header.Height * s.Scale / 100.0);
+        foreach (var window in OwnedWindows) WindowBar.Use(window, !s.WindowsTitleBar);
+        FitDesk();
     }
 
     /// <summary>The panels fill the window. Where they would be too small to use, they keep a size that works, and scroll below the top bar.</summary>
@@ -70,9 +80,16 @@ public sealed partial class MainWindow : Window, IShell
         const double leastWidth = 884, leastHeight = 470;
         Bench.Width = Math.Max(leastWidth, Around.Bounds.Width - 16);
         Bench.Height = Math.Max(leastHeight, Around.Bounds.Height - 8);
-        bool narrow = Desk.Bounds.Width < 1100;
-        (SearchBox.Width, ProjectTitle.MaxWidth, ContextText.MaxWidth) = narrow ? (150, 150, 90) : (300, 320, 260);
+        double buttons = WindowButtons.IsVisible ? 3 * WindowButtons.ButtonWidth : 0;
+        Header.Margin = new(8, 0, 8 + buttons, 0);
+        double room = Desk.Bounds.Width - buttons;
+        double left = room - (UpdateButton.IsVisible ? UpdateButton.Bounds.Width + 12 : 0);
+        bool narrow = room < 1100, tight = left < 680;
+        (SearchBox.Width, ProjectTitle.MaxWidth, ContextText.MaxWidth) = tight ? (76, 110, 90) : narrow ? (150, 150, 90) : (300, 320, 260);
         SearchWords.Text = narrow ? "Search" : "Search actions and rooms";
+        SearchKey.IsVisible = ContextText.IsVisible = !tight;
+        TargetBox.Width = tight ? 130 : 150;
+        SavedWords.IsVisible = left > 560;
     }
 
     /// <summary>Draws a ring round something, until the next click. It is found by its name or by the words on it.</summary>
@@ -201,6 +218,7 @@ public sealed partial class MainWindow : Window, IShell
     /// <summary>In a see-through theme, a dialog blurs what is behind it.</summary>
     private void Frost()
     {
+        Grip.IsVisible = _dialogs > 0 && WindowButtons.IsVisible;
         if (Application.Current is App app) Desk.Effect = _dialogs > 0 && app.Look.Palette(ActualThemeVariant).IsSeeThrough ? new BlurEffect { Radius = 14 } : null;
     }
 
@@ -214,11 +232,13 @@ public sealed partial class MainWindow : Window, IShell
         Frost();
         try
         {
-            const double SearchTop = 24;
             var search = model is SearchDialog;
+            // In a narrow window a dialog could reach under the window's buttons, so it stays below them.
+            double Lift() => WindowButtons.IsVisible && Dialogs.Bounds.Width < 1000 ? 28 : 0;
+            double top = search ? 24 + Lift() : 0;
             var view = Application.Current!.DataTemplates.First(t => t.Match(model)).Build(model)!;
             // A dialog that is taller than the window scrolls inside, so its buttons stay in reach.
-            view.Bind(MaxHeightProperty, new Avalonia.Data.Binding("Bounds.Height") { Source = Dialogs, Converter = new Avalonia.Data.Converters.FuncValueConverter<double, double>(h => Math.Max(200, h - 32 - (search ? SearchTop : 0))) });
+            view.Bind(MaxHeightProperty, new Avalonia.Data.Binding("Bounds.Height") { Source = Dialogs, Converter = new Avalonia.Data.Converters.FuncValueConverter<double, double>(h => Math.Max(200, h - 32 - (search ? top : 2 * Lift()))) });
             // Start where typing or Enter is most useful.
             view.Loaded += (_, _) =>
             {
@@ -230,7 +250,7 @@ public sealed partial class MainWindow : Window, IShell
             {
                 IsCloseButtonVisible = false, // every dialog has its own way out, and Esc
                 CanLightDismiss = search, CanDragMove = false,
-                VerticalAnchor = search ? VerticalPosition.Top : VerticalPosition.Center, VerticalOffset = search ? SearchTop : null,
+                VerticalAnchor = search ? VerticalPosition.Top : VerticalPosition.Center, VerticalOffset = search ? top : null,
             });
         }
         finally
@@ -252,6 +272,7 @@ public sealed partial class MainWindow : Window, IShell
         if (_guide is null)
         {
             _guide = new(Studio.Settings.Scale / 100.0);
+            WindowBar.AddTo(_guide, !Studio.Settings.WindowsTitleBar, Studio.Settings.Scale / 100.0);
             _guide.Closed += (_, _) => _guide = null;
             _guide.Show(this);
         }
@@ -264,6 +285,7 @@ public sealed partial class MainWindow : Window, IShell
         if (PortWindow is null)
         {
             PortWindow = new(new PortTool(Studio), Studio.Settings.Scale / 100.0);
+            WindowBar.AddTo(PortWindow, !Studio.Settings.WindowsTitleBar, Studio.Settings.Scale / 100.0);
             PortWindow.Closed += (_, _) => PortWindow = null;
             PortWindow.Show(this);
         }
@@ -274,6 +296,7 @@ public sealed partial class MainWindow : Window, IShell
     {
         PlayWindow?.Close();
         PlayWindow = new PlayWindow(sessions, Studio.StopPoints, Studio.OpenPads(), Studio.Settings.Buttons);
+        WindowBar.AddTo(PlayWindow, !Studio.Settings.WindowsTitleBar);
         PlayWindow.Closed += (sender, _) => { if (PlayWindow == sender) PlayWindow = null; };
         PlayWindow.Show(this);
     }

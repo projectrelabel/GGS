@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:Ggs.App.Controls">
+  <!-- Minimise, maximise and close. All of the button can be clicked, up to the corner of the screen. What lights up is rounded. -->
+  <ControlTheme x:Key="{x:Type c:WindowButton}" TargetType="c:WindowButton">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent">
+          <Border Name="Lit" Margin="3 4" CornerRadius="8" />
+          <Path Name="Shape" Data="{TemplateBinding Shape}" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1" Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#Lit"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
+    <Style Selector="^:pressed /template/ Border#Lit"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+    <Style Selector="^:pointerover /template/ Path#Shape"><Setter Property="Stroke" Value="{DynamicResource TextBrush}" /></Style>
+    <!-- The same red in every theme, as in Windows. -->
+    <Style Selector="^.close:pointerover /template/ Border#Lit"><Setter Property="Background" Value="#C42B1C" /></Style>
+    <Style Selector="^.close:pressed /template/ Border#Lit"><Setter Property="Background" Value="#9C2116" /></Style>
+    <Style Selector="^.close:pointerover /template/ Path#Shape"><Setter Property="Stroke" Value="White" /></Style>
+  </ControlTheme>
+</ResourceDictionary>

@@ -15,6 +15,8 @@ public sealed class AppSettings
     public OwnColours Own { get; set; } = new();
     public bool Comfortable { get; set; }
     public bool ReduceMotion { get; set; }
+    /// <summary>Leave the top of each window to Windows, instead of drawing it in the theme.</summary>
+    public bool WindowsTitleBar { get; set; }
     /// <summary>Per cent, 100 to 200.</summary>
     public int Scale { get; set; } = 100;
     /// <summary>Look for a newer GGS at the start, and fetch it.</summary>

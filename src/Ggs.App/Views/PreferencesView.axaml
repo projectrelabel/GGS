@@ -26,6 +26,10 @@
             <ComboBox ItemsSource="{x:Static m:PreferencesDialog.StartNames}" SelectedIndex="{Binding StartIndex}" AutomationProperties.Name="Copy a theme's colours" />
           </StackPanel>
         </Border>
+        <StackPanel Spacing="4" IsVisible="{x:Static m:PreferencesDialog.CanChooseBar}">
+          <TextBlock Classes="muted" Text="Top of the window" />
+          <ComboBox Name="BarBox" ItemsSource="{x:Static m:PreferencesDialog.BarNames}" SelectedIndex="{Binding BarIndex}" AutomationProperties.Name="Top of the window" />
+        </StackPanel>
         <StackPanel Spacing="4">
           <TextBlock Classes="muted" Text="Size of everything" />
           <ComboBox ItemsSource="{x:Static m:PreferencesDialog.ScaleNames}" SelectedIndex="{Binding ScaleIndex}" AutomationProperties.Name="Size of everything" />

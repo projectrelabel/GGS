@@ -42,6 +42,7 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 - Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time. With **Save by itself as you work**, in Preferences, GGS saves two seconds after each change instead, and you can still undo.
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
 - Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it. A hardware limit that is passed still shows when its section is folded.
+- The top of each window has the colours of the theme. **Top of the window**, in Preferences, brings back the Windows title bar.
 - Preferences also has larger text, taller controls and less motion.
 - **Version history**, in the project menu, tells what every version of GGS brought.
 

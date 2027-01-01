@@ -165,6 +165,10 @@ public sealed partial class PreferencesDialog(Studio studio) : DialogModel("Pref
         OnPropertyChanged(string.Empty);
     }
 
+    public static IReadOnlyList<string> BarNames { get; } = ["In the theme's colours", "Windows title bar"];
+    public static bool CanChooseBar => Controls.WindowBar.IsPossible;
+    public int BarIndex { get => S.WindowsTitleBar ? 1 : 0; set { if (value >= 0) Set(() => S.WindowsTitleBar = value == 1); } }
+
     public bool Comfortable { get => S.Comfortable; set => Set(() => S.Comfortable = value); }
     /// <summary>Work that waits to be saved is saved as soon as this is turned on.</summary>
     public bool AutoSave { get => S.AutoSave; set { Set(() => S.AutoSave = value); if (value && studio.Save.CanExecute()) studio.Save.Execute(); } }

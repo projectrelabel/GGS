@@ -8,6 +8,12 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.9.2",
+        [
+            ("A top that matches", "The top of each window now has the colours of your theme, with its own minimise, maximise and close. The main window has one bar instead of two, which leaves more room for your game."),
+            ("Or as it was", "To have the Windows title bar back, go to Preferences, then \"Top of the window\"."),
+            ("Large text", "With large text, the panels could start a little scrolled, with their tops hidden. They no longer do."),
+        ]),
         new("0.9.1",
         [
             ("Everything fits the screen", "On a laptop, or with Windows set to 125% or 150%, GGS opened larger than the screen, and the bottom of \"What's new\" and other panels was out of reach. Windows now open no larger than the screen."),

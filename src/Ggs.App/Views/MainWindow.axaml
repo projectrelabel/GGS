@@ -8,7 +8,7 @@
       <Panel>
         <Grid Name="Desk" RowDefinitions="Auto,Auto,*">
           <!-- Header -->
-          <Grid Height="{DynamicResource HeaderHeight}" ColumnDefinitions="Auto,*,Auto" Margin="8 0">
+          <Grid Name="Header" Height="{DynamicResource HeaderHeight}" ColumnDefinitions="Auto,*,Auto" Margin="8 0" Background="Transparent">
             <Button Classes="quiet project" ToolTip.Tip="Project menu" AutomationProperties.Name="Project menu">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Classes="title" Name="ProjectTitle" Text="{Binding ProjectName}" MaxWidth="320" TextTrimming="CharacterEllipsis" />
@@ -35,7 +35,7 @@
               <Button Classes="icon quiet" Command="{Binding Undo}" ToolTip.Tip="{Binding Undo.Tip}" AutomationProperties.Name="Undo"><c:Icon Kind="Undo" /></Button>
               <Button Classes="icon quiet" Command="{Binding Redo}" ToolTip.Tip="{Binding Redo.Tip}" AutomationProperties.Name="Redo"><c:Icon Kind="Redo" /></Button>
               <TextBlock Name="ContextText" Classes="muted" Text="{Binding Context}" VerticalAlignment="Center" Margin="8 0 0 0" MaxWidth="260" TextTrimming="CharacterEllipsis" />
-              <TextBlock Classes="muted" Text="{Binding SavedText}" VerticalAlignment="Center" Margin="8 0 0 0" />
+              <TextBlock Name="SavedWords" Classes="muted" Text="{Binding SavedText}" VerticalAlignment="Center" Margin="8 0 0 0" />
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
               <Button Name="UpdateButton" Classes="outline" Command="{Binding Updates.RestartCommand}" IsVisible="{Binding Updates.IsReady}" ToolTip.Tip="It is installed when you close GGS, or now if you restart">
@@ -43,7 +43,7 @@
               </Button>
               <Button Name="SearchBox" Classes="search" Width="300" Command="{Binding Search}" AutomationProperties.Name="Search actions and rooms">
                 <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" Text="{Binding Search.KeyText}" />
+                  <TextBlock Name="SearchKey" DockPanel.Dock="Right" Text="{Binding Search.KeyText}" />
                   <TextBlock Name="SearchWords" Text="Search actions and rooms" />
                 </DockPanel>
               </Button>
@@ -77,6 +77,9 @@
           <Border Name="Ring" IsVisible="False" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="3" CornerRadius="8" />
         </Canvas>
         <u:OverlayDialogHost Name="Dialogs" />
+        <!-- Above the dialogs, so that the window can still be moved and closed. -->
+        <Border Name="Grip" Height="14" VerticalAlignment="Top" Background="Transparent" IsVisible="False" WindowDecorationProperties.ElementRole="TitleBar" />
+        <c:WindowButtons x:Name="WindowButtons" Height="{DynamicResource HeaderHeight}" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False" />
       </Panel>
     </LayoutTransformControl>
   </Panel>

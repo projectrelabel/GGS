@@ -97,6 +97,14 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.9.2: done
+
+- GGS draws the top of its main, play, guide and porting windows, in the theme. In the main window it is one bar with the header. The Windows title bar is a choice in Preferences.
+- Windows is told which parts are the title bar and the window buttons, which is what snapping and its choice of layouts need. Tests check what each place is.
+- Dragging, maximise, restore and close were tried in the real app on Linux with a window manager. There this is turned on only for the trial.
+- **Not tried** on a real Windows desktop: snapping, the choice of layouts over maximise, and the edges of a maximised window.
+- Panels that are pulled out keep the themed top that they had. Two or more in one pulled-out window have the Windows title bar.
+
 ## Version 0.9.1: done
 
 - Windows open no larger than the screen. Before, the main window was 1440 by 900 whatever the screen, so on a laptop, or with Windows at 125% or 150%, its lower part was out of reach.

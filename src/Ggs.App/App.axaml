@@ -10,6 +10,7 @@
         <MergeResourceInclude Source="avares://Ggs.App/Theme/Tokens.axaml" />
         <MergeResourceInclude Source="avares://Ggs.App/Theme/Icons.axaml" />
         <MergeResourceInclude Source="avares://Ggs.App/Theme/Libraries.axaml" />
+        <MergeResourceInclude Source="avares://Ggs.App/Theme/WindowBar.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
