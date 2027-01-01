@@ -107,7 +107,7 @@ Works, checked by tests that use the real window with mouse and keys:
 
 Limits: a project with folders does not open in GGS 0.14.0 or older. Things are put in folders from a menu, and cannot be dragged there.
 
-## Version 0.14.0: done
+## Version 0.14.0: released
 
 Works, checked by tests that use the real window with mouse and keys:
 - The top bar: Save, undo history, back and forward, a list behind the name of what is open, a count of all problems, more ways to play, recent projects and a help menu.
