@@ -8,6 +8,16 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.15.0",
+        [
+            ("Layers over the room", "Objects, Tiles, Collision and Reference are buttons above the room now, always in sight."),
+            ("Tools on one line", "In a small window, the tools that do not fit are under More, and no longer take two or three lines."),
+            ("Rules that fold", "In Events, the arrow on a rule folds it to one line that says what it does. \"Fold all\" does it for the whole event."),
+            ("Drag to put in order", "Drag a rule or an action by its dots. The up and down arrow keys move it too."),
+            ("Places by a click", "\"Show in the room\", beside a place in an event, shows where it is. Click another place to change it."),
+            ("Folders and a filter", "Put sprites, sets of tiles, events, music and sounds in folders: right-click one, or use the folder button. Long lists have a filter on top."),
+            ("Advice where it helps", "What the hardware box says about a room is shown in that room. Elsewhere it is one line."),
+        ]),
         new("0.14.0",
         [
             ("A more useful top bar", "Everything you need often is one click away: Save, back and forward, what is open, problems, Play and help. It makes space for itself in a narrow window, and nothing is cut off."),

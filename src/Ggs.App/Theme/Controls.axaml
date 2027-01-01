@@ -215,6 +215,7 @@
 
   <!-- Workbench -->
   <Style Selector="Border.bar"><Setter Property="Padding" Value="8 6" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="0 0 0 1" /></Style>
+  <Style Selector="Border.bar.pick"><Setter Property="Background" Value="{DynamicResource RaisedBrush}" /></Style>
   <Style Selector="Border.keys"><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="0 1 0 0" /></Style>
   <Style Selector="Border.canvas"><Setter Property="Background" Value="{DynamicResource CanvasBrush}" /><Setter Property="ClipToBounds" Value="True" /></Style>
   <Style Selector="Border.handle"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /><Setter Property="CornerRadius" Value="8" /></Style>
@@ -257,6 +258,9 @@
   <Style Selector="ListBoxItem:selected"><Setter Property="Foreground" Value="{DynamicResource OnChosenBrush}" /></Style>
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource ChosenFillBrush}" /></Style>
 
+  <!-- A short list as a row of choices -->
+  <Style Selector="ListBox.across"><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" /><Setter Property="ItemsPanel"><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></Setter></Style>
+  <Style Selector="Border.slim ListBox.across ListBoxItem"><Setter Property="Padding" Value="8 0" /></Style>
   <Style Selector="ListBox.cards ListBoxItem"><Setter Property="Padding" Value="6" /><Setter Property="Margin" Value="0 0 4 4" /></Style>
 
   <!-- A message inside a page -->
@@ -286,6 +290,7 @@
     <Setter Property="Background" Value="{DynamicResource RaisedBrush}" /><Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     <Setter Property="Padding" Value="{DynamicResource PanelPadding}" />
   </Style>
+  <Style Selector="Border.note.folded"><Setter Property="Padding" Value="8 4" /></Style>
   <Style Selector="ae|TextEditor">
     <Setter Property="FontFamily" Value="{DynamicResource CodeFont}" /><Setter Property="FontSize" Value="{DynamicResource CodeSize}" /><Setter Property="FontWeight" Value="Regular" />
     <Setter Property="Background" Value="{DynamicResource InputBrush}" /><Setter Property="Foreground" Value="{DynamicResource TextBrush}" />

@@ -58,6 +58,45 @@ public sealed class Places(Studio studio)
         }
     }
 
+    // ---- Folders
+
+    public const int LongestFolder = 24;
+    public string FolderOf(Place at) => !studio.IsOpen ? "" : at.Kind switch
+    {
+        "Sprite" => studio.Project.Sprites.GetValueOrDefault(at.Id)?.Folder,
+        "Set of tiles" => studio.Project.Tilesets.GetValueOrDefault(at.Id)?.Folder,
+        "Event" => studio.Project.Events.GetValueOrDefault(at.Id)?.Folder,
+        "Music" => studio.Project.Songs.GetValueOrDefault(at.Id)?.Folder,
+        "Sound" => studio.Project.Sounds.GetValueOrDefault(at.Id)?.Folder,
+        _ => null,
+    } ?? "";
+    private IEnumerable<Place> Of(string kind) => Enum.GetValues<Section>().SelectMany(s => In(s)).Select(p => p.Place).Where(p => p.Kind == kind);
+    public ImmutableArray<string> FoldersOf(string kind) => [.. Of(kind).Select(FolderOf).Where(f => f.Length > 0).Distinct().Order(StringComparer.CurrentCultureIgnoreCase)];
+
+    /// <param name="folder">Where it goes, or nothing to take it out of its folder.</param>
+    public void PutIn(Place at, string folder) { if (FolderOf(at) != folder) studio.Edit(folder.Length > 0 ? "Put it in a folder" : "Take it out of the folder", p => Put(p, at, folder)); }
+    public void RenameFolder(string kind, string from, string to)
+    {
+        if (from == to) return;
+        Place[] held = [.. Of(kind).Where(p => FolderOf(p) == from)];
+        studio.Edit(to.Length > 0 ? "Rename the folder" : "Take the folder away", p => held.Aggregate(p, (now, at) => Put(now, at, to)));
+    }
+
+    private static Project Put(Project p, Place at, string folder)
+    {
+        folder = folder.Trim();
+        if (folder.Length > LongestFolder) folder = folder[..LongestFolder].Trim();
+        return at.Kind switch
+        {
+            "Sprite" => p with { Sprites = p.Sprites.SetItem(at.Id, p.Sprites[at.Id] with { Folder = folder }) },
+            "Set of tiles" => p with { Tilesets = p.Tilesets.SetItem(at.Id, p.Tilesets[at.Id] with { Folder = folder }) },
+            "Event" => p with { Events = p.Events.SetItem(at.Id, p.Events[at.Id] with { Folder = folder }) },
+            "Music" => p with { Songs = p.Songs.SetItem(at.Id, p.Songs[at.Id] with { Folder = folder }) },
+            "Sound" => p with { Sounds = p.Sounds.SetItem(at.Id, p.Sounds[at.Id] with { Folder = folder }) },
+            _ => p,
+        };
+    }
+
     // ---- Back and forward
 
     private bool Exists(Place place) => place.Section == Section.Build || In(place.Section) is var all && (all.IsEmpty ? place.Id.Length == 0 : all.Any(a => a.Place == place));

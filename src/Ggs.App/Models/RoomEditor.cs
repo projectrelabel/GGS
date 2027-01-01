@@ -11,6 +11,10 @@ public enum Layer { Objects, Tiles, Collision, Reference }
 
 public enum Thing { None, Player, Exit, Object, Area }
 
+/// <summary>A question that a click on the room answers.</summary>
+/// <param name="Now">The answer until now.</param>
+public sealed record PlacePick(string Words, int Wide, int High, (int X, int Y) Now, Func<int, int, bool> Fits, Action<int, int> Chosen, Action Cancelled);
+
 /// <summary>What is chosen on the Objects layer, by its place in the room's list.</summary>
 public readonly record struct ObjectChoice(Thing Thing, int Index)
 {
@@ -46,7 +50,11 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     [ObservableProperty] public partial bool ShowGrid { get; set; } = true;
     /// <summary>In a room seen from the side: how far the player can jump from where the pointer is.</summary>
     [ObservableProperty] public partial bool ShowJumps { get; set; }
-    public bool ShowsJumps => ShowJumps && IsSideRoom && !PickingSpot;
+    /// <summary>The next click on the room answers this.</summary>
+    [ObservableProperty] public partial PlacePick? Pick { get; set; }
+    public bool IsPicking => PickingSpot || Pick is not null;
+    public string PickWords => Pick?.Words ?? "Click where the game should start. Esc stops this.";
+    public bool ShowsJumps => ShowJumps && IsSideRoom && !IsPicking;
     public bool IsSideRoom => HasRoom && Room.Side;
     public bool IsLongRoom => HasRoom && Room.IsLong;
     public int WidestRoom => Room.MostColumns(IsSideRoom);
@@ -61,7 +69,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public bool ShowObjects => Layer == Layer.Objects;
     public int LayerIndex { get => (int)Layer; set { if (value >= 0) Layer = (Layer)value; } }
 
-    public string Hint => PickingSpot ? "Click where the game should start. Esc stops this." : Layer switch
+    public string Hint => IsPicking ? "" : Layer switch
     {
         Layer.Objects when HasPath => "Drag the numbered places it walks to. It goes across first, then up or down, and then back to where it stands."
             + (Kind is { Moves: Movement.Guard } ? " When it sees the player it follows, and goes back when it has lost them." : ""),
@@ -81,7 +89,29 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     partial void OnShowGridChanged(bool value) => Redraw?.Invoke();
     partial void OnShowJumpsChanged(bool value) => Redraw?.Invoke();
     partial void OnChosenChanged(ObjectChoice value) { ChosenStop = -1; Tell(); studio.RefreshCommands(); Redraw?.Invoke(); }
-    partial void OnPickingSpotChanged(bool value) { OnPropertyChanged(nameof(Hint)); Redraw?.Invoke(); }
+    partial void OnPickingSpotChanged(bool value) { if (value) Pick = null; PickChanged(); }
+    partial void OnPickChanged(PlacePick? value) { if (value is not null) PickingSpot = false; PickChanged(); }
+    private void PickChanged()
+    {
+        foreach (string name in (string[])[nameof(Hint), nameof(IsPicking), nameof(PickWords)]) OnPropertyChanged(name);
+        Redraw?.Invoke();
+    }
+
+    /// <summary>The place under the cursor is the one.</summary>
+    public void PickAt(int x, int y)
+    {
+        if (Pick is not { } pick) { PlayFrom(x, y); return; }
+        (x, y) = (Math.Clamp(x, 0, Room.Width - pick.Wide), Math.Clamp(y, 0, Room.Height - pick.High));
+        if (!pick.Fits(x, y)) { studio.Shell.Notify("The player does not fit there. Click a place that is clear of walls and exits."); return; }
+        Pick = null;
+        pick.Chosen(x, y);
+    }
+    public void StopPicking()
+    {
+        var pick = Pick;
+        (PickingSpot, Pick) = (false, null);
+        pick?.Cancelled();
+    }
 
     private void Tell() => studio.Tell(() => OnPropertyChanged(string.Empty));
 
@@ -93,7 +123,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     {
         bool same = id == RoomId;
         RoomId = id;
-        if (!same) (Selection, Chosen, Pointer) = (null, ObjectChoice.None, null);
+        if (!same) (Selection, Chosen, Pointer, Pick) = (null, ObjectChoice.None, null, null);
         ShowMap = false;
         studio.Section = Section.Rooms;
         RefreshAll();

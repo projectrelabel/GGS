@@ -6,6 +6,7 @@
       <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
       <ScrollViewer>
         <StackPanel Spacing="16" DataContext="{Binding Rooms}">
+          <TextBlock Classes="body muted" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
           <StackPanel Spacing="8" IsVisible="{Binding ShowObjects}">
             <TextBlock Classes="title" Text="Add" />
             <ListBox Name="Adding" ItemsSource="{Binding AddableNames}" SelectedIndex="{Binding AddingIndex}" AutomationProperties.Name="Add" />
@@ -20,16 +21,6 @@
               <Button Classes="icon" Click="FlipDown" ToolTip.Tip="Flip down (Y)" AutomationProperties.Name="Flip down"><c:Icon Kind="FlipY" /></Button>
             </StackPanel>
             <v:GroupsView IsVisible="{Binding IsTiles}" />
-          </StackPanel>
-          <StackPanel Spacing="8">
-            <TextBlock Classes="title" Text="Layers" />
-            <ListBox Name="Layers" SelectedIndex="{Binding LayerIndex}" AutomationProperties.Name="Layers">
-              <ListBoxItem c:Mark.Icon="Box">Objects</ListBoxItem>
-              <ListBoxItem c:Mark.Icon="Grid">Tiles</ListBoxItem>
-              <ListBoxItem c:Mark.Icon="Collision">Collision</ListBoxItem>
-              <ListBoxItem c:Mark.Icon="Image">Reference image</ListBoxItem>
-            </ListBox>
-            <TextBlock Classes="body muted" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
           </StackPanel>
         </StackPanel>
       </ScrollViewer>

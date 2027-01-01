@@ -21,6 +21,7 @@ public sealed class BudgetPanel : UserControl
     private readonly Fold _fold;
     private readonly ScrollViewer _scroll = new() { Margin = new(0, 0, -12, 0) };
     private Studio? _studio;
+    private string? _room;
 
     public BudgetPanel()
     {
@@ -45,11 +46,12 @@ public sealed class BudgetPanel : UserControl
         Show();
     }
 
-    private void OnChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName is nameof(Studio.ColourBudget) or nameof(Studio.Section) or nameof(Studio.Budget) or nameof(Studio.CannotMeasure)) Show(); }
+    private void OnChanged(object? sender, PropertyChangedEventArgs e) { if (string.IsNullOrEmpty(e.PropertyName) && _studio?.Rooms.RoomId != _room || e.PropertyName is nameof(Studio.ColourBudget) or nameof(Studio.Section) or nameof(Studio.Budget) or nameof(Studio.CannotMeasure)) Show(); }
 
     private void Show()
     {
         bool build = _studio?.IsBuild == true;
+        _room = _studio?.Rooms.RoomId;
         // Each page keeps its own folding: the build page starts open.
         if (_fold.Key != (build ? "budget" : "budget-all")) { (_fold.Key, _fold.StartsFolded) = (build ? "budget" : "budget-all", !build); }
         _lines.Children.Clear();
@@ -63,7 +65,8 @@ public sealed class BudgetPanel : UserControl
             : over > 0 ? $"Hardware: {over} over the limit" : tight.Length > 0 ? $"Hardware: {tight.Length} near the limit" : "Hardware: all within limits";
         if (_studio.Budget.IsEmpty) { _lines.Children.Add(new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = _studio.CannotMeasure ? "Fix the problems in the project to measure it." : "Measuring" }); return; }
         // What needs care is said even when the rest is folded away.
-        if (!_fold.IsOpen) { foreach (var line in tight) _alerts.Children.Add(Row(line)); return; }
+        // Advice comes where it can be followed. Elsewhere the one line has to do.
+        if (!_fold.IsOpen) { foreach (var line in tight.Where(l => IsFixedHere(_studio, l))) _alerts.Children.Add(Row(line)); return; }
         // The build page has room for everything. Elsewhere, what is fine and rarely matters stays out of the way.
         foreach (var line in _studio.Budget)
             if (_studio.IsBuild || line.Level != BudgetLevel.Fine || line.Name is not ("Sprites in a room" or "Work RAM")) _lines.Children.Add(Row(line));
@@ -73,7 +76,16 @@ public sealed class BudgetPanel : UserControl
     /// <summary>Over its limit, or close enough to it that there is something to do about it.</summary>
     private static bool NeedsCare(BudgetLine line) => line.Level == BudgetLevel.Over || line.Level == BudgetLevel.Close && line.Advice is not null;
 
-    private static StackPanel Row(BudgetLine line)
+    private static bool IsFixedHere(Studio studio, BudgetLine line) => studio.Section switch
+    {
+        Section.Rooms => line.Room is not null && line.Room == studio.Rooms.RoomId,
+        Section.Sprites => line.Name is "Background tiles" or "Sprite tiles",
+        Section.Code => line.Name == "Work RAM",
+        Section.Build => true,
+        _ => false,
+    };
+
+    private StackPanel Row(BudgetLine line)
     {
         string? state = line.Level switch { BudgetLevel.Over => "error", BudgetLevel.Close when line.Advice is not null => "warning", _ => null };
         var text = new TextBlock { Classes = { "number" }, Text = line.Text };
@@ -86,6 +98,12 @@ public sealed class BudgetPanel : UserControl
         AutomationProperties.SetName(bar, $"{line.Name}, {line.Text}");
         var row = new StackPanel { Spacing = 4, Children = { new DockPanel { Children = { text, name } }, bar } };
         if (line.Advice is not null) row.Children.Add(new TextBlock { Classes = { "body" }, TextWrapping = TextWrapping.Wrap, Text = line.Advice });
+        if (_studio is { } studio && line.Advice is not null && line.Room is { } room && studio.IsOpen && studio.Project.Rooms.TryGetValue(room, out var there) && !(studio.IsRooms && studio.Rooms.RoomId == room))
+        {
+            var go = new Button { Content = $"Open {there.Name}", Classes = { "link" }, HorizontalAlignment = HorizontalAlignment.Left };
+            go.Click += (_, _) => studio.Rooms.Open(room);
+            row.Children.Add(go);
+        }
         return row;
     }
 }

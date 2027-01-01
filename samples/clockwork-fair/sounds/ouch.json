@@ -8,5 +8,6 @@
     "from": 64,
     "to": 50,
     "fade": 8
-  }
+  },
+  "folder": "The player"
 }

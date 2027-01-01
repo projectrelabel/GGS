@@ -735,7 +735,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         if (oldValue == Section.Code) _ = Code.WriteAsync();
         if (newValue == Section.Code) Code.Load();
         if (oldValue == Section.Music) Music.Stop();
-        Rooms.PickingSpot = false;
+        (Rooms.PickingSpot, Rooms.Pick) = (false, null);
         RefreshSection();
         RefreshCommands();
     }

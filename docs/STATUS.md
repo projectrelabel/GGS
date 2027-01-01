@@ -96,7 +96,18 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
-## Version 0.14.0: done, not released
+## Version 0.15.0: done, not released
+
+Works, checked by tests that use the real window with mouse and keys:
+- Layers above the room, and tools on one line with the rest under More, at four window sizes and scales.
+- Rules fold to one line. Rules and actions are dragged, or moved with the arrow keys.
+- A place in an event is chosen by a click in its room, in one undo step.
+- Folders and a filter for sprites, sets of tiles, events, music and sounds. A folder is kept as `folder` in the file of each thing in it.
+- Advice about the hardware shows where it can be followed.
+
+Limits: a project with folders does not open in GGS 0.14.0 or older. Things are put in folders from a menu, and cannot be dragged there.
+
+## Version 0.14.0: done
 
 Works, checked by tests that use the real window with mouse and keys:
 - The top bar: Save, undo history, back and forward, a list behind the name of what is open, a count of all problems, more ways to play, recent projects and a help menu.

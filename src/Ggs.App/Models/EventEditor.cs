@@ -43,7 +43,7 @@ public sealed class EventEditor(Studio studio) : ObservableObject
         studio.Section = Section.Events;
         Refresh();
         studio.Touch();
-        if (rule >= 0) Pointed?.Invoke(rule);
+        if (rule >= 0) { Fold(rule, false); Pointed?.Invoke(rule); }
     }
     /// <summary>A rule to show, wherever the page was scrolled to.</summary>
     public event Action<int>? Pointed;
@@ -282,6 +282,54 @@ public sealed class EventEditor(Studio studio) : ObservableObject
         else EditRule(role == PartRole.If ? "Remove the condition" : "Remove the action", rule, r => WithParts(r, role, Parts(r, role).RemoveAt(index)));
     }
 
+    public void MoveRule(int from, int to)
+    {
+        if (Sheet is null || from == to || to < 0 || to >= Sheet.Rules.Length) return;
+        Edit("Move the rule", s => s with { Rules = s.Rules.RemoveAt(from).Insert(to, s.Rules[from]) });
+    }
+
+    // ---- Rules that are folded to one line. A rule cannot be edited while it is, so it stays the same object.
+
+    private readonly HashSet<EventRule> _folded = new(ReferenceEqualityComparer.Instance);
+    public bool IsFolded(EventRule rule) => _folded.Contains(rule);
+    public bool AllFolded => Sheet is { Rules.IsEmpty: false } s && s.Rules.All(IsFolded);
+    public void Fold(int rule, bool folded)
+    {
+        if (Sheet is null || rule < 0 || rule >= Sheet.Rules.Length) return;
+        if (folded ? _folded.Add(Sheet.Rules[rule]) : _folded.Remove(Sheet.Rules[rule])) Changed?.Invoke();
+    }
+    public void FoldAll(bool folded)
+    {
+        if (Sheet is null) return;
+        foreach (var rule in Sheet.Rules) if (folded) _folded.Add(rule); else _folded.Remove(rule);
+        Changed?.Invoke();
+    }
+
+    // ---- Places, chosen by a click in the room
+
+    public static bool HasPlace(EventPart part) => EventCatalogue.Find(part.Is) is { } kind && kind.Fields.Any(f => f.Name == "x") && kind.Fields.Any(f => f.Name == "y");
+
+    /// <summary>Opens the room that a line is about, and comes back when a place in it was clicked.</summary>
+    public void PickPlace(int rule, PartRole role, int index)
+    {
+        if (Sheet is not { } sheet || SheetId is not { } id) return;
+        var part = Parts(sheet.Rules[rule], role)[index];
+        string room = part.Is == "go-to" ? part["room"] : sheet.Room ?? studio.Rooms.RoomId;
+        if (!studio.Project.Rooms.TryGetValue(room, out var there)) { studio.Shell.Notify("Choose the room first."); return; }
+        int size = part.Is is "set-tile" or "look-at" ? 1 : 2; // everything that walks is two tiles wide
+        string what = part.Is switch { "set-tile" => "the tile to change", "look-at" => "where to look", "go-to" => "where the player arrives", "walk-player" => "where the player walks to", _ => $"where \"{part["object"]}\" goes" };
+        studio.Rooms.Open(room);
+        studio.Rooms.Pick = new($"Click {what} in \"{there.Name}\". Esc goes back without a change.", size, size, (part.Number("x"), part.Number("y")),
+            (x, y) => part.Is != "go-to" || ProjectEdit.CanStand(studio.Project, room, x, y),
+            (x, y) =>
+            {
+                Open(id, rule);
+                if (Sheet is not { } now || rule >= now.Rules.Length || Parts(now.Rules[rule], role) is var parts && (index >= parts.Length || parts[index].Is != part.Is)) return;
+                EditRule("Choose a place", rule, r => WithParts(r, role, Parts(r, role).SetItem(index, Parts(r, role)[index].With("x", x.ToString(CultureInfo.InvariantCulture)).With("y", y.ToString(CultureInfo.InvariantCulture)))));
+            },
+            () => Open(id, rule));
+    }
+
     public void MovePart(int rule, PartRole role, int index, int by) => EditRule("Reorder", rule, r =>
     {
         var parts = Parts(r, role);
@@ -384,34 +432,38 @@ public sealed class EventEditor(Studio studio) : ObservableObject
     {
         get
         {
-            if (Sheet is not { } sheet) return "";
-            string Say(EventPart p) => EventCatalogue.Describe(studio.Project, p);
-            return string.Join("\n\n", sheet.Rules.Select(r =>
-                $"When {Say(r.When)}{(r.If.IsEmpty ? "" : $", if {string.Join(" and ", r.If.Select(Say))}")}, " + (r.Then.IsEmpty ? "nothing happens yet." : Steps(r.Then))));
+            return Sheet is { } sheet ? string.Join("\n\n", sheet.Rules.Select(Read)) : "";
+        }
+    }
 
-            // Each answer begins a sentence of its own.
-            string Steps(ImmutableArray<EventPart> then)
+    /// <summary>One rule as a sentence.</summary>
+    public string Read(EventRule r)
+    {
+        string Say(EventPart p) => EventCatalogue.Describe(studio.Project, p);
+        return $"When {Say(r.When)}{(r.If.IsEmpty ? "" : $", if {string.Join(" and ", r.If.Select(Say))}")}, " + (r.Then.IsEmpty ? "nothing happens yet." : Steps(r.Then));
+
+        // Each answer begins a sentence of its own.
+        string Steps(ImmutableArray<EventPart> then)
+        {
+            var text = new System.Text.StringBuilder();
+            bool first = true;
+            for (int i = 0; i < then.Length; i++)
             {
-                var text = new System.Text.StringBuilder();
-                bool first = true;
-                for (int i = 0; i < then.Length; i++)
+                var p = then[i];
+                if (EventCatalogue.IsDivider(p))
                 {
-                    var p = then[i];
-                    if (EventCatalogue.IsDivider(p))
-                    {
-                        int ask = EventCatalogue.QuestionFor(then, i);
-                        var answers = ask < 0 ? [] : EventCatalogue.Answers(then[ask]);
-                        text.Append(p.Is == EventCatalogue.AfterAnswer ? "\nWhatever the answer, " : $"\nIf the answer is \"{(p.Number("answer") is > 0 and var n && n <= answers.Length ? answers[n - 1] : "?")}\", ");
-                        if (i + 1 == then.Length || EventCatalogue.IsDivider(then[i + 1])) text.Append("nothing more happens.");
-                        first = true;
-                        continue;
-                    }
-                    text.Append(first ? "" : ", then ").Append(Say(p));
-                    first = false;
-                    if (i + 1 == then.Length || EventCatalogue.IsDivider(then[i + 1])) text.Append(p.Is == "say" && p["who"].Length == 0 ? "" : ".");
+                    int ask = EventCatalogue.QuestionFor(then, i);
+                    var answers = ask < 0 ? [] : EventCatalogue.Answers(then[ask]);
+                    text.Append(p.Is == EventCatalogue.AfterAnswer ? "\nWhatever the answer, " : $"\nIf the answer is \"{(p.Number("answer") is > 0 and var n && n <= answers.Length ? answers[n - 1] : "?")}\", ");
+                    if (i + 1 == then.Length || EventCatalogue.IsDivider(then[i + 1])) text.Append("nothing more happens.");
+                    first = true;
+                    continue;
                 }
-                return text.ToString();
+                text.Append(first ? "" : ", then ").Append(Say(p));
+                first = false;
+                if (i + 1 == then.Length || EventCatalogue.IsDivider(then[i + 1])) text.Append(p.Is == "say" && p["who"].Length == 0 ? "" : ".");
             }
+            return text.ToString();
         }
     }
 

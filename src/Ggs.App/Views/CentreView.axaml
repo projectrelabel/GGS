@@ -7,25 +7,36 @@
       <Panel DockPanel.Dock="Bottom" />
       <Panel DataContext="{Binding Rooms}">
         <DockPanel IsVisible="{Binding !ShowMap}">
+          <Border Name="LayerBar" DockPanel.Dock="Top" Classes="bar">
+            <ListBox Name="Layers" Classes="across" SelectedIndex="{Binding LayerIndex}" AutomationProperties.Name="Layers">
+              <ListBoxItem c:Mark.Icon="Box" ToolTip.Tip="People, things, doors and areas">Objects</ListBoxItem>
+              <ListBoxItem c:Mark.Icon="Grid" ToolTip.Tip="What the room looks like">Tiles</ListBoxItem>
+              <ListBoxItem c:Mark.Icon="Collision" ToolTip.Tip="Where the player cannot walk">Collision</ListBoxItem>
+              <ListBoxItem c:Mark.Icon="Image" ToolTip.Tip="A picture to draw over">Reference</ListBoxItem>
+            </ListBox>
+          </Border>
           <Border Name="Tools" DockPanel.Dock="Top" Classes="bar">
-            <c:SpreadPanel>
-              <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4">
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsSelect}" ToolTip.Tip="Select an area to copy (S)" c:Mark.Icon="Select">Select</RadioButton>
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsPaint}" ToolTip.Tip="Paint tiles (B). Alt+click picks up a tile." c:Mark.Icon="Paint">Paint</RadioButton>
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsFill}" ToolTip.Tip="Fill joined tiles (G)" c:Mark.Icon="Fill">Fill</RadioButton>
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsRectangle}" ToolTip.Tip="Draw a rectangle (R)" c:Mark.Icon="Rectangle">Rectangle</RadioButton>
-                <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsErase}" ToolTip.Tip="Put back the first tile (E)" c:Mark.Icon="Erase">Erase</RadioButton>
-                <ToggleButton Classes="quiet" IsChecked="{Binding IsCollision}" ToolTip.Tip="Show and paint where the player cannot walk" c:Mark.Icon="Collision">Collision</ToggleButton>
-              </WrapPanel>
-              <WrapPanel Name="ViewTools" Orientation="Horizontal" ItemSpacing="4" LineSpacing="4">
-                <ToggleButton Classes="outline" IsChecked="{Binding ReferenceVisible}" IsVisible="{Binding HasReference}" Content="{Binding ReferenceButton}" Margin="0 0 8 0" />
-                <ToggleButton Name="JumpsButton" Classes="quiet" IsChecked="{Binding ShowJumps}" IsVisible="{Binding IsSideRoom}" ToolTip.Tip="Show where the player can jump to from where you point (J)" c:Mark.Icon="Jump">Jumps</ToggleButton>
-                <ToggleButton Classes="icon quiet" IsChecked="{Binding ShowGrid}" ToolTip.Tip="Grid" AutomationProperties.Name="Grid"><c:Icon Kind="Grid" /></ToggleButton>
-                <Button Classes="icon quiet" Click="ZoomOut" ToolTip.Tip="Zoom out (-)" AutomationProperties.Name="Zoom out"><c:Icon Kind="ZoomOut" /></Button>
-                <Button Classes="quiet" Click="ZoomFit" ToolTip.Tip="Fit the room (0)" MinWidth="58"><TextBlock Classes="number" Text="{Binding #Canvas.ZoomText}" /></Button>
-                <Button Classes="icon quiet" Click="ZoomIn" ToolTip.Tip="Zoom in (+)" AutomationProperties.Name="Zoom in"><c:Icon Kind="ZoomIn" /></Button>
-              </WrapPanel>
-            </c:SpreadPanel>
+            <c:ToolRow>
+              <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsSelect}" ToolTip.Tip="Select an area to copy (S)" c:Mark.Icon="Select">Select</RadioButton>
+              <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsPaint}" ToolTip.Tip="Paint tiles (B). Alt+click picks up a tile." c:Mark.Icon="Paint">Paint</RadioButton>
+              <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsFill}" ToolTip.Tip="Fill joined tiles (G)" c:Mark.Icon="Fill">Fill</RadioButton>
+              <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsRectangle}" ToolTip.Tip="Draw a rectangle (R)" c:Mark.Icon="Rectangle">Rectangle</RadioButton>
+              <RadioButton Classes="tool" GroupName="Tool" IsChecked="{Binding IsErase}" ToolTip.Tip="Put back the first tile (E)" c:Mark.Icon="Erase">Erase</RadioButton>
+              <ToggleButton Name="ReferenceButton" c:ToolRow.AtEnd="True" Classes="outline" IsChecked="{Binding ReferenceVisible}" IsVisible="{Binding HasReference}" Content="{Binding ReferenceButton}" Margin="0 0 8 0" />
+              <ToggleButton Name="JumpsButton" c:ToolRow.AtEnd="True" Classes="quiet" IsChecked="{Binding ShowJumps}" IsVisible="{Binding IsSideRoom}" ToolTip.Tip="Show where the player can jump to from where you point (J)" c:Mark.Icon="Jump">Jumps</ToggleButton>
+              <ToggleButton c:ToolRow.AtEnd="True" Classes="icon quiet" IsChecked="{Binding ShowGrid}" ToolTip.Tip="Grid" AutomationProperties.Name="Grid"><c:Icon Kind="Grid" /></ToggleButton>
+              <StackPanel c:ToolRow.AtEnd="True" Orientation="Horizontal" Spacing="4">
+              <Button Classes="icon quiet" Click="ZoomOut" ToolTip.Tip="Zoom out (-)" AutomationProperties.Name="Zoom out"><c:Icon Kind="ZoomOut" /></Button>
+              <Button Classes="quiet" Click="ZoomFit" ToolTip.Tip="Fit the room (0)" AutomationProperties.Name="Fit the room" MinWidth="58"><TextBlock Classes="number" Text="{Binding #Canvas.ZoomText}" /></Button>
+              <Button Classes="icon quiet" Click="ZoomIn" ToolTip.Tip="Zoom in (+)" AutomationProperties.Name="Zoom in"><c:Icon Kind="ZoomIn" /></Button>
+              </StackPanel>
+            </c:ToolRow>
+          </Border>
+          <Border Name="PickBar" DockPanel.Dock="Top" Classes="bar pick" IsVisible="{Binding IsPicking}">
+            <DockPanel>
+              <Button Name="StopButton" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8 0 0 0" Click="StopPicking">Cancel</Button>
+              <TextBlock Classes="body" VerticalAlignment="Center" Margin="4 0" TextWrapping="Wrap" Text="{Binding PickWords}" />
+            </DockPanel>
           </Border>
           <c:LevelStrip x:Name="Strip" DockPanel.Dock="Bottom" IsVisible="{Binding IsLongRoom}" AutomationProperties.Name="The whole level" ToolTip.Tip="Click or drag to go to another part of the level" />
           <Border Classes="canvas">

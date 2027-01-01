@@ -27,7 +27,7 @@ The name you give the project is also put on the title screen, if the game has o
 2. Press **Play**, or F5. The first time, GGS asks to download the free C compiler it needs. Choose **Download SDCC**, then press **Play** again.
 3. Walk with the arrow keys. The room has a door on the right. Close the play window.
 4. Choose **Add a room** in the room map at the bottom. The new room opens for editing, with walls round it.
-5. Under **Layers** on the left, choose **Objects**. Under **Add**, choose **Crate**, then click the floor. That crate can be pushed.
+5. Above the room, choose **Objects**. Under **Add**, choose **Crate**, then click the floor. That crate can be pushed.
 6. Under **Add**, choose **Area**, and drag a box of 2 by 2 tiles on the floor. With the area still chosen, type a name such as Plate on the right.
 7. Click the crate, then choose **Make an event for it** on the right. It reads: when the crate moves onto the plate, say something. Type the words you want.
 8. Go back to **Rooms** and choose **Play from this room**, or press F6. Push the crate onto the plate.
@@ -71,7 +71,7 @@ The first time a new version opens, it says what changed. **What's new**, in the
 
 ## Rooms
 
-Choose **Tiles** under Layers to paint. The tools are Select, Paint, Fill, Rectangle and Erase, with the keys S, B, G, R and E. Alt+click picks up the tile under the pointer. X and Y flip the tile you paint with.
+The buttons above the room are its layers: **Objects**, **Tiles**, **Collision** and **Reference**. Choose **Tiles** to paint. The tools are Select, Paint, Fill, Rectangle and Erase, with the keys S, B, G, R and E. In a small window, the tools that do not fit are under **More**. Alt+click picks up the tile under the pointer. X and Y flip the tile you paint with.
 
 A **group** is several tiles that belong together, such as a tree or a house. Choose Select, drag over the tiles in the room, and choose **Keep as a group** at the left. From then on, choose it under Groups and click in the room to place the whole. Groups belong to the set of tiles, so every room with that set has them. Changing or deleting a group leaves the rooms as they are.
 
@@ -132,7 +132,7 @@ A room seen from the side can be up to 240 tiles wide, which is twelve screens o
 
 ## Enemies, coins, keys and doors
 
-Choose **Objects** under Layers, then **New kind of object**. Pick one, then click the floor to place as many as you like:
+Choose **Objects** above the room, then **New kind of object**. Pick one, then click the floor to place as many as you like:
 
 - **Enemy** wanders about and takes one health when it touches the player.
 - **Coin** is picked up and counted.
@@ -212,6 +212,12 @@ Words are drawn over ornaments and the frame. GGS tells you when large letters c
 
 A chapter screen shows when an event does **Show a chapter screen**. **Make an event that shows it** writes that event for you, in the room you had open. Afterwards the game goes on where it was.
 
+## Folders and long lists
+
+Sprites, sets of tiles, events, music and sounds can be put in folders. Right-click one in its list, or use the folder button over the list, and choose **New folder** or one that is there. Click a folder to fold it away. Right-click it to rename it, or to take it away and keep what is in it. Folders are only for you: they change nothing in the game.
+
+A long list has a filter on top. Type part of a name, or the name of a folder. Esc shows everything again.
+
 ## Sprites and tiles
 
 Draw with the pencil, line, rectangle and fill tools. Colour 0 is see-through in sprites.
@@ -272,6 +278,10 @@ A variable is a number from 0 to 255 that the game remembers. Use one for things
 **Ready-made event** adds one that works at once to the room that is open in Rooms: a sign, someone to talk to, something hidden, a shop, a switch or a fight that opens a gate, a place to heal or to save, the end of the game, and more. It brings the areas, objects and variables it needs. A line at the top says what was added, so you can drag it to the right place in Rooms. Then change the words, or anything else.
 
 ### Scenes
+
+The arrow at the right of a rule folds it to one line that says what it does. **Fold all** does it for every rule. Drag a rule or an action by its dots to put it somewhere else, or choose the dots and press the up and down arrows.
+
+Where an action needs a place, **Show in the room** opens the room and shows it. Click another place to change it, or press Esc to go back.
 
 These actions make a short scene. The player cannot move until the event ends.
 
@@ -343,7 +353,7 @@ The panel on the right lists what the engine can do. **Names, as C** lists the n
 
 **Measure every room**, under Build, shows how fast each room is. The console has a fixed time for each frame, and GGS plays every room for a few seconds to see how much of it the game uses. A room near 100% still keeps up. Above that, everything in it slows down. Fewer enemies near each other help the most. GGS only walks to and fro and presses buttons, so a fight that it never gets into can take longer. **Look inside**, in the play window, shows the same while you play.
 
-The **Hardware budget** shows how much of the console the game uses. It warns you before something no longer fits, and says which room or sprite to change. While all is well it is one line, at the bottom right. Click it to see everything. Under Build it is always open.
+The **Hardware budget** shows how much of the console the game uses. It warns you before something no longer fits, and says which room or sprite to change. It is one line, at the bottom right, unless something can be done about it where you are: a full room shows its advice in that room. Click it to see everything. Under Build it is always open.
 
 The limit people meet first is sprites on a line: eight, each 8 pixels wide. The player and every object use two. So the player and three crates can stand in one row, and a fourth thing makes something flicker. Crates are an exception: in a room where that could happen, those that rest are drawn with the background, so only the ones that move count. That does not work in rooms seen from the side, or where the floor has colours that the sprites do not have and the crate is see-through there. Counts on screen are sprites too, in the top rows of the picture.
 

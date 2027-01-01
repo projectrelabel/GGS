@@ -8,6 +8,8 @@ public enum BudgetLevel { Fine, Close, Over }
 /// <param name="Advice">What to do about it, when it is close or over.</param>
 public sealed record BudgetLine(string Name, int Used, int Limit, string Text, string? Advice = null)
 {
+    /// <summary>The room that it is about, or null for the whole game.</summary>
+    public string? Room { get; init; }
     public BudgetLevel Level => Used > Limit ? BudgetLevel.Over : Used * 100 >= Limit * 85 ? BudgetLevel.Close : BudgetLevel.Fine;
     public double Share => Limit == 0 ? 0 : Math.Clamp((double)Used / Limit, 0, 1);
 }
@@ -23,9 +25,9 @@ public static class Budget
     {
         var data = GameData.Convert(project, target, measureOnly: true);
         var lines = ImmutableArray.CreateBuilder<BudgetLine>();
-        void Add(string name, int used, int limit, string text, Func<string> advice)
+        void Add(string name, int used, int limit, string text, Func<string> advice, string? room = null)
         {
-            var line = new BudgetLine(name, used, limit, text);
+            var line = new BudgetLine(name, used, limit, text) { Room = room };
             lines.Add(line.Level == BudgetLevel.Fine ? line : line with { Advice = advice() });
         }
 
@@ -38,12 +40,12 @@ public static class Budget
             return $"Only the sprites of one room have to fit at once, and {(project.Rooms.ContainsKey(full) ? GameData.RoomName(project, full) : "a screen")} needs the most. There \"{id}\" has the most frames, {frames}, and each takes 4 tiles. Take out some steps, or move some kinds of object to another room.";
         });
 
-        var (line, where) = project.Rooms.Values.Select(r => (Sprites: SpritesOnALine(project, r, target, rests: data.Rests, likely: true), Room: r)).MaxBy(x => x.Sprites);
+        var (line, where, whereId) = project.Rooms.Select(r => (Sprites: SpritesOnALine(project, r.Value, target, rests: data.Rests, likely: true), Room: r.Value, r.Key)).MaxBy(x => x.Sprites);
         Add("Sprites on a line", line, HardwareProfile.SpritesPerLine, $"{line} of {HardwareProfile.SpritesPerLine}", () => line > HardwareProfile.SpritesPerLine
             ? $"In \"{where.Name}\", {line / 2} things{(project.Hud.Length > 0 ? ", with the counts on screen," : "")} could end up side by side, and only {HardwareProfile.SpritesPerLine / 2} can be drawn at once. The game would take turns, so they would flicker. Take out {(line - HardwareProfile.SpritesPerLine) / 2}, or keep them apart with walls and doors to other rooms."
-            : $"\"{where.Name}\" is as full as it can be: one more thing in the same row would make them flicker.");
-        var (sprites, fullest) = project.Rooms.Values.Select(r => (2 * ((r.IsLong ? Math.Min(Validator.ObjectsPerRoom, Room.Crowd(r).Count) : r.Objects.Length) + 1) + GameData.HudTiles(project) / 2, r)).MaxBy(x => x.Item1);
-        Add("Sprites in a room", sprites, HardwareProfile.Sprites, $"{sprites} of {HardwareProfile.Sprites}", () => $"\"{fullest.Name}\" has the most objects. {(fullest.IsLong ? "Move some of them further apart." : "Move some to another room.")}");
+            : $"\"{where.Name}\" is as full as it can be: one more thing in the same row would make them flicker.", whereId);
+        var (sprites, fullest, fullestId) = project.Rooms.Select(x => (r: x.Value, x.Key)).Select(x => (2 * ((x.r.IsLong ? Math.Min(Validator.ObjectsPerRoom, Room.Crowd(x.r).Count) : x.r.Objects.Length) + 1) + GameData.HudTiles(project) / 2, x.r, x.Key)).MaxBy(x => x.Item1);
+        Add("Sprites in a room", sprites, HardwareProfile.Sprites, $"{sprites} of {HardwareProfile.Sprites}", () => $"\"{fullest.Name}\" has the most objects. {(fullest.IsLong ? "Move some of them further apart." : "Move some to another room.")}", fullestId);
 
         // Events and scripts share the banks. How much they take is known from the last build.
         int banks = Math.Max(data.Banks.Banks.Count, BankAllocator.Place(data.Banks, last?.Code ?? []).Values.Select(p => p.Bank - HardwareProfile.FirstDataBank + 1).DefaultIfEmpty(0).Max());

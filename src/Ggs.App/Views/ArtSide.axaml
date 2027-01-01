@@ -3,16 +3,16 @@
              x:Class="Ggs.App.Views.ArtSide" x:DataType="m:Studio">
   <DockPanel Margin="{DynamicResource PanelPadding}">
     <v:StatusLine DockPanel.Dock="Bottom" Margin="0 12 0 0" />
-    <ScrollViewer>
-      <StackPanel Spacing="16" DataContext="{Binding Art}">
+    <ScrollViewer Margin="0 0 -12 0">
+      <StackPanel Spacing="16" Margin="0 0 12 0" DataContext="{Binding Art}">
         <StackPanel Spacing="8">
           <TextBlock Classes="title" Text="Sprites" />
-          <ListBox Name="Sprites" ItemsSource="{Binding SpriteNames}" SelectedIndex="{Binding SpriteIndex}" AutomationProperties.Name="Sprites" />
+          <c:PlaceList Name="Sprites" DataContext="{Binding Studio}" Section="Sprites" Kind="Sprite" Title="Sprites" />
           <Button HorizontalAlignment="Stretch" Click="NewSprite" c:Mark.Icon="Plus">New sprite</Button>
         </StackPanel>
         <StackPanel Spacing="8">
           <TextBlock Classes="title" Text="Sets of tiles" />
-          <ListBox Name="Sets" ItemsSource="{Binding SetNames}" SelectedIndex="{Binding SetIndex}" AutomationProperties.Name="Sets of tiles" />
+          <c:PlaceList Name="Sets" DataContext="{Binding Studio}" Section="Sprites" Kind="Set of tiles" Title="Sets of tiles" />
           <Button HorizontalAlignment="Stretch" Click="NewSet" c:Mark.Icon="Plus">New set</Button>
         </StackPanel>
         <Button HorizontalAlignment="Stretch" Click="Import" c:Mark.Icon="Import">Import a picture</Button>

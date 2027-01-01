@@ -9,7 +9,7 @@ public sealed partial class ArtView : UserControl
     public ArtView() 
     {
         InitializeComponent();
-        SizeChanged += (_, e) => Tools.Classes.Set("slim", e.NewSize.Width < 780);
+        SizeChanged += (_, e) => Tools.Classes.Set("slim", e.NewSize.Width < 660);
     }
     private ArtEditor Art => ((Studio)DataContext!).Art;
 

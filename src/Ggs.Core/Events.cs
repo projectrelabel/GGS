@@ -24,7 +24,11 @@ public sealed record EventPart(string Is, ImmutableSortedDictionary<string, stri
 public sealed record EventRule(EventPart When, ImmutableArray<EventPart> If, ImmutableArray<EventPart> Then);
 
 /// <param name="Room">The room these rules belong to, or null for every room.</param>
-public sealed record EventSheet(string Name, string? Room, ImmutableArray<EventRule> Rules);
+public sealed record EventSheet(string Name, string? Room, ImmutableArray<EventRule> Rules)
+{
+    /// <summary>The folder it is kept in, in the lists of the editor. Empty for none. The game does not use it.</summary>
+    public string Folder { get; init; } = "";
+}
 
 public enum PartRole { When, If, Then }
 public enum FieldType { Number, Text, Variable, Trigger, Object, Room, Tile, Compare, Button, Script, Sound, Song, Kind, Screen, Speaker, Answer, Way }

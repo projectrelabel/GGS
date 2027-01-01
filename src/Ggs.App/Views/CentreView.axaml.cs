@@ -12,15 +12,14 @@ public sealed partial class CentreView : UserControl
     public CentreView()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => Tools.Classes.Set("slim", e.NewSize.Width < 780);
+        SizeChanged += (_, e) => { Tools.Classes.Set("slim", e.NewSize.Width < 660); LayerBar.Classes.Set("slim", e.NewSize.Width < 440); };
         Canvas.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = e.DataTransfer.TryGetFiles() is { Length: > 0 } || e.DataTransfer.TryGetBitmap() is not null ? DragDropEffects.Copy : DragDropEffects.None);
         Canvas.AddHandler(DragDrop.DropEvent, OnDrop);
         Strip.Canvas = Canvas;
-        // In a narrow editor the view buttons make way for the tools; the wheel and the +, - and 0 keys still zoom.
-        SizeChanged += (_, e) => { foreach (var c in ViewTools.Children.Skip(2)) c.IsVisible = e.NewSize.Width >= 660; };
     }
 
     private Studio Studio => (Studio)DataContext!;
+    private void StopPicking(object? sender, RoutedEventArgs e) => Studio.Rooms.StopPicking();
     private void ZoomIn(object? sender, RoutedEventArgs e) => Canvas.ZoomBy(1);
     private void ZoomOut(object? sender, RoutedEventArgs e) => Canvas.ZoomBy(-1);
     private void ZoomFit(object? sender, RoutedEventArgs e) => Canvas.Fit();

@@ -3,22 +3,18 @@
              x:Class="Ggs.App.Views.ArtView" x:DataType="m:Studio">
   <DockPanel DataContext="{Binding Art}">
     <Border Name="Tools" DockPanel.Dock="Top" Classes="bar">
-      <c:SpreadPanel>
-        <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4">
+      <c:ToolRow>
           <RadioButton Classes="tool" GroupName="ArtTool" IsChecked="{Binding IsPencil}" ToolTip.Tip="Draw freely (B). Right-click takes a colour from the picture." c:Mark.Icon="Pencil">Pencil</RadioButton>
           <RadioButton Classes="tool" GroupName="ArtTool" IsChecked="{Binding IsLine}" ToolTip.Tip="Draw a straight line (L)" c:Mark.Icon="Minus">Line</RadioButton>
           <RadioButton Classes="tool" GroupName="ArtTool" IsChecked="{Binding IsRectangle}" ToolTip.Tip="Draw a rectangle (R)" c:Mark.Icon="Rectangle">Rectangle</RadioButton>
           <RadioButton Classes="tool" GroupName="ArtTool" IsChecked="{Binding IsFill}" ToolTip.Tip="Fill joined pixels (G)" c:Mark.Icon="Fill">Fill</RadioButton>
           <RadioButton Classes="tool" GroupName="ArtTool" IsChecked="{Binding IsPick}" ToolTip.Tip="Take a colour from the picture (I)" c:Mark.Icon="Pipette">Pick</RadioButton>
           <RadioButton Classes="tool" GroupName="ArtTool" IsChecked="{Binding IsErase}" ToolTip.Tip="Back to entry 0 (E)" c:Mark.Icon="Erase">Erase</RadioButton>
-        </WrapPanel>
-        <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4">
-          <ToggleButton Name="PreviousButton" Classes="quiet" IsChecked="{Binding SeesPrevious}" ToolTip.Tip="Show the picture before this one, faintly, to draw the next step of a movement (O)" c:Mark.Icon="Layers">Previous picture</ToggleButton>
-          <Button Classes="icon quiet" Click="FlipAcross" ToolTip.Tip="Flip across (X)" AutomationProperties.Name="Flip across"><c:Icon Kind="FlipX" /></Button>
-          <Button Classes="icon quiet" Click="FlipDown" ToolTip.Tip="Flip down (Y)" AutomationProperties.Name="Flip down"><c:Icon Kind="FlipY" /></Button>
-          <Button Classes="icon quiet" Click="Clear" ToolTip.Tip="Clear the picture" AutomationProperties.Name="Clear the picture"><c:Icon Kind="Erase" /></Button>
-        </WrapPanel>
-      </c:SpreadPanel>
+          <ToggleButton c:ToolRow.AtEnd="True" Name="PreviousButton" Classes="quiet" IsChecked="{Binding SeesPrevious}" ToolTip.Tip="Show the picture before this one, faintly, to draw the next step of a movement (O)" c:Mark.Icon="Layers">Previous picture</ToggleButton>
+          <Button c:ToolRow.AtEnd="True" Classes="icon quiet" Click="FlipAcross" ToolTip.Tip="Flip across (X)" AutomationProperties.Name="Flip across"><c:Icon Kind="FlipX" /></Button>
+          <Button c:ToolRow.AtEnd="True" Classes="icon quiet" Click="FlipDown" ToolTip.Tip="Flip down (Y)" AutomationProperties.Name="Flip down"><c:Icon Kind="FlipY" /></Button>
+          <Button c:ToolRow.AtEnd="True" Classes="icon quiet" Click="Clear" ToolTip.Tip="Clear the picture" AutomationProperties.Name="Clear the picture"><c:Icon Kind="Erase" /></Button>
+      </c:ToolRow>
     </Border>
     <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="12">
       <StackPanel Spacing="8">

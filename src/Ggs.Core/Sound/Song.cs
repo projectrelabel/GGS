@@ -65,6 +65,8 @@ public sealed record Pattern(ImmutableArray<NoteCell> Cells)
 
 public sealed record Song(string Name)
 {
+    /// <summary>The folder it is kept in, in the lists of the editor. Empty for none. The game does not use it.</summary>
+    public string Folder { get; init; } = "";
     /// <summary>Sixtieths of a second for each row.</summary>
     public int Speed { get; init; } = 8;
     public ImmutableArray<Instrument> Instruments { get; init; } = [];
@@ -151,6 +153,8 @@ public enum SoundKind { Tone, Hiss, Buzz }
 public sealed record SoundEffect(string Name)
 {
     public const int Longest = 180;
+    /// <summary>The folder it is kept in, in the lists of the editor. Empty for none. The game does not use it.</summary>
+    public string Folder { get; init; } = "";
 
     public SoundKind Kind { get; init; } = SoundKind.Tone;
     public int Length { get; init; } = 12;

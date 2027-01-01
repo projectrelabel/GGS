@@ -92,8 +92,8 @@ public sealed class RoomCanvas : Control
             }
         }
         // Esc and the arrow keys work at once, whatever was used to ask for this.
-        if (Editor?.PickingSpot == true && !_picking) Focus();
-        _picking = Editor?.PickingSpot == true;
+        if (Editor?.IsPicking == true && !_picking) Focus();
+        _picking = Editor?.IsPicking == true;
         UpdateCursorText();
         InvalidateVisual();
     }
@@ -401,6 +401,19 @@ public sealed class RoomCanvas : Control
         var dark = new Pen(Brushes.Black, 4);
         void Outline(Rect r) { context.DrawRectangle(dark, r); context.DrawRectangle(light, r); } // shows on any tile
 
+        if (editor.Pick is { } pick)
+        {
+            // Where it is now, and where it would go.
+            context.DrawRectangle(new Pen(Brushes.Black, 4), CellRect(pick.Now.X, pick.Now.Y, pick.Wide, pick.High));
+            context.DrawRectangle(new Pen(Brushes.White, 2, new DashStyle([2, 2], 0)), CellRect(pick.Now.X, pick.Now.Y, pick.Wide, pick.High));
+            if (!_pointerInside && !_keyboardCursor || !Inside(_cursor)) return;
+            var (px, py) = (Math.Min(_cursor.X, room.Width - pick.Wide), Math.Min(_cursor.Y, room.Height - pick.High));
+            var there = CellRect(px, py, pick.Wide, pick.High);
+            Outline(there);
+            if (!pick.Fits(px, py)) { var no = new Pen(this.Token("Error"), 3); context.DrawLine(no, there.TopLeft, there.BottomRight); context.DrawLine(no, there.TopRight, there.BottomLeft); }
+            return;
+        }
+
         if (editor.PickingSpot)
         {
             if (!_pointerInside && !_keyboardCursor || !Inside(_cursor)) return;
@@ -460,7 +473,7 @@ public sealed class RoomCanvas : Control
         if (point.Properties.IsMiddleButtonPressed || _spaceHeld) { (_drag, _dragOrigin) = (Drag.Pan, _origin); Cursor = new(StandardCursorType.SizeAll); return; }
         if (point.Properties.IsRightButtonPressed) { e.Pointer.Capture(null); ShowMenu(byPointer: true); return; }
         if (!point.Properties.IsLeftButtonPressed) return;
-        if (editor.PickingSpot) editor.PlayFrom(_cursor.X, _cursor.Y);
+        if (editor.IsPicking) editor.PickAt(_cursor.X, _cursor.Y);
         else if (e.KeyModifiers.HasFlag(KeyModifiers.Alt)) PickTile();
         else if (editor.Layer == Layer.Reference) BeginReferenceDrag(editor);
         else if (editor.Layer == Layer.Objects) BeginObjectDrag(editor);
@@ -708,9 +721,9 @@ public sealed class RoomCanvas : Control
     private void UseToolAtCursor(RoomEditor editor)
     {
         _keyboardCursor = true;
-        if (editor.Layer == Layer.Reference && !editor.PickingSpot) return;
+        if (editor.Layer == Layer.Reference && !editor.IsPicking) return;
         bool box = editor.Layer == Layer.Objects || editor.Tool is Tool.Rectangle or Tool.Select;
-        if (editor.PickingSpot) { editor.PlayFrom(_cursor.X, _cursor.Y); return; }
+        if (editor.IsPicking) { editor.PickAt(_cursor.X, _cursor.Y); return; }
         if (box && _boxFromKeys)
         {
             _boxFromKeys = false;
@@ -739,7 +752,7 @@ public sealed class RoomCanvas : Control
 
     private void Escape(RoomEditor editor)
     {
-        if (editor.PickingSpot) editor.PickingSpot = false;
+        if (editor.IsPicking) editor.StopPicking();
         else if (_boxFromKeys) _boxFromKeys = false;
         else if (_drag is Drag.Box or Drag.NewThing) _drag = Drag.None;
         else if (editor.Stamp is not null) editor.Stamp = null;

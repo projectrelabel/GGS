@@ -51,11 +51,11 @@ public static partial class ProjectStore
     private sealed record EntryDto(string Text, EntryGoes? Goes = null, string? Room = null, int? X = null, int? Y = null, string? Done = null, string? Needs = null);
     private sealed record PlayerDto(string Sprite, string Room, int X, int Y, WalkSpeed? Speed = null);
     private sealed record PaletteDto(int Format, string[] GameGear, string[] MasterSystem);
-    private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles, GroupDto[]? Groups = null);
+    private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles, GroupDto[]? Groups = null, string? Folder = null);
     /// <summary>Each row of tiles is one line, with spaces between the tiles. Solid is written as in a room.</summary>
     private sealed record GroupDto(string Name, string[] Tiles, string[]? Solid = null, bool? Joins = null);
     private sealed record TileDto(string? Name = null, bool? Solid = null, int? Pictures = null, Pace? Pace = null, bool? Ledge = null);
-    private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations);
+    private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations, string? Folder = null);
     private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedDto[]? Objects = null, Trigger[]? Triggers = null, MapPosition? Map = null, ReferenceDto? Reference = null, string? Music = null, bool? Side = null);
     private sealed record ReferenceDto(string Image, double Opacity, double Scale, double X, double Y, double[]? Crop = null, bool Visible = true, bool Locked = false, bool Snap = false, bool Under = false);
     private sealed record ExitDto(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
@@ -67,13 +67,13 @@ public static partial class ProjectStore
     private sealed record TouchDto(TouchAction Does, string? Counter = null, int Amount = 1, string? Sound = null, bool? Returns = null);
     private sealed record PlacedDto(string Name, string Kind, int X, int Y, MapPosition[]? Path = null);
 
-    private sealed record SongDto(int Format, string Name, int? LoopTo = null, string? Recording = null, int? Speed = null, int[]? Order = null, InstrumentDto[]? Instruments = null, string[][]? Patterns = null);
+    private sealed record SongDto(int Format, string Name, int? LoopTo = null, string? Recording = null, int? Speed = null, int[]? Order = null, InstrumentDto[]? Instruments = null, string[][]? Patterns = null, string? Folder = null);
     private sealed record InstrumentDto(string Name, int[] Volume, int[]? Arpeggio = null, int Vibrato = 0, int Slide = 0);
-    private sealed record SoundDto(int Format, string Name, string? Recording = null, SoundSettingsDto? Settings = null);
+    private sealed record SoundDto(int Format, string Name, string? Recording = null, SoundSettingsDto? Settings = null, string? Folder = null);
     private sealed record SoundSettingsDto(SoundKind Kind, int Length, int Volume, int From, int To, int Rise = 0, int Fade = 0, int Vibrato = 0, int Jump = 0, int Times = 1);
 
     /// <summary>Each part is one flat object: "is" says what it does, and the rest are its values.</summary>
-    private sealed record EventsDto(int Format, string Name, RuleDto[] Rules, string? Room = null);
+    private sealed record EventsDto(int Format, string Name, RuleDto[] Rules, string? Room = null, string? Folder = null);
     private sealed record RuleDto(Dictionary<string, string> When, Dictionary<string, string>[] Then, Dictionary<string, string>[]? If = null);
 
     private static readonly (string Name, ScreenKind Kind)[] ScreenNames = [("title", ScreenKind.Title), ("game-over", ScreenKind.GameOver), ("ending", ScreenKind.Ending)];
@@ -118,8 +118,8 @@ public static partial class ProjectStore
             }
             var dto = Read<ProjectDto>("project", ProjectFile);
             var palettes = LoadAll<PaletteDto, Palette>("palettes", "palette", ToPalette);
-            var tilesets = LoadAll<TilesetDto, Tileset>("tiles", "tileset", (d, f) => ToTileset(d, f, palettes));
-            var sprites = LoadAll<SpriteDto, Sprite>("sprites", "sprite", (d, f) => ToSprite(d, f, palettes));
+            var tilesets = LoadAll<TilesetDto, Tileset>("tiles", "tileset", (d, f) => ToTileset(d, f, palettes) is { } set ? set with { Folder = d.Folder ?? "" } : null);
+            var sprites = LoadAll<SpriteDto, Sprite>("sprites", "sprite", (d, f) => ToSprite(d, f, palettes) is { } sprite ? sprite with { Folder = d.Folder ?? "" } : null);
             var rooms = LoadAll<RoomDto, Room>("rooms", "room", (d, f) => ToRoom(d, f, tilesets));
             var objects = LoadAll<ObjectDto, ObjectKind>("objects", "object", (d, _) => new(d.Name, d.Sprite, d.Solid || d.Pushable, d.Pushable)
             {
@@ -128,9 +128,9 @@ public static partial class ProjectStore
                 Strength = d.Beaten?.Hits ?? 0, Leaves = d.Beaten?.Leaves, BeatenSound = d.Beaten?.Sound, StaysBeaten = d.Beaten?.Stays ?? false, Shot = d.Shoots?.Sprite, ShotSound = d.Shoots?.Sound,
             });
             var events = LoadAll<EventsDto, EventSheet>("events", "events", (d, _) => new(d.Name, d.Room,
-                [.. d.Rules.Select(r => new EventRule(ToPart(r.When), [.. (r.If ?? []).Select(ToPart)], [.. r.Then.Select(ToPart)]))]));
-            var songs = LoadAll<SongDto, Song>("music", "song", ToSong);
-            var sounds = LoadAll<SoundDto, SoundEffect>("sounds", "sound", ToSound);
+                [.. d.Rules.Select(r => new EventRule(ToPart(r.When), [.. (r.If ?? []).Select(ToPart)], [.. r.Then.Select(ToPart)]))]) { Folder = d.Folder ?? "" });
+            var songs = LoadAll<SongDto, Song>("music", "song", (d, f) => ToSong(d, f) is { } song ? song with { Folder = d.Folder ?? "" } : null);
+            var sounds = LoadAll<SoundDto, SoundEffect>("sounds", "sound", (d, f) => ToSound(d, f) is { } sound ? sound with { Folder = d.Folder ?? "" } : null);
             var scripts = ImmutableSortedDictionary<string, string>.Empty;
             try { scripts = ReadScripts(folder); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error("GGS003", "scripts", e.Message); }
@@ -574,13 +574,13 @@ public static partial class ProjectStore
             if (!t.Tiles[^1].Pixels.All(v => v == 0)) while (described > 0 && t.Tiles[described - 1] is { Name: null, Solid: false, Ledge: false, Frames: 1 }) described--;
             Add($"tiles/{id}.json", new TilesetDto(f, t.Image, t.Palette,
                 [.. t.Tiles.Take(described).Select(x => new TileDto(x.Name, x.Solid ? true : null, x.Frames > 1 ? x.Frames : null, x.Frames > 1 && x.Pace != Pace.Normal ? x.Pace : null, x.Ledge ? true : null))],
-                t.Groups.IsDefaultOrEmpty ? null : [.. t.Groups.Select(g => ToDto(g, t))]));
+                t.Groups.IsDefaultOrEmpty ? null : [.. t.Groups.Select(g => ToDto(g, t))], NullIfEmpty(t.Folder)));
             files[$"tiles/{t.Image}"] = DrawSheet([.. t.Tiles.Select(x => x.Pixels)], 8, 8, t.Columns, project.Palettes[t.Palette]);
         }
         foreach (var (id, sprite) in project.Sprites)
         {
             Add($"sprites/{id}.json", new SpriteDto(f, sprite.Image, sprite.Palette, sprite.FrameWidth, sprite.FrameHeight,
-                sprite.Animations.ToDictionary(a => a.Key, a => a.Value.Select(c => $"#{c.Index}{c.Suffix}").ToArray())));
+                sprite.Animations.ToDictionary(a => a.Key, a => a.Value.Select(c => $"#{c.Index}{c.Suffix}").ToArray()), NullIfEmpty(sprite.Folder)));
             files[$"sprites/{sprite.Image}"] = DrawSheet(sprite.Frames, sprite.FrameWidth, sprite.FrameHeight, sprite.Frames.Length, project.Palettes[sprite.Palette]);
         }
         foreach (var (id, o) in project.Objects) Add($"objects/{id}.json", new ObjectDto(f, o.Name, o.Sprite, o.Solid, o.Pushable,
@@ -589,21 +589,21 @@ public static partial class ProjectStore
             o is { Strength: 0, Leaves: null, BeatenSound: null, StaysBeaten: false } ? null : new(o.Strength, o.Leaves, o.BeatenSound, o.StaysBeaten ? true : null),
             o.Shot is { } shot ? new(shot, o.ShotSound, o.Sight) : null));
         foreach (var (id, e) in project.Events)
-            Add($"events/{id}.json", new EventsDto(f, e.Name, [.. e.Rules.Select(r => new RuleDto(ToDto(r.When), [.. r.Then.Select(ToDto)], r.If.IsEmpty ? null : [.. r.If.Select(ToDto)]))], e.Room));
+            Add($"events/{id}.json", new EventsDto(f, e.Name, [.. e.Rules.Select(r => new RuleDto(ToDto(r.When), [.. r.Then.Select(ToDto)], r.If.IsEmpty ? null : [.. r.If.Select(ToDto)]))], e.Room, NullIfEmpty(e.Folder)));
         foreach (var (id, song) in project.Songs)
         {
             string? file = song.IsRecording ? $"{id}.psg" : null;
             if (file is not null) files[$"music/{file}"] = [.. song.Recording];
-            Add($"music/{id}.json", file is not null ? new SongDto(f, song.Name, song.LoopTo, file)
+            Add($"music/{id}.json", file is not null ? new SongDto(f, song.Name, song.LoopTo, file, Folder: NullIfEmpty(song.Folder))
                 : new SongDto(f, song.Name, song.LoopTo, null, song.Speed, [.. song.Order],
                     [.. song.Instruments.Select(i => new InstrumentDto(i.Name, [.. i.Volume], i.Arpeggio.IsEmpty ? null : [.. i.Arpeggio], i.Vibrato, i.Slide))],
-                    [.. song.Patterns.Select(p => Enumerable.Range(0, p.Rows).Select(r => string.Join(" | ", Enumerable.Range(0, Pattern.Channels).Select(c => p[r, c].ToString()))).ToArray())]));
+                    [.. song.Patterns.Select(p => Enumerable.Range(0, p.Rows).Select(r => string.Join(" | ", Enumerable.Range(0, Pattern.Channels).Select(c => p[r, c].ToString()))).ToArray())], NullIfEmpty(song.Folder)));
         }
         foreach (var (id, e) in project.Sounds)
         {
             string? file = e.IsRecording ? $"{id}.psg" : null;
             if (file is not null) files[$"sounds/{file}"] = [.. e.Recording];
-            Add($"sounds/{id}.json", new SoundDto(f, e.Name, file, file is not null ? null : new(e.Kind, e.Length, e.Volume, e.From, e.To, e.Rise, e.Fade, e.Vibrato, e.Jump, e.Times)));
+            Add($"sounds/{id}.json", new SoundDto(f, e.Name, file, file is not null ? null : new(e.Kind, e.Length, e.Volume, e.From, e.To, e.Rise, e.Fade, e.Vibrato, e.Jump, e.Times), NullIfEmpty(e.Folder)));
         }
         foreach (var (id, room) in project.Rooms) Add($"rooms/{id}.json", ToDto(room, project.Tilesets[room.Tileset]));
         // A picture that no room shows any more is not worth keeping in the project.
