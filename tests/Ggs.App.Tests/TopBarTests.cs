@@ -64,6 +64,27 @@ public sealed class TopBarTests
         Assert.False(s.Forward.CanExecute());
     }
 
+    /// <summary>As after Ctrl+2, when what had the focus is gone with its section. Alt by itself comes first, as on a real keyboard.</summary>
+    [AvaloniaFact]
+    public async Task The_keys_for_back_and_forward_work_with_nothing_focused()
+    {
+        await using var desk = await Desk.OpenAsync();
+        desk.Click(desk.Get<RoomCanvas>("Canvas")); desk.Settle();
+        desk.Press(Key.D2, RawInputModifiers.Control); desk.Settle(); desk.Settle();
+        void Alt(Key key)
+        {
+            desk.Window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+            desk.Window.KeyPress(key, RawInputModifiers.Alt, key == Key.Left ? PhysicalKey.ArrowLeft : PhysicalKey.ArrowRight, null);
+            desk.Window.KeyRelease(key, RawInputModifiers.Alt, key == Key.Left ? PhysicalKey.ArrowLeft : PhysicalKey.ArrowRight, null);
+            desk.Window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+            desk.Settle(); desk.Settle();
+        }
+        Alt(Key.Left);
+        Assert.Equal(Section.Rooms, desk.Studio.Section);
+        Alt(Key.Right);
+        Assert.Equal(Section.Sprites, desk.Studio.Section);
+    }
+
     [AvaloniaFact]
     public async Task A_room_that_was_deleted_is_passed_over()
     {

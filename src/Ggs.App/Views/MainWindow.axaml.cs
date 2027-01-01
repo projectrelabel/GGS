@@ -59,6 +59,8 @@ public sealed partial class MainWindow : Window, IShell
         PreferencesDialog.LayoutReset += _workbench.Reset;
         // The first handler to see a key, so that Tab order and shortcuts agree whatever has the focus.
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Bubble);
+        // With nothing focused, an arrow key would only choose the first button, and go no further.
+        AddHandler(KeyDownEvent, (sender, e) => { if (e is { KeyModifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right }) OnShortcut(sender, e); }, RoutingStrategies.Tunnel);
         studio.Lesson.Point += PointAt;
         PastButton.Flyout = new Flyout { Content = new PastView(studio), Placement = PlacementMode.BottomEdgeAlignedLeft };
         studio.History.CanExecuteChanged += (_, _) => PastButton.IsEnabled = studio.History.CanExecute();
