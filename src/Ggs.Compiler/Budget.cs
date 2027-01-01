@@ -32,19 +32,21 @@ public static class Budget
         Add("Background tiles", data.BackgroundTiles, HardwareProfile.BackgroundTiles, $"{data.BackgroundTiles} of {HardwareProfile.BackgroundTiles}", () => TileAdvice(project, data));
         Add("Sprite tiles", data.AllSpriteTiles, HardwareProfile.SpriteTiles, $"{data.AllSpriteTiles} of {HardwareProfile.SpriteTiles}", () =>
         {
-            var used = GameData.KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k].Sprite).Append(project.Settings.Player.Sprite).Distinct();
-            var (id, frames) = used.Select(s => (s, project.Sprites[s].Animations.Values.SelectMany(a => a).Distinct().Count())).MaxBy(x => x.Item2);
-            return $"\"{id}\" has the most frames, {frames}, and each takes 4 tiles. Take out some steps, or let two objects share one sprite.";
+            string full = data.Sprites.Fullest;
+            var used = project.Rooms.GetValueOrDefault(full) is { } room ? room.Objects.Select(o => o.Kind).Distinct().Where(project.Objects.ContainsKey).Select(k => project.Objects[k].Sprite) : [];
+            var (id, frames) = used.Append(project.Settings.Player.Sprite).Distinct().Select(s => (s, project.Sprites[s].Animations.Values.SelectMany(a => a).Distinct().Count())).MaxBy(x => x.Item2);
+            return $"Only the sprites of one room have to fit at once, and {(project.Rooms.ContainsKey(full) ? GameData.RoomName(project, full) : "a screen")} needs the most. There \"{id}\" has the most frames, {frames}, and each takes 4 tiles. Take out some steps, or move some kinds of object to another room.";
         });
 
-        var (line, where) = project.Rooms.Values.Select(r => (Sprites: SpritesOnALine(project, r, target), Room: r)).MaxBy(x => x.Sprites);
+        var (line, where) = project.Rooms.Values.Select(r => (Sprites: SpritesOnALine(project, r, target, rests: data.Rests), Room: r)).MaxBy(x => x.Sprites);
         Add("Sprites on a line", line, HardwareProfile.SpritesPerLine, $"{line} of {HardwareProfile.SpritesPerLine}", () => line > HardwareProfile.SpritesPerLine
             ? $"In \"{where.Name}\", {line / 2} things{(project.Hud.Length > 0 ? ", with the counts on screen," : "")} could end up side by side, and only {HardwareProfile.SpritesPerLine / 2} can be drawn at once. The game would take turns, so they would flicker. Take out {(line - HardwareProfile.SpritesPerLine) / 2}, or keep them apart with walls and doors to other rooms."
             : $"\"{where.Name}\" is as full as it can be: one more thing in the same row would make them flicker.");
         var (sprites, fullest) = project.Rooms.Values.Select(r => (2 * (r.Objects.Length + 1) + GameData.HudTiles(project) / 2, r)).MaxBy(x => x.Item1);
         Add("Sprites in a room", sprites, HardwareProfile.Sprites, $"{sprites} of {HardwareProfile.Sprites}", () => $"\"{fullest.Name}\" has the most objects. Move some to another room.");
 
-        int banks = data.Banks.Banks.Count, bytes = data.Banks.Banks.Sum(b => b.Blocks.Sum(x => x.Bytes.Length));
+        // Events and scripts share the banks. How much they take is known from the last build.
+        int banks = Math.Max(data.Banks.Banks.Count, BankAllocator.Place(data.Banks, last?.Code ?? []).Values.Select(p => p.Bank - HardwareProfile.FirstDataBank + 1).DefaultIfEmpty(0).Max());
         int rom = 32;
         while (rom < 32 + banks * 16) rom *= 2;
         Add("ROM", 32 + banks * 16, HardwareProfile.MaxRom / 1024, $"{rom} KB", () => "Rooms take the most space. Smaller rooms, or fewer sets of tiles, make the most difference.");
@@ -53,7 +55,7 @@ public static class Budget
         {
             string stale = lastIsCurrent ? "" : ", last build";
             Add("Code", last.CodeUsed, last.CodeLimit, $"{last.CodeUsed * 100.0 / last.CodeLimit:0}%{stale}", () =>
-                project.Events.Count == 0 ? "Shorten your scripts." : $"\"{project.Events.Values.MaxBy(e => e.Rules.Sum(r => 1 + r.If.Length + r.Then.Length))!.Name}\" is the longest event. Shorter words and fewer actions help most.");
+                "This is the engine, with the parts that your game uses, and the lists of what is in each room. Events and scripts are kept elsewhere. Fewer objects and doors help, and so does leaving out something used only once, such as shooting or a walk in an event.");
             Add("Work RAM", last.RamUsed, HardwareProfile.UsableRam, $"{last.RamUsed * 100.0 / HardwareProfile.UsableRam:0}%{stale}", () => "Scripts with large arrays use the most.");
         }
         return lines.ToImmutable();
@@ -65,13 +67,17 @@ public static class Budget
     /// The game relies on this never being too low, because it draws a room that stays within the limit in a simpler way.
     /// </summary>
     /// <param name="tens">Whether the counts may be over 9, which takes a third sprite in each corner.</param>
+    /// <param name="rests">What becomes part of the background while it rests. Two of them may be on the move at once.</param>
     /// <param name="flying">Whether to count what is swung, thrown or shot too, which is only there for a moment.</param>
-    public static int SpritesOnALine(Project project, Room room, Target target = Target.GameGear, bool tens = false, bool flying = false)
+    public static int SpritesOnALine(Project project, Room room, Target target = Target.GameGear, bool tens = false, bool flying = false, RestPlan? rests = null)
     {
         var rows = new int[room.Height + 2];
         var open = Open(project, room);
+        var resting = new int[rows.Length];
         foreach (var o in room.Objects)
-            foreach (int y in Rows(project, room, o, open)) rows[y] += 2;
+            foreach (int y in Rows(project, room, o, open))
+                if (rests?.SureToRest(project, room, o.Kind, open) != true) rows[y] += 2;
+                else if (resting[y]++ < 2) rows[y] += 2;
         var led = LedThrough(project, room);
         for (int y = 0; y < room.Height; y++)
         {

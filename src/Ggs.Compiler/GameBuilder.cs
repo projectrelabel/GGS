@@ -11,13 +11,17 @@ public sealed record BuildReport(
     Target Target, string Sha256, int RomSize, int CodeUsed, int CodeLimit, IReadOnlyList<(int Bank, int Used)> DataBanks,
     int RamUsed, int BackgroundTiles, int SpriteTiles, string Mapper, string SaveType, ushort Checksum)
 {
+    /// <summary>The code that is kept in banks. It is not part of <see cref="CodeUsed"/>.</summary>
+    public ImmutableArray<CodeSegment> Code { get; init; } = [];
+    public int CodeInBanks => Code.Sum(c => c.Size);
+
     public string ToText()
     {
         var hw = HardwareProfile.For(Target);
         var s = new StringBuilder();
         s.Append($"{hw.DisplayName}\n");
         s.Append($"  ROM size       {RomSize / 1024} KB\n");
-        s.Append($"  Code           {CodeUsed:N0} of {CodeLimit:N0} bytes\n");
+        s.Append($"  Code           {CodeUsed:N0} of {CodeLimit:N0} bytes, and {CodeInBanks:N0} in banks\n");
         foreach (var (bank, used) in DataBanks) s.Append($"  Data bank {bank,-4} {used:N0} of {HardwareProfile.BankSize:N0} bytes\n");
         s.Append($"  Work RAM       {RamUsed:N0} of {HardwareProfile.UsableRam:N0} bytes, plus the stack\n");
         s.Append($"  Tiles          {BackgroundTiles} of {HardwareProfile.BackgroundTiles} background, {SpriteTiles} of {HardwareProfile.SpriteTiles} sprite\n");
@@ -53,33 +57,54 @@ public sealed partial class GameBuilder(Toolchain tools)
             Directory.CreateDirectory(folder);
 
             // Everything is copied in and named relatively, so spaces or accents in the user's path cannot upset the compiler.
-            var sources = CodeGenerator.Generate(data);
+            var support = new Dictionary<string, string>();
             foreach (string part in Directory.GetFiles(Path.Combine(SupportLibrary.SourceFolder, "engine")))
-                if (Path.GetExtension(part) is ".c" or ".h") sources[Path.GetFileName(part)] = await File.ReadAllTextAsync(part, cancel);
+                if (Path.GetExtension(part) is ".c" or ".h") support[Path.GetFileName(part)] = await File.ReadAllTextAsync(part, cancel);
             foreach (string name in new[] { "SMSlib.h", "peep-rules.txt" })
-                sources[name] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "SMSlib", name), cancel);
-            sources["PSGlib.h"] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "PSGlib", "PSGlib.h"), cancel);
-            foreach (string old in Directory.GetFiles(folder, "ggs_*").Concat(Directory.GetFiles(folder, "script_*"))) File.Delete(old);
-            foreach (var (name, text) in sources) await File.WriteAllTextAsync(Path.Combine(folder, name), text, cancel);
+                support[name] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "SMSlib", name), cancel);
+            support["PSGlib.h"] = await File.ReadAllTextAsync(Path.Combine(SupportLibrary.SourceFolder, "devkitSMS", "PSGlib", "PSGlib.h"), cancel);
             File.Copy(library.StartUp, Path.Combine(folder, "crt0_sms.rel"), true);
             File.Copy(library.Library(target), Path.Combine(folder, "SMSlib.lib"), true);
 
-            var units = sources.Keys.Where(n => n.EndsWith(".c", StringComparison.Ordinal)).ToList();
-            var perUnit = new List<Diagnostic>[units.Count];
-            await Parallel.ForAsync(0, units.Count, cancel, async (i, token) =>
-                perUnit[i] = await CompileAsync(folder, CacheFolder ?? Path.Combine(workFolder, "cache"), units[i], sources["peep-rules.txt"], target, token));
-            problems.AddRange(perUnit.SelectMany(p => p));
-            if (problems.HasErrors()) return Failed();
+            List<string> units = [];
+            List<CodeSegment> code = [];
+            var plan = CodePlan.For(project);
+            while (true)
+            {
+                var sources = CodeGenerator.Generate(data, plan);
+                foreach (var (name, text) in support) sources[name] = text;
+                foreach (string old in Directory.GetFiles(folder, "ggs_*").Concat(Directory.GetFiles(folder, "script_*"))) File.Delete(old);
+                foreach (var (name, text) in sources) await File.WriteAllTextAsync(Path.Combine(folder, name), text, cancel);
+
+                units = [.. sources.Keys.Where(n => n.EndsWith(".c", StringComparison.Ordinal))];
+                var perUnit = new List<Diagnostic>[units.Count];
+                await Parallel.ForAsync(0, units.Count, cancel, async (i, token) =>
+                    perUnit[i] = await CompileAsync(folder, CacheFolder ?? Path.Combine(workFolder, "cache"), units[i], plan.SegmentOf(units[i]), sources["peep-rules.txt"], target, token));
+                problems.AddRange(perUnit.SelectMany(p => p));
+                if (problems.HasErrors()) return Failed();
+
+                code = [.. units.Where(u => plan.SegmentOf(u) is not null).GroupBy(u => plan.SegmentOf(u)!).Select(g => new CodeSegment(g.Key, g.Sum(u => SizeOf(Path.Combine(folder, Rel(u)), g.Key))))];
+                // So many scripts are rare. They go where they always used to be, if there is room.
+                if (plan.ScriptsInBank && code.First(c => c.Name == CodePlan.Scripts).Size > HardwareProfile.BankSize) plan = CodePlan.For(project, scriptsFit: false);
+                else break;
+                problems = [.. Validator.Check(project)];
+            }
 
             var banks = data.Banks.Banks.Select(b => b.Number).ToList();
+            var places = BankAllocator.Place(data.Banks, code);
+            // The linker complains about a symbol that nothing asks for, such as the bank of a script that no event runs.
+            bool Named(string symbol) => units.Any(u => File.ReadAllText(Path.Combine(folder, Rel(u))).Contains($"S _{symbol} Ref", StringComparison.Ordinal));
             var link = await ProcessRunner.RunAsync(tools.Sdcc, [
                 "-o", "game.ihx", "-mz80", "--no-std-crt0", "--data-loc", "0xC000",
                 .. banks.Select(b => $"-Wl-b_BANK{b}=0x{b:X}8000"),
+                .. places.Select(p => $"-Wl-b_{p.Key}=0x{p.Value.Bank:X}{0x8000 + p.Value.Offset:X4}"),
+                .. places.Where(p => Named(CodePlan.BankSymbol(p.Key))).Select(p => $"-Wl-g_{CodePlan.BankSymbol(p.Key)}=0x{p.Value.Bank:X}"),
                 "crt0_sms.rel", .. units.Where(u => !BankFile().IsMatch(u)).Select(Rel), "SMSlib.lib", .. banks.Select(b => $"ggs_bank{b}.rel")], folder, cancel);
             problems.AddRange(SdccOutput.Parse(link.Output));
             if (link.ExitCode != 0 && !problems.HasErrors())
                 problems.Add(new(Severity.Error, "GGS230", $"The game could not be linked: {link.Output.Trim()}"));
             if (problems.HasErrors()) return Failed();
+            banks = [.. banks.Union(places.Values.Select(p => p.Bank)).Order()];
 
             var image = LinkedImage.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "game.ihx"), cancel));
             var symbols = LinkerSymbols.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "game.noi"), cancel));
@@ -88,7 +113,7 @@ public sealed partial class GameBuilder(Toolchain tools)
             var report = new BuildReport(target, RomWriter.Sha256(rom), rom.Length,
                 Enumerable.Range(0, Math.Min(2, image.Banks)).Sum(image.UsedIn), RomWriter.HomebrewHeaderAddress,
                 [.. banks.Select(b => (b, image.UsedIn(b)))], ram, data.BackgroundTiles, data.AllSpriteTiles,
-                "Sega mapper, data in slot 2", project.Saves ? "8 KB of battery-backed RAM on the cartridge" : "None", RomWriter.Checksum(rom));
+                "Sega mapper, data in slot 2", project.Saves ? "8 KB of battery-backed RAM on the cartridge" : "None", RomWriter.Checksum(rom)) { Code = [.. code] };
             return new(target, [.. problems], rom, report, symbols);
         }
         catch (ProjectException e)
@@ -96,6 +121,14 @@ public sealed partial class GameBuilder(Toolchain tools)
             problems.Add(e.Diagnostic);
             return Failed();
         }
+    }
+
+    /// <summary>How much of a part of the cartridge a compiled file takes.</summary>
+    private static int SizeOf(string file, string segment)
+    {
+        // "A _SCRIPTS size 1A3 flags 0 addr 0", in hexadecimal.
+        string start = $"A _{segment} size ";
+        return File.ReadLines(file).Where(l => l.StartsWith(start, StringComparison.Ordinal)).Sum(l => System.Convert.ToInt32(l[start.Length..].Split(' ')[0], 16));
     }
 
     [GeneratedRegex(@"^ggs_bank\d+\.c$")]
@@ -107,11 +140,12 @@ public sealed partial class GameBuilder(Toolchain tools)
     /// <summary>The parts of the engine that run for every object in every frame. More effort here makes games faster, and takes the compiler longer.</summary>
     private static readonly ImmutableHashSet<string> Busiest = ["ggs_draw.c", "ggs_move.c", "ggs_follow.c", "ggs_meet.c"];
 
-    private async Task<List<Diagnostic>> CompileAsync(string folder, string cache, string unit, string rules, Target target, CancellationToken cancel)
+    private async Task<List<Diagnostic>> CompileAsync(string folder, string cache, string unit, string? segment, string rules, Target target, CancellationToken cancel)
     {
         List<string> args = ["-c", "-mz80", "--peep-file", "peep-rules.txt"];
         if (target == Target.GameGear) args.Add("-DTARGET_GG");
         if (BankFile().IsMatch(unit)) args.AddRange(["--constseg", $"BANK{unit["ggs_bank".Length..^2]}"]);
+        if (segment is not null) args.AddRange(["--codeseg", segment, "--constseg", segment]);
         if (Busiest.Contains(unit)) args.AddRange(["--max-allocs-per-node", "20000"]);
         // What the compiler sees once headers and conditions are worked out. A change in a header that makes no
         // difference to this file, such as one more variable or room, then needs no new compiling.

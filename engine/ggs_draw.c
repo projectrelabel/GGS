@@ -43,6 +43,29 @@ void apply_scroll(void) {
   SMS_setBGScrollY((unsigned char)scroll_y);
 }
 
+/* Each room has only the pictures it needs. The player's come first and are always there. The others
+   stay where they are from room to room if they can, and only those that are missing are loaded. */
+unsigned char picture_tile[ggs_picture_count];
+static unsigned char pictures_held[ggs_picture_slots];   /* 1 more than the picture in each place, or 0 */
+static void hold_picture(unsigned char place, unsigned char picture) {
+  const ggs_picture_set *set;
+  if (picture == GGS_NO_PICTURE) return;
+  picture_tile[picture] = place << 2;
+#if !ggs_scripts_load_tiles
+  if (pictures_held[place] == (unsigned char)(picture + 1)) return;
+#endif
+  pictures_held[place] = picture + 1;
+  set = &ggs_picture_sets[picture >> 5];
+  SMS_mapROMBank(set->bank);
+  SMS_loadTiles(set->tiles + ((unsigned int)(picture & 31) << 7), SPRITE_TILE_BASE + ((unsigned int)place << 2), 128);
+}
+void load_pictures(void) {
+  unsigned char i;
+  const unsigned char *p = here->pictures;
+  for (i = 0; i != ggs_pictures_always; i++) hold_picture(i, i);
+  for (i = 0; i != here->picture_count; i++) hold_picture(ggs_pictures_always + i, *p++);
+}
+
 /* A sprite may hang over the top edge, where its row wraps round to just above the
    picture. It cannot hang over the left edge of the Master System's frame, so there
    the half that would is left out. Earlier sprites are drawn in front of later ones. */
@@ -67,7 +90,7 @@ static void find_look(unsigned char kind) {
   else if (count == 1) ticks = 0;
   else ticks %= count;
   ticks += first;
-  look_tile[kind] = ggs_object_frames[ticks] << 2;
+  look_tile[kind] = picture_tile[ggs_object_frames[ticks]];
 }
 void find_looks(void) {
   unsigned char kind;
@@ -109,6 +132,9 @@ static void draw_object(const ggs_object *o) {
   if (*p++) return;                           /* hidden */
   p++;
   this_doing = *p;
+#if ggs_rest_count
+  if (this_doing & GGS_RESTS) return;
+#endif
 #if ggs_has_fights
   if (this_doing & GGS_UNSEEN) return;
 #endif
@@ -121,7 +147,7 @@ static void draw_object(const ggs_object *o) {
 #endif
     if ((this_doing & GGS_WALKING) && (ggs_state.ticks & 8)) this_way++;
     this_way += at_tile;
-    at_tile = ggs_object_frames[this_way] << 2;
+    at_tile = picture_tile[ggs_object_frames[this_way]];
   }
   draw_there();
 }
@@ -172,6 +198,9 @@ static const ggs_object **draw_front(void) {
   unsigned char i;
   for (i = here->object_count; i; i--, o++) {
     if (!IN_PICTURE(o)) continue;
+#if ggs_rest_count
+    if (o->doing & GGS_RESTS) continue;
+#endif
     if (o->y > ggs_state.y) draw_object(o);
     else *later++ = o;
   }
@@ -180,7 +209,7 @@ static const ggs_object **draw_front(void) {
 #if ggs_hud_count
 /* Up to two counts in each top corner, one above the other. Each corner has its own six tiles: a
    picture, tens and units, and the same for the count below, in the pairs that tall sprites use. */
-#define HUD_TILE (SPRITE_TILE_BASE + ggs_sprite_tile_bytes / 32)
+#define HUD_TILE (SPRITE_TILE_BASE + ggs_picture_slots * 4)
 #define HUD_BLANK 10
 #define HUD_SLOTS ((ggs_hud_count + 1) & ~1)
 static unsigned char hud_shown[HUD_SLOTS];
@@ -215,7 +244,7 @@ static void draw_hud(void) {
     n = i & 2;
     hud_wide[i >> 1] = hud_shown[n] > 9 || hud_shown[n + 1] > 9;
   }
-  n = (unsigned char)(ggs_sprite_tile_bytes / 32);
+  n = (unsigned char)(ggs_picture_slots * 4);
   SMS_addSprite(VIEW_X + 4, VIEW_Y + 4, n);
   n += 2;
   SMS_addSprite(VIEW_X + 12, VIEW_Y + 4, n);
@@ -255,6 +284,9 @@ void draw_player(void) {
   unsigned char frame = ggs_player_frames[ggs_state.facing * 2 + (player_walks ? ((ggs_state.ticks >> 3) & 1) : 0)];
   unsigned char tile = frame << 2;
   const ggs_object **o, **end;
+#if ggs_rest_count
+  lift_objects();
+#endif
   past_x = 15 - camera_x;
   past_y = 15 - camera_y;
   find_next_look();

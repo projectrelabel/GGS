@@ -98,15 +98,19 @@ void ggs_wait(unsigned int frames) {
 #ifdef ggs_longest_said
 static char fetched[ggs_longest_said];
 const char *ggs_fetch(unsigned char bank, const char *words) {
+  SMS_saveROMBank();
   SMS_mapROMBank(bank);
   strcpy(fetched, words);
+  SMS_restoreROMBank();
   return fetched;
 }
 #if ggs_asks
 static char fetched_answers[ggs_longest_answers];
 const char *ggs_fetch_answers(unsigned char bank, const char *answers) {
+  SMS_saveROMBank();
   SMS_mapROMBank(bank);
   strcpy(fetched_answers, answers);
+  SMS_restoreROMBank();
   return fetched_answers;
 }
 #endif
@@ -217,9 +221,11 @@ static void put_portrait(unsigned char picture) {
   static unsigned char rows[32];
   const unsigned char *from = ggs_portraits + ((unsigned int)picture << 7);
   unsigned char n, i, empty, colour = ggs_tilesets[here->tileset].behind;
+  SMS_saveROMBank();
   for (n = 0; n != 4; n++, from += 32) {
     SMS_mapROMBank(ggs_portrait_bank);
     memcpy(rows, from, 32);
+    SMS_restoreROMBank();
     for (i = 0; i != 32; i += 4) {
       empty = ~(rows[i] | rows[i + 1] | rows[i + 2] | rows[i + 3]);
       if (colour & 1) rows[i] |= empty;

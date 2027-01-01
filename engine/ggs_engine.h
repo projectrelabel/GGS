@@ -15,6 +15,7 @@ typedef struct {
 #define GGS_PUSHABLE 2
 #define GGS_FACES 4             /* two frames each for down, up, left and right, as the player has */
 #define GGS_STAYS_BEATEN 8      /* once beaten, it is gone for good */
+#define GGS_CAN_REST 16         /* it has one picture, and is part of the background until it is pushed */
 #define GGS_NO_SOUND 255
 #define GGS_NO_SHOT 255
 #define GGS_NO_KIND 255
@@ -68,6 +69,7 @@ typedef struct {
 #define GGS_DAZED 4             /* it was hit a moment ago. The two highest bits are the way it looked then */
 #define GGS_LEFT 8              /* something else was beaten and left this behind */
 #define GGS_UNSEEN 16           /* blinking */
+#define GGS_RESTS 32            /* it is part of the background for now */
 } ggs_object;
 
 typedef struct {
@@ -83,6 +85,8 @@ typedef struct {
   const void *palette;
   unsigned char dark, light;    /* palette entries for the words box */
   unsigned char behind;         /* and the entry of the sprites' palette nearest to it, for portraits */
+  const unsigned char *near;    /* for each of its colours, the entry of the sprites' palette that looks the same, or GGS_NOT_NEAR */
+#define GGS_NOT_NEAR 255
   unsigned char moving_count;   /* tiles whose pictures change */
   unsigned char moving_bank;
   const ggs_moving *moving;
@@ -103,7 +107,15 @@ typedef struct {
 #define GGS_KEEP_MUSIC 255
   unsigned int first_object;    /* how many objects the rooms before this one have */
   unsigned char crowded;        /* more sprites could be in a row than the console draws */
+  unsigned char picture_count;  /* those it needs besides the player's, each with its place */
+  const unsigned char *pictures;
 } ggs_room;
+
+typedef struct {
+  unsigned char bank;
+  const unsigned char *tiles;   /* 32 pictures of four tiles, or as many as are left */
+} ggs_picture_set;
+#define GGS_NO_PICTURE 255
 
 typedef struct {
   unsigned char bank;
@@ -231,6 +243,8 @@ unsigned char ggs_load(void);               /* 0 if there is nothing to go back 
 void ggs_erase_save(void);
 
 /* Made from the project's events. What they say is kept in a bank, and copied to where the engine can read it. */
+/* Runs something that is kept in a bank, and then goes back to the bank that was there before. */
+void ggs_far(unsigned char bank, void (*run)(void));
 const char *ggs_fetch(unsigned char bank, const char *words);
 const char *ggs_fetch_answers(unsigned char bank, const char *answers);
 void ggs_events_enter(void);

@@ -146,7 +146,7 @@ static unsigned char shoot(unsigned char i) {
   o->way = way;
   s->x = x; s->y = y; s->way = way;
   s->left = 90;
-  s->tile = k->shot << 2;
+  s->tile = picture_tile[k->shot];
   s->from = i;
   reload[i] = 10 + (ggs_random() & 7);
 #if ggs_has_sound

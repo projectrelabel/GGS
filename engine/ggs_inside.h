@@ -64,6 +64,8 @@
 #define place_camera ggs__place_camera
 #define apply_scroll ggs__apply_scroll
 #define find_looks ggs__find_looks
+#define load_pictures ggs__load_pictures
+#define picture_tile ggs__picture_tile
 #define start_hud ggs__start_hud
 #define draw_player ggs__draw_player
 #define open_ways ggs__open_ways
@@ -83,6 +85,15 @@
 #define letter_tile ggs__letter_tile
 #define run_screen ggs__run_screen
 #define idle_frame ggs__idle_frame
+#define start_rests ggs__start_rests
+#define rest_objects ggs__rest_objects
+#define lift_objects ggs__lift_objects
+#define finish_lifts ggs__finish_lifts
+#define end_rests ggs__end_rests
+#define change_under_rest ggs__change_under_rest
+#define screen_now ggs__screen_now
+#define card_left ggs__card_left
+#define run_card ggs__run_card
 
 /* The Game Gear shows the middle of the Master System's 256x192 frame. */
 #ifdef TARGET_GG
@@ -199,10 +210,23 @@ extern unsigned char looking, look_x, look_y;
 #endif
 void place_camera(void);
 void apply_scroll(void);
+extern unsigned char picture_tile[];          /* where each picture is among the sprites' tiles, if the room has it */
+void load_pictures(void);
 void find_looks(void);
 void draw_player(void);                      /* and everything else that is a sprite */
 #if ggs_hud_count
 void start_hud(void);
+#endif
+
+/* ---- ggs_rest.c */
+
+#if ggs_rest_count
+void start_rests(void);
+void rest_objects(void);
+void lift_objects(void);
+void finish_lifts(void);
+void end_rests(void);
+unsigned char change_under_rest(unsigned char x, unsigned char y, unsigned int tile);
 #endif
 
 /* ---- ggs_move.c */
@@ -251,7 +275,10 @@ unsigned int letter_tile(char c);
 /* ---- ggs_screens.c */
 
 #if ggs_screen_count
-void run_screen(unsigned char index);
+/* These are in a bank. They show the screen that is in screen_now. */
+extern unsigned char screen_now, card_left;
+void run_screen(void);
+void run_card(void);                         /* leaves 1 in card_left if the player chose to leave the room */
 #endif
 
 #endif

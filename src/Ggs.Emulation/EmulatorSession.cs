@@ -56,7 +56,7 @@ public sealed class EmulatorSession : IAsyncDisposable
         var session = new EmulatorSession(process);
         try
         {
-            if (await session.SendAsync("hello", null, cancel) is not ("ok ggs-emuhost 3", _)) throw new EmulatorException("The emulator helper is a different version.");
+            if (await session.SendAsync("hello", null, cancel) is not ("ok ggs-emuhost 4", _)) throw new EmulatorException("The emulator helper is a different version.");
             await session.SendAsync($"rom {HardwareProfile.For(target).Extension[1..]} {rom.Length}", rom, cancel);
             return session;
         }
@@ -68,7 +68,7 @@ public sealed class EmulatorSession : IAsyncDisposable
     }
 
     public Task HoldAsync(Keys keys, CancellationToken cancel = default) => SendAsync($"keys {(int)keys:x}", null, cancel);
-    /// <returns>The address of the breakpoint it stopped at, or null if it ran every frame.</returns>
+    /// <returns>The address of the breakpoint it stopped at, with its bank in front if it is in one, or null if it ran every frame.</returns>
     public async Task<int?> RunAsync(int frames, CancellationToken cancel = default) =>
         (await SendAsync($"run {frames}", null, cancel)).Reply is var reply && reply.StartsWith("ok break ", StringComparison.Ordinal)
             ? int.Parse(reply.AsSpan(9), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture) : null;

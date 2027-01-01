@@ -9,7 +9,7 @@
 // Replies start with "ok", "data <bytes>", "frame <w> <h> <bytes>" or "error <why>".
 //   rom <gg|sms> <bytes>   followed by the raw ROM
 //   keys <hex mask>        Gearsystem key bits held until changed
-//   run <frames>           replies "ok break <hex address>" if it stopped at a breakpoint
+//   run <frames>           replies "ok break <hex address>" if it stopped at a breakpoint. An address from 8000 on has its bank in front, as in 58123
 //   break <hex address>... where to stop, before the instruction there; none removes them all
 //   sound                  the samples since the last time, 16-bit stereo at 44100 Hz; at most the last second
 //   write <hex address> <hex value>     one byte of work RAM
@@ -64,6 +64,7 @@ int main()
     std::vector<u8> picture(GS_RESOLUTION_MAX_WIDTH_WITH_OVERSCAN * GS_RESOLUTION_MAX_HEIGHT_WITH_OVERSCAN * 4);
     std::vector<s16> samples(GS_AUDIO_BUFFER_SIZE), heard;
     bool stops = false;
+    std::vector<unsigned> wanted;
     bool loaded = false;
     unsigned held = 0;
 
@@ -81,7 +82,7 @@ int main()
         }
         if (command == "hello")
         {
-            Reply("ok ggs-emuhost 3");
+            Reply("ok ggs-emuhost 4");
             continue;
         }
         if (command == "rom")
@@ -127,17 +128,29 @@ int main()
             GearsystemCore::GS_Debug_Run debug = {};
             debug.stop_on_breakpoint = true;
             bool stopped = false;
+            unsigned at = 0;
             for (int i = 0; i < frames && !stopped; i++)
             {
                 int count = 0;
                 stopped = core->RunToVBlank(picture.data(), samples.data(), &count, stops ? &debug : nullptr) && stops;
+                if (stopped)
+                {
+                    // Every bank is read through the same addresses, so the same place in another bank is not it.
+                    at = core->GetProcessor()->GetState()->PC->GetValue();
+                    if (at >= 0x8000 && at < 0xC000) at |= static_cast<unsigned>(core->GetMemory()->GetMemoryMap()[0xFFFF]) << 16;
+                    if (std::find(wanted.begin(), wanted.end(), at) == wanted.end())
+                    {
+                        stopped = false;
+                        i--; // the rest of this frame is still to come
+                    }
+                }
                 heard.insert(heard.end(), samples.begin(), samples.begin() + count);
                 if (heard.size() > kSecond) heard.erase(heard.begin(), heard.end() - kSecond);
             }
             if (stopped)
             {
                 char where[32];
-                snprintf(where, sizeof where, "ok break %x", static_cast<unsigned>(core->GetProcessor()->GetState()->PC->GetValue()));
+                snprintf(where, sizeof where, "ok break %x", at);
                 Reply(where);
             }
             else Reply("ok");
@@ -146,7 +159,8 @@ int main()
         {
             core->GetProcessor()->ResetBreakpoints();
             stops = false;
-            for (unsigned address; in >> std::hex >> address;)
+            wanted.clear();
+            for (unsigned address; in >> std::hex >> address; wanted.push_back(address))
                 stops = core->GetProcessor()->AddBreakpoint(static_cast<u16>(address)) || stops;
             Reply("ok");
         }

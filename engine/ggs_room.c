@@ -80,6 +80,9 @@ void frame(void) {
   SMS_waitForVBlank();
   SMS_copySpritestoSAT();
   apply_scroll();
+#if ggs_rest_count
+  finish_lifts();
+#endif
 #if ggs_moving_tiles
   move_tiles();
 #endif
@@ -127,6 +130,7 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
   const ggs_tileset *set;
   const unsigned int *row;
   unsigned char y;
+  SMS_saveROMBank();
 
 #if ggs_fades
   fade_out();
@@ -143,7 +147,6 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
   ggs_state.hurt = 0;
   player_walks = 0;
   feet_x = 255;
-  find_looks();
 #if ggs_looks
   looking = 0;
 #endif
@@ -204,6 +207,8 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
       SMS_load1bppTiles(devkitSMS_font__tiles__1bpp + ((unsigned int)(ggs_letters[y] - 32) << 3), LETTER_TILE + y, 8, set->dark, set->light);
 #endif
   }
+  load_pictures();
+  find_looks();
   SMS_VRAMmemsetW(SMS_PNTAddress, 0, 32 * 28 * 2);
   SMS_mapROMBank(here->bank);
   memcpy(ggs_walls, here->solid, (unsigned int)here->width * here->height);
@@ -215,6 +220,9 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
     SMS_loadTileMap(0, y, row, here->width << 1);
     row += here->width;
   }
+#if ggs_rest_count
+  start_rests();
+#endif
 #if ggs_fades
   shade = DARKEST;
   shade_wait = SHADE_FRAMES;
@@ -222,6 +230,7 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
 #else
   load_palettes();
 #endif
+  SMS_restoreROMBank();
 }
 
 void enter_room(void) {

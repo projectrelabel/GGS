@@ -51,6 +51,30 @@ unsigned char weapon_x, weapon_y, weapon_shown;
 #endif
 #endif
 
+/* Events, scripts and screens are kept in banks, because the first 32 KB are soon full. While they run,
+   their bank is in the third slot. So everything else that uses the slot has to put back what was there. */
+void ggs_far(unsigned char bank, void (*run)(void)) {
+  SMS_saveROMBank();
+  SMS_mapROMBank(bank);
+  run();
+  SMS_restoreROMBank();
+}
+
+#if ggs_screen_count
+unsigned char screen_now, card_left;
+static void show_screen(unsigned char screen) {
+  screen_now = screen;
+  ggs_far(GGS_BANK(ggs_bank_of_screens), run_screen);
+}
+#if ggs_card_count
+unsigned char ggs_show_card(unsigned char card) {
+  screen_now = ggs_first_card + card;
+  ggs_far(GGS_BANK(ggs_bank_of_screens), run_card);
+  return card_left;
+}
+#endif
+#endif
+
 unsigned char ggs_random(void) {
   random_state ^= random_state << 7;
   random_state ^= random_state >> 9;
@@ -123,6 +147,9 @@ void ggs_restart_room(void) { ggs_leaving = 1; }
 
 void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned char is_solid) {
   if (x >= here->width || y >= here->height) return;
+#if ggs_rest_count
+  if (!change_under_rest(x, y, tile))
+#endif
   SMS_setTileatXY(x, y, tile);
   ggs_walls[(unsigned int)y * here->width + x] = is_solid;
 #if ggs_finds_ways
@@ -167,8 +194,6 @@ void main(void) {
   SMS_setSpriteMode(SPRITEMODE_TALL);
   SMS_setBackdropColor(0);
   SMS_displayOff();
-  SMS_mapROMBank(ggs_sprite_bank);
-  SMS_loadTiles(ggs_sprite_tiles, SPRITE_TILE_BASE, ggs_sprite_tile_bytes);
 #if ggs_hud_count
   start_hud();
 #endif
@@ -185,7 +210,7 @@ void main(void) {
       if (next_screen != GGS_NO_SCREEN) {
         unsigned char screen = next_screen;
         next_screen = GGS_NO_SCREEN;
-        run_screen(screen);
+        show_screen(screen);
         continue;
       }
 #endif
@@ -248,6 +273,9 @@ void main(void) {
     if (!ggs_leaving) start_attack();
 #endif
     if (ggs_leaving) continue;
+#if ggs_rest_count
+    rest_objects();
+#endif
     place_camera();
     draw_player();
   }

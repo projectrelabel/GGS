@@ -1,6 +1,6 @@
 /* Part of GGS. You may use, change and share this file in any game, under any terms,
    without credit. It comes with no warranty. */
-/* GGS engine: the title, game over and ending, and chapter screens. */
+/* GGS engine: the title, game over and ending, and chapter screens. This part is in a bank of its own. */
 #include "ggs_inside.h"
 
 #if ggs_screen_count
@@ -91,7 +91,8 @@ static unsigned char entry_chosen;
 #endif
 
 /* Shows a screen until the player chooses, then sets where to go next. */
-void run_screen(unsigned char index) {
+void run_screen(void) {
+  unsigned char index = screen_now;
   const ggs_screen *s = &ggs_screens[index];
   const ggs_tileset *set;
   unsigned char i, count = 0, chosen = 0, wait = 30, redraw = 1, width, n;
@@ -204,8 +205,8 @@ static ggs_object objects_before[GGS_MAX_OBJECTS];
 static fight_t fight_before;
 #endif
 
-unsigned char ggs_show_card(unsigned char card) {
-  const ggs_screen *s = &ggs_screens[ggs_first_card + card];
+void run_card(void) {
+  const ggs_screen *s = &ggs_screens[screen_now];
   unsigned char back = ggs_state.room, x = ggs_state.x, y = ggs_state.y, hurt = ggs_state.hurt, row;
   unsigned int cells = (unsigned int)here->width * here->height, i;
   unsigned int *map = under_card;
@@ -218,6 +219,9 @@ unsigned char ggs_show_card(unsigned char card) {
 #endif
   SMS_displayOff();
   screen_dark = 1;
+#if ggs_rest_count
+  end_rests();                                /* so that the map is that of the room alone */
+#endif
   for (row = 0; row != here->height; row++, map += here->width) SMS_saveTileMapArea(0, row, map, here->width, 1);
   for (i = 0; i != cells; i++) under_card[i] = under_card[i] & 0x1FFF | (ggs_walls[i] ? WALL_BIT : 0);
   memcpy(objects_before, ggs_objects, sizeof(ggs_objects));
@@ -225,16 +229,18 @@ unsigned char ggs_show_card(unsigned char card) {
   fight_before = fight;
 #endif
 
-  run_screen(ggs_first_card + card);
+  run_screen();
   ggs_state.room = back;
 #if ggs_has_entries
   if (s->entry_count && s->entries[entry_chosen].goes != GGS_ENTRY_ON) {
     const ggs_entry *e = &s->entries[entry_chosen];
     if (e->goes == GGS_ENTRY_TITLE) ggs_show_title();
     else ggs_go_to(e->room, e->x, e->y);
-    return 1;
+    card_left = 1;
+    return;
   }
 #endif
+  card_left = 0;
 #if ggs_has_sound
   if (s->music != GGS_KEEP_MUSIC) {
     if (song == GGS_SILENCE) ggs_stop_music();
@@ -257,6 +263,5 @@ unsigned char ggs_show_card(unsigned char card) {
   if (ways_wanted) open_ways();
 #endif
   for (row = 0, map = under_card; row != here->height; row++, map += here->width) SMS_loadTileMap(0, row, map, here->width << 1);
-  return 0;
 }
 #endif

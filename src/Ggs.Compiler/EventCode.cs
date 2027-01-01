@@ -9,16 +9,34 @@ public static class EventCode
     /// <summary>The C function for one rule. Breakpoints find it by this name.</summary>
     public static string RuleName(string sheet, int rule) => $"event_{GameData.C(sheet)}_rule_{rule + 1}";
 
-    public static string Generate(GameData d)
+    /// <summary>A file that is always there and knows which others to run, and the others, which are kept in banks.</summary>
+    public static IEnumerable<(string Name, string Text)> Generate(GameData d, CodePlan plan)
+    {
+        var s = new StringBuilder(CodeGenerator.Banner);
+        s.Append("#include \"ggs.h\"\n\nunsigned char ggs_vars[ggs_var_count];\n");
+        var parts = plan.Sheets.Select((_, i) => (Number: i + 1, Bank: $"GGS_BANK({CodePlan.BankSymbol(CodePlan.EventsName(i))})")).ToList();
+        foreach (var (n, _) in parts) s.Append($"void ggs_events_enter_{n}(void);\nvoid ggs_events_frame_{n}(void);\n");
+        foreach (string what in new[] { "enter", "frame" })
+        {
+            s.Append($"\nvoid ggs_events_{what}(void) {{\n");
+            foreach (var (n, bank) in parts) s.Append($"{(n > 1 ? "  if (ggs_leaving) return;\n" : "")}  ggs_far({bank}, ggs_events_{what}_{n});\n");
+            s.Append("}\n");
+        }
+        yield return ("ggs_events.c", s.ToString());
+        foreach (var (i, sheets) in plan.Sheets.Index()) yield return ($"ggs_events_{i + 1}.c", Part(d, plan, i + 1, sheets));
+    }
+
+    private static string Part(GameData d, CodePlan plan, int number, System.Collections.Immutable.ImmutableArray<string> sheets)
     {
         var project = d.Project;
+        var here = sheets.Select(id => project.Events[id]).ToList();
         var functions = new StringBuilder();
         var enter = new StringBuilder();
         var frame = new StringBuilder();
         int edges = 0, timers = 0;
         bool looks = project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Any(p => p.Is == "look-at"); // without one there is nothing to look back from
 
-        foreach (var (id, sheet) in project.Events)
+        foreach (var (id, sheet) in sheets.Zip(here))
         {
             var room = sheet.Room is null ? null : project.Rooms[sheet.Room];
             var enterHere = new StringBuilder();
@@ -73,10 +91,10 @@ public static class EventCode
                     default: throw new InvalidOperationException($"No code for the event \"{when.Is}\".");
                 }
             }
-            foreach (var (all, here) in new[] { (enter, enterHere), (frame, frameHere) })
+            foreach (var (all, its) in new[] { (enter, enterHere), (frame, frameHere) })
             {
-                if (here.Length == 0) continue;
-                all.Append(room is null ? $"  /* {Comment(sheet.Name)} */\n{here}" : $"  if (ggs_state.room == ROOM_{Upper(sheet.Room!)}) {{  /* {Comment(sheet.Name)} */\n{here}  }}\n");
+                if (its.Length == 0) continue;
+                all.Append(room is null ? $"  /* {Comment(sheet.Name)} */\n{its}" : $"  if (ggs_state.room == ROOM_{Upper(sheet.Room!)}) {{  /* {Comment(sheet.Name)} */\n{its}  }}\n");
             }
 
             // Each question keeps its answer, and what depends on it goes between braces.
@@ -145,7 +163,7 @@ public static class EventCode
                 "load" => "  if (ggs_load()) return;\n",
                 "erase-save" => "  ggs_erase_save();\n",
                 "restart-room" => "  ggs_restart_room();\n",
-                "script" => $"  {p["function"]}();\n",
+                "script" => plan.ScriptsInBank ? $"  ggs_far(GGS_BANK({CodePlan.BankSymbol(CodePlan.Scripts)}), {p["function"]});\n" : $"  {p["function"]}();\n",
                 _ => throw new InvalidOperationException($"No code for the action \"{p.Is}\"."),
             };
             string SetTile(EventPart p)
@@ -158,18 +176,19 @@ public static class EventCode
         }
 
         var s = new StringBuilder(CodeGenerator.Banner);
-        s.Append("#include \"ggs.h\"\n/* A check can make part of a later step needless. That is no mistake. */\n#pragma disable_warning 110\n#pragma disable_warning 126\n\nunsigned char ggs_vars[ggs_var_count];\n");
-        for (int i = 0; i < d.Said.Count; i++) s.Append($"extern const char said_{i}[];\n");
+        s.Append("#include \"ggs.h\"\n/* A check can make part of a later step needless. That is no mistake. */\n#pragma disable_warning 110\n#pragma disable_warning 126\n\n");
+        string code = functions.ToString();
+        for (int i = 0; i < d.Said.Count; i++) if (code.Contains($", said_{i})", StringComparison.Ordinal)) s.Append($"extern const char said_{i}[];\n");
         if (edges > 0) s.Append($"static unsigned char was[{edges}];     /* what was true last frame */\n");
         if (timers > 0) s.Append($"static unsigned int timer[{timers}];    /* frames so far */\n");
-        foreach (string f in project.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is == "script").Select(p => p["function"]).Distinct().Order(StringComparer.Ordinal))
+        foreach (string f in here.SelectMany(e => e.Rules).SelectMany(r => r.Then).Where(p => p.Is == "script").Select(p => p["function"]).Distinct().Order(StringComparer.Ordinal))
             s.Append($"void {f}(void);\n");
-        s.Append(functions);
-        s.Append("\nvoid ggs_events_enter(void) {\n");
+        s.Append(code);
+        s.Append($"\nvoid ggs_events_enter_{number}(void) {{\n");
         if (edges > 0 || timers > 0) s.Append("  unsigned char i;\n");
         if (edges > 0) s.Append($"  for (i = 0; i != {edges}; i++) was[i] = 0;\n");
         if (timers > 0) s.Append($"  for (i = 0; i != {timers}; i++) timer[i] = 0;\n");
-        s.Append(enter).Append("}\n\nvoid ggs_events_frame(void) {\n");
+        s.Append(enter).Append($"}}\n\nvoid ggs_events_frame_{number}(void) {{\n");
         if (edges > 0) s.Append("  unsigned char now;\n");
         return s.Append(frame).Append("}\n").ToString();
 
