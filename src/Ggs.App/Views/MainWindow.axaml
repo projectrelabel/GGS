@@ -59,13 +59,13 @@
           <ScrollViewer Name="Around" Grid.Row="2" HorizontalScrollBarVisibility="Auto" IsVisible="{Binding IsOpen}">
           <Grid Name="Bench" ColumnDefinitions="Auto,*" Margin="8 0 8 8" HorizontalAlignment="Left" VerticalAlignment="Top">
             <DockPanel Width="{DynamicResource NavWidth}" Margin="0 0 8 0" LastChildFill="False">
-              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsRooms}" c:Mark.Icon="Rooms">Rooms</RadioButton>
-              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsSprites}" c:Mark.Icon="Sprites">Sprites</RadioButton>
-              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsEvents}" c:Mark.Icon="Events">Events</RadioButton>
-              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsMusic}" c:Mark.Icon="Music">Music</RadioButton>
-              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsScreens}" c:Mark.Icon="Image">Screens</RadioButton>
-              <RadioButton Classes="nav" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsCode}" c:Mark.Icon="Code">Code</RadioButton>
-              <RadioButton Classes="nav" DockPanel.Dock="Bottom" GroupName="Section" IsChecked="{Binding IsBuild}" c:Mark.Icon="Build">Build</RadioButton>
+              <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsRooms}" c:Mark.Icon="Rooms">Rooms</RadioButton>
+              <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsSprites}" c:Mark.Icon="Sprites">Sprites</RadioButton>
+              <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsEvents}" c:Mark.Icon="Events">Events</RadioButton>
+              <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsMusic}" c:Mark.Icon="Music">Music</RadioButton>
+              <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsScreens}" c:Mark.Icon="Image">Screens</RadioButton>
+              <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Top" GroupName="Section" IsChecked="{Binding IsCode}" c:Mark.Icon="Code">Code</RadioButton>
+              <RadioButton Classes="nav" ClickMode="Press" DockPanel.Dock="Bottom" GroupName="Section" IsChecked="{Binding IsBuild}" c:Mark.Icon="Build">Build</RadioButton>
             </DockPanel>
             <DockControl Grid.Column="1" Name="Docks" />
           </Grid>

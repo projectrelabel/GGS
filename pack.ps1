@@ -12,9 +12,10 @@ if (-not $Next) { Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue
 
 Run cmake -S native/emuhost -B native/emuhost/build
 Run cmake --build native/emuhost/build --config Release --parallel 4
+# Compiled ahead of time, because otherwise everything is slow the first time it is used.
 # Both programs share one folder and one copy of .NET, so the user needs to install nothing else.
-Run dotnet publish src/Ggs.Cli -c Release "-p:Version=$Version" -r win-x64 --self-contained -o publish
-Run dotnet publish src/Ggs.App -c Release "-p:Version=$Version" -r win-x64 --self-contained -o publish
+Run dotnet publish src/Ggs.Cli -c Release "-p:Version=$Version" -r win-x64 --self-contained -p:PublishReadyToRun=true -o publish
+Run dotnet publish src/Ggs.App -c Release "-p:Version=$Version" -r win-x64 --self-contained -p:PublishReadyToRun=true -o publish
 Copy-Item native/emuhost/build/bin/ggs-emuhost.exe publish
 
 Run dotnet tool restore

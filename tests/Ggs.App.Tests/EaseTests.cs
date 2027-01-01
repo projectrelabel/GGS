@@ -229,6 +229,39 @@ public class EaseTests
         Assert.Equal(words, WelcomeView.Ago(DateTime.Parse(then, System.Globalization.CultureInfo.InvariantCulture), new DateTime(2027, 1, 10, 9, 0, 0)));
 
     [AvaloniaFact]
+    public async Task Sections_are_built_before_they_are_opened_and_stay_hidden_until_then()
+    {
+        await using var desk = await Desk.OpenAsync(project: false);
+        Assert.Null(await desk.Studio.OpenAsync(Studio.ExampleFolder(Studio.Annex)));
+        desk.Settle();
+        T Part<T>() where T : Control => desk.Window.GetVisualDescendants().OfType<T>().First();
+        int Inside(Control c) => c.GetVisualDescendants().Count();
+        int rules = desk.Studio.Project.Events.Values.First().Rules.Length;
+        int before = Inside(Part<EventsView>());
+        // It waits for as long as the user is busy.
+        var busy = Environment.TickCount64;
+        while (Environment.TickCount64 - busy < 900) { desk.Window.Readiness.Touch(); await Task.Delay(20); desk.Settle(); }
+        Assert.Equal(before, Inside(Part<EventsView>()));
+        await desk.WaitAsync(() => desk.Window.Readiness.IsDone, "the sections", 60);
+        var pages = new Control[] { Part<ArtView>(), Part<EventsView>(), Part<MusicView>(), Part<CodeView>(), Part<ArtSide>(), Part<EventsSide>(), Part<MusicSide>(), Part<ArtInspector>(), Part<MusicInspector>(), Part<ScreensInspector>() };
+        Assert.All(pages, p => Assert.False(p.IsVisible));
+        Assert.Equal(Section.Rooms, desk.Studio.Section);
+        Assert.False(desk.Studio.Session!.IsChanged);
+        Assert.True(Inside(Part<EventsView>()) > before);
+        // Opening one adds next to nothing, and shows all of it.
+        int built = Inside(Part<EventsView>());
+        desk.Studio.Section = Section.Events; desk.Settle(); desk.Settle();
+        Assert.True(Part<EventsView>().IsEffectivelyVisible);
+        Assert.InRange(Inside(Part<EventsView>()), built, built * 1.1);
+        var panel = Part<EventsView>().GetVisualDescendants().OfType<StackPanel>().First(p => p.Classes.Contains("pieces"));
+        Assert.Equal(rules, panel.Children.Count);
+        Assert.All(panel.Children, c => Assert.True(c.IsEffectivelyVisible && c.Bounds.Height > 40));
+        desk.Studio.Section = Section.Sprites; desk.Settle(); desk.Settle();
+        Assert.False(Part<EventsView>().IsVisible);
+        Assert.True(Part<ArtView>().IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
     public async Task Sections_and_tools_have_icons_that_give_way_in_a_narrow_window()
     {
         await using var desk = await Desk.OpenAsync(s => s.Theme = LookChoice.Glass);

@@ -269,9 +269,11 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     }
 
     /// <summary>How much of the console's tile memory the screen takes, or nothing if that cannot be told yet.</summary>
-    public int? Tiles
+    public int? Tiles => _tiles.Of((studio.IsOpen ? studio.Project : null, Key, studio.Target, IsPlay || !HasScreen), CountTiles);
+    private Last<(Project?, string, Target, bool), int?> _tiles;
+    private Last<(Project, int), string> _problem;
+    private int? CountTiles()
     {
-        get
         {
             if (!HasScreen) return null;
             try { return Compiler.ScreenStage.Tiles(studio.Project, Key, studio.Target); }
@@ -393,7 +395,7 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     public void RemoveCount(int index) { if (index < Counts.Length) studio.Edit("Take a count off the screen", p => p with { Hud = p.Hud.RemoveAt(index) }); }
 
     /// <summary>What is wrong with the one that is open.</summary>
-    public string Problem => !studio.IsOpen ? "" : string.Join("\n", Validator.Check(studio.Project).Where(d => IndexOf(d) == Index).Select(d => d.Fix is null ? d.Message : $"{d.Message} {d.Fix}").Append(TooMany).Where(t => t.Length > 0));
+    public string Problem => !studio.IsOpen ? "" : _problem.Of((studio.Project, Index), () => string.Join("\n", Validator.Check(studio.Project).Where(d => IndexOf(d) == Index).Select(d => d.Fix is null ? d.Message : $"{d.Message} {d.Fix}").Append(TooMany).Where(t => t.Length > 0)));
     /// <summary>The entry of the list that a problem is about, or -1 if it is about something else.</summary>
     public int IndexOf(Diagnostic problem)
     {

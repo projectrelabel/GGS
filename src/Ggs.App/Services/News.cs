@@ -8,6 +8,11 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.10.1",
+        [
+            ("Quicker between sections", "The first click on each section used to wait while GGS built it. That now happens beforehand, while you do nothing. Sections also change as the mouse button goes down."),
+            ("Starts faster", "GGS is prepared for your computer before you install it, so it takes less time to start. It needs a little more disk space for that."),
+        ]),
         new("0.10.0",
         [
             ("More room to draw", "The room map folds to one line outside Rooms. \"Show\" at its right end opens it, and each section remembers what you chose."),

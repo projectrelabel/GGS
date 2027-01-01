@@ -23,7 +23,7 @@ namespace Ggs.App.Views;
 /// </summary>
 public sealed partial class EventsView : UserControl
 {
-    private readonly StackPanel _rules = new() { Spacing = 12 };
+    private readonly StackPanel _rules = new() { Classes = { "pieces" }, Spacing = 12 };
     private readonly StackPanel _problems = new() { Spacing = 8 };
     private readonly TextBlock _added = new() { Name = "AddedNote", Classes = { "body" }, TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly List<Action> _updates = [];
@@ -258,12 +258,12 @@ public sealed partial class EventsView : UserControl
 /// <summary>The list of events, and the variables and people they share.</summary>
 public sealed class EventsSide : UserControl
 {
-    private readonly StackPanel _variables = new() { Spacing = 8 };
+    private readonly StackPanel _variables = new() { Classes = { "pieces" }, Spacing = 8 };
     private readonly Avalonia.Controls.ListBox _list = new() { Name = "EventList" };
     private EventEditor? _editor;
     private string _shape = "", _peopleShape = "";
     private bool _updating;
-    private readonly StackPanel _people = new() { Name = "People", Spacing = 8 };
+    private readonly StackPanel _people = new() { Name = "People", Classes = { "pieces" }, Spacing = 8 };
     private readonly Button _addPerson = new() { Content = "Add a person", HorizontalAlignment = HorizontalAlignment.Stretch };
 
     public EventsSide()

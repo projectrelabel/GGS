@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window, IShell
 {
     private readonly string _host = Guid.NewGuid().ToString("n");
     private readonly Workbench _workbench;
+    internal Readiness Readiness { get; }
     private WindowToastManager? _toasts;
     private int _dialogs;
     private bool _mayClose;
@@ -50,6 +51,8 @@ public sealed partial class MainWindow : Window, IShell
         Bench.AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= e.TargetObject is RoomCanvas or ArtCanvas or TrackCanvas or ScreenPreview or ListBoxItem { IsFocused: false });
         Dialogs.HostId = _host;
         _workbench = new(studio, Docks);
+        Readiness = new(studio, Docks);
+        foreach (var input in new RoutedEvent[] { PointerPressedEvent, PointerMovedEvent, PointerWheelChangedEvent, KeyDownEvent }) AddHandler(input, (object? _, RoutedEventArgs _) => Readiness.Touch(), RoutingStrategies.Tunnel, handledEventsToo: true);
         ApplyLook();
         PreferencesDialog.LookChanged += ApplyLook;
         PreferencesDialog.LayoutReset += _workbench.Reset;
@@ -160,6 +163,7 @@ public sealed partial class MainWindow : Window, IShell
         base.OnClosed(e);
         PreferencesDialog.LookChanged -= ApplyLook;
         PreferencesDialog.LayoutReset -= _workbench.Reset;
+        Readiness.Stop();
         PlayWindow?.Close();
         Studio.Dispose();
         Studio.Updates.Closed();

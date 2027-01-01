@@ -97,6 +97,12 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.10.1: done
+
+- Sections that have not been opened are built while the user does nothing (`Views/Readiness.cs`). On Clockwork Fair, on a Linux test machine, the first click on Events went from 1.3 seconds to 0.1, and on the others from about 0.25 to 0.1.
+- The Windows package is compiled ahead of time. On Linux that halved the time to the first window, from 1.4 to 0.7 seconds. Not measured on Windows.
+- Screens no longer checks the whole game each time it is opened.
+
 ## Version 0.10.0: done
 
 - The room map folds outside Rooms, by section. Where it was moved to another side or taken out of the window, it does not fold.

@@ -3,7 +3,7 @@
              x:Class="Ggs.App.Views.Inspector" x:DataType="m:Studio">
   <DockPanel>
   <v:BudgetPanel DockPanel.Dock="Bottom" />
-  <Panel>
+  <Panel Classes="pages">
     <ScrollViewer IsVisible="{Binding IsRooms}">
       <StackPanel Margin="{DynamicResource PanelPadding}" Spacing="16" DataContext="{Binding Rooms}">
         <!-- Exit -->
