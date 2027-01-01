@@ -24,10 +24,12 @@ public sealed class RoomPicture : Control
     private Size _size;
     /// <summary>Cover the whole of the space, and cut off what does not fit.</summary>
     public bool Fills { get; init; }
+    private bool _low;
 
     public void Show(Project project, Room room, Target target)
     {
         var set = project.Tilesets[room.Tileset];
+        if (_low != room.Side) { _low = room.Side; InvalidateVisual(); }
         var now = (room.Tiles, set, project.Palettes[set.Palette], target);
         if (_drawn == now) return;
         (_drawn, _picture) = (now, Pictures.From(Picture.DrawRoom(project, room, target), room.Width * 8, room.Height * 8));
@@ -44,6 +46,8 @@ public sealed class RoomPicture : Control
         var (across, down) = (all.Width / _size.Width, all.Height / _size.Height);
         double scale = Fills ? Math.Max(across, down) : Math.Min(across, down);
         var place = all.CenterRect(new Rect(_size * scale));
+        // Seen from the side, what matters is on the ground, and the top is sky.
+        if (Fills && _low) place = place.WithY(all.Bottom - place.Height);
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.MediumQuality })) context.DrawImage(_picture, new(_size), place);
     }
 }

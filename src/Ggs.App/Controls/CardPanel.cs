@@ -3,13 +3,17 @@ using Avalonia.Controls;
 
 namespace Ggs.App.Controls;
 
-/// <summary>Cards of equal size in as many columns as fit.</summary>
+/// <summary>Cards of equal size in as many columns as fit, or one fewer where a single card would be left over.</summary>
 public sealed class CardPanel : Panel
 {
     private const double Gap = 16;
     public double LeastWidth { get; set; } = 200;
 
-    private int Columns(double width) => Math.Clamp((int)((width + Gap) / (LeastWidth + Gap)), 1, Math.Max(1, Children.Count));
+    private int Columns(double width)
+    {
+        int fit = Math.Clamp((int)((width + Gap) / (LeastWidth + Gap)), 1, Math.Max(1, Children.Count));
+        return fit > 2 && Children.Count % fit == 1 ? fit - 1 : fit;
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {

@@ -36,7 +36,7 @@
 
     <StackPanel Spacing="8">
       <TextBlock Classes="title" Text="Start from" />
-      <c:CardPanel x:Name="StarterList" LeastWidth="200" />
+      <c:CardPanel x:Name="StarterList" LeastWidth="184" />
     </StackPanel>
 
     <StackPanel Spacing="8">
