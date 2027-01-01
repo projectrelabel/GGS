@@ -266,7 +266,8 @@ public class EaseTests
     {
         await using var desk = await Desk.OpenAsync(s => s.Theme = LookChoice.Glass);
         int Icons(string name) => desk.Window.GetVisualDescendants().OfType<Border>().First(b => b.Name == name && b.IsEffectivelyVisible).GetVisualDescendants().OfType<Icon>().Count(i => i.Classes.Contains("mark") && i.IsEffectivelyVisible);
-        Assert.Equal(6, Icons("Tools"));
+        Assert.Equal(5, Icons("Tools"));
+        Assert.Equal(4, Icons("LayerBar"));
         Assert.Equal(7, desk.Window.GetVisualDescendants().OfType<RadioButton>().Where(r => r.Classes.Contains("nav")).Sum(r => r.GetVisualDescendants().OfType<Icon>().Count()));
         desk.Studio.Section = Section.Sprites; desk.Settle();
         Assert.Equal(7, Icons("Tools"));
