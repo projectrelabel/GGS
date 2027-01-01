@@ -213,4 +213,30 @@ public class SideTests
         }
         finally { Directory.Delete(folder, true); }
     }
+
+    [Fact]
+    public async Task A_ledge_is_still_a_ledge_after_a_chapter_screen()
+    {
+        EventPart P(string kind, params (string, string)[] v) => EventPart.Of(kind, v);
+        var rows = Rows(20, 18, (0, 16, 20, '#'), (2, 13, 6, '='));
+        var project = Side(rows, (4, 14), change: p => p with
+        {
+            Variables = [new("health", 3), new("seen", 0)],
+            Cards = ImmutableSortedDictionary<string, Screen>.Empty.Add("two", new Screen("Two", "", "", "") { Title = "Two" }),
+            Events = ImmutableSortedDictionary<string, EventSheet>.Empty.Add("all", new("All", "side", [
+                new(P("button", ("button", "2")), [P("variable-is", ("variable", "seen"), ("compare", "equal to"), ("value", "0"))], [P("add", ("variable", "seen"), ("value", "1")), P("show-screen", ("screen", "two"))])])),
+        });
+        await using var game = await Game.StartAsync(project, Target.GameGear);
+        byte[] before = await game.Emulator.ReadRamAsync(game.Symbol("_ggs_walls"), 32 * 18);
+        await game.Emulator.PressAsync(Keys.Two, 4);
+        await game.Emulator.RunAsync(60);
+        Assert.NotEqual(0, (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_state"), 8))[7]);
+        await game.Emulator.PressAsync(Keys.One, 4);
+        await game.Emulator.RunAsync(60);
+        Assert.Equal(before, await game.Emulator.ReadRamAsync(game.Symbol("_ggs_walls"), 32 * 18));
+        // Up through it from below, and onto it.
+        await game.Emulator.HoldAsync(Keys.One); await game.Emulator.RunAsync(20);
+        await game.Emulator.HoldAsync(Keys.None); await game.Emulator.RunAsync(60);
+        Assert.Equal(11 * 8, (await game.StateAsync()).Y);
+    }
 }

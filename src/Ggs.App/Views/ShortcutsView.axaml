@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Ggs.App.Models"
+             x:Class="Ggs.App.Views.ShortcutsView" x:DataType="m:ShortcutsDialog" Height="640">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="m:ShortcutGroup">
+      <StackPanel Margin="0 0 0 20">
+        <TextBlock Classes="title" Text="{Binding Title}" Margin="0 0 0 8" />
+        <ItemsControl ItemsSource="{Binding Lines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:Shortcut">
+              <Grid ColumnDefinitions="*,12,Auto" MinHeight="24">
+                <TextBlock Text="{Binding Does}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Keys}" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <DockPanel Margin="{DynamicResource DialogPadding}" Width="720">
+    <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{Binding Title}" Margin="0 0 0 16" />
+    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0 16 0 0">
+      <Button Name="First" DockPanel.Dock="Right" Classes="primary" Command="{Binding CloseCommand}" IsDefault="True" MinWidth="64">OK</Button>
+    </DockPanel>
+    <ScrollViewer Focusable="True" AutomationProperties.Name="Keyboard shortcuts">
+      <Grid ColumnDefinitions="*,32,*" Margin="0 0 16 0">
+        <ContentControl Content="{Binding Everywhere}" />
+        <ItemsControl Grid.Column="2" ItemsSource="{Binding Sections}" />
+      </Grid>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

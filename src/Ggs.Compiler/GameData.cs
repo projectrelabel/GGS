@@ -60,7 +60,11 @@ public sealed record GameData(
     /// <summary>The same, with the counts on screen.</summary>
     public int AllSpriteTiles => SpriteTiles + HudTiles(Project);
     /// <summary>Objects that the game remembers when they are taken or opened, by their number in the whole game.</summary>
-    public static int Remembered(Project project) => project.Rooms.Values.Any(r => r.Objects.Any(o => project.Objects.TryGetValue(o.Kind, out var k) && k.CanBeGone)) ? project.Rooms.Where(r => !ScreenStage.IsStage(r.Key)).Sum(r => r.Value.Objects.Length) : 0;
+    public static int Remembered(Project project) => project.Rooms.Values.Any(r => r.Objects.Any(o => project.Objects.TryGetValue(o.Kind, out var k) && k.CanBeGone)) ? RememberedRooms(project)
+        // A screen over a long level shows only some of its things, so those have places of their own that are never marked.
+        + (project.Rooms.Keys.Any(id => StageOfLong(project, id)) ? Validator.ObjectsPerRoom : 0) : 0;
+    internal static int RememberedRooms(Project project) => project.Rooms.Where(r => !ScreenStage.IsStage(r.Key)).Sum(r => r.Value.Objects.Length);
+    internal static bool StageOfLong(Project project, string id) => ScreenStage.IsStage(id) && ScreenStage.Behind(project, id) is { } behind && project.Rooms.TryGetValue(behind, out var room) && room.IsLong;
 
     /// <summary>A tile as the console's screen map holds it.</summary>
     public ushort MapEntry(string tileset, Cell cell)
@@ -133,20 +137,26 @@ public sealed record GameData(
             var room = project.Rooms[id];
             var cells = mapped[room.Tileset];
             var bytes = new List<byte>();
-            foreach (var (i, cell) in room.Tiles.Index())
+            var set = project.Tilesets[room.Tileset];
+            byte Hold(int x, int y) => room.IsSolid(x, y, set) ? (byte)1 : room.IsLedge(x, y, set) ? (byte)2 : (byte)0;
+            // A long level is read a column at a time, so its columns come one after another, with what is solid in bits that the console ignores.
+            var order = room.IsLong ? Enumerable.Range(0, room.Tiles.Length).Select(i => i % room.Height * room.Width + i / room.Height) : Enumerable.Range(0, room.Tiles.Length);
+            foreach (int i in order)
             {
+                var cell = room.Tiles[i];
                 var tile = cells[cell.Index]; // may itself be a mirror image of an earlier tile
                 ushort entry = TileConverter.MapEntry(new(tile.Index, tile.FlipX ^ cell.FlipX, tile.FlipY ^ cell.FlipY));
                 if (!room.Front.IsDefaultOrEmpty && room.Front[i]) entry |= 0x1000; // in front of sprites
+                if (room.IsLong) entry |= (ushort)(Hold(i % room.Width, i / room.Width) << 13);
                 bytes.Add((byte)entry);
                 bytes.Add((byte)(entry >> 8));
             }
             int solidAt = bytes.Count;
-            var set = project.Tilesets[room.Tileset];
-            for (int y = 0; y < room.Height; y++)
-                for (int x = 0; x < room.Width; x++) bytes.Add(room.IsSolid(x, y, set) ? (byte)1 : room.IsLedge(x, y, set) ? (byte)2 : (byte)0);
+            if (!room.IsLong)
+                for (int y = 0; y < room.Height; y++)
+                    for (int x = 0; x < room.Width; x++) bytes.Add(Hold(x, y));
             blocks.Add(new($"room_{C(id)}", $"Room \"{id}\"", [.. bytes],
-                [($"map_{C(id)}", "unsigned int", 0), ($"solid_{C(id)}", "unsigned char", solidAt)]));
+                [($"map_{C(id)}", "unsigned int", 0), .. room.IsLong ? [] : new[] { ($"solid_{C(id)}", "unsigned char", solidAt) }]));
         }
 
         // Only kinds that a room uses are worth their space.
@@ -338,6 +348,9 @@ public static class CodeGenerator
             if (attack.Needs is { } needs) s.Append($"#define ggs_attack_needs VAR_{GameData.C(needs).ToUpperInvariant()}\n#define ggs_attack_uses_up {(attack.UsesUp ? 1 : 0)}\n");
         }
         s.Append($"#define ggs_has_side {(p.Rooms.Values.Any(r => r.Side) ? 1 : 0)}\n#define ggs_jump_button GGS_BUTTON_{p.Jump.Button}\n#define ggs_jump_speed {PlayerJump.Speed(p.Jump.Height)}\n");
+        var longs = p.Rooms.Values.Where(r => r.IsLong).ToList();
+        s.Append($"#define ggs_has_long {(longs.Count > 0 ? 1 : 0)}\n#define ggs_has_checkpoints {(kinds.Any(k => k.Touch == TouchAction.Checkpoint) ? 1 : 0)}\n");
+        if (longs.Count > 0) s.Append($"#define ggs_long_objects {Math.Max(1, longs.Max(r => r.Objects.Length))}   /* the most in one long level */\n");
         if (p.Jump.Sound is { } hop && p.Rooms.Values.Any(r => r.Side)) s.Append($"#define ggs_jump_sound SOUND_{GameData.C(hop).ToUpperInvariant()}\n");
         s.Append($"#define ggs_has_health {(p.Health is null ? 0 : 1)}\n");
         if (p.Health is { } health) s.Append($"#define ggs_health VAR_{GameData.C(health).ToUpperInvariant()}\n#define ggs_health_var {p.Variables.ToList().FindIndex(v => v.Name == health)}\n#define ggs_health_full {p.Variables.First(v => v.Name == health).Start}\n");
@@ -346,7 +359,7 @@ public static class CodeGenerator
         s.Append($"#define ggs_screen_count {p.Screens.Count + p.Cards.Count}\nextern const ggs_screen ggs_screens[];\n");
         foreach (var (kind, macro) in new[] { (ScreenKind.Title, "GGS_TITLE"), (ScreenKind.GameOver, "GGS_GAME_OVER"), (ScreenKind.Ending, "GGS_ENDING") })
             s.Append($"#define {macro} {(p.Screens.ContainsKey(kind) ? p.Screens.Keys.ToList().IndexOf(kind).ToString() : "GGS_NO_SCREEN")}\n");
-        s.Append($"#define ggs_first_card {p.Screens.Count}\n#define ggs_card_count {p.Cards.Count}\n#define ggs_card_cells {p.Rooms.Where(r => !ScreenStage.IsStage(r.Key)).Max(r => r.Value.Width * r.Value.Height)}   /* the largest room, which a chapter screen puts back */\n#define ggs_has_entries {(p.Cards.Values.Any(c => !c.Entries.IsEmpty) ? 1 : 0)}\n");
+        s.Append($"#define ggs_first_card {p.Screens.Count}\n#define ggs_card_count {p.Cards.Count}\n#define ggs_card_cells {p.Rooms.Where(r => !ScreenStage.IsStage(r.Key)).Max(r => r.Value.IsLong ? (r.Value.Objects.Length * 9 + 130) / 2 : r.Value.Width * r.Value.Height)}   /* the largest room, which a chapter screen puts back */\n#define ggs_has_entries {(p.Cards.Values.Any(c => !c.Entries.IsEmpty) ? 1 : 0)}\n");
         foreach (var (i, id) in p.Cards.Keys.Index()) s.Append($"#define CARD_{GameData.C(id).ToUpperInvariant()} {i}\n");
         bool asks = p.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then).Any(x => x.Is == "ask") || p.Scripts.Values.Any(x => x.Contains("ggs_ask", StringComparison.Ordinal));
         s.Append($"#define ggs_fades {(p.Fades ? 1 : 0)}\n#define ggs_letter_frames {(int)p.WordPace}\n#define ggs_asks {(asks ? 1 : 0)}\n#define ggs_speaker_count {p.Speakers.Count}\n#define ggs_has_portraits {(GameData.Portraits(p).Any() ? 1 : 0)}\n");
@@ -447,7 +460,7 @@ public static class CodeGenerator
         {
             string c = GameData.C(id);
             var room = d.Project.Rooms[id];
-            s.Append($"\n/* Room \"{id}\" */\nextern const unsigned int map_{c}[];\nextern const unsigned char solid_{c}[];\n");
+            s.Append($"\n/* Room \"{id}\" */\nextern const unsigned int map_{c}[];\n{(room.IsLong ? "" : $"extern const unsigned char solid_{c}[];\n")}");
             if (d.Sprites.InRoom[id] is { IsEmpty: false } seen) s.Append($"static const unsigned char pictures_in_{c}[] = {{ {string.Join(", ", seen.Select(p => p < 0 ? 255 : p))} }};\n");
             if (!room.Objects.IsEmpty)
             {
@@ -483,12 +496,12 @@ public static class CodeGenerator
         {
             string c = GameData.C(id);
             var room = d.Project.Rooms[id];
-            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")}, {(room.Music is null ? "GGS_KEEP_MUSIC" : room.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(room.Music).ToUpperInvariant()}")}, {(firsts[id] = ScreenStage.IsStage(id) ? firsts.GetValueOrDefault(ScreenStage.Behind(d.Project, id) ?? "") : before)}, {(Budget.SpritesOnALine(d.Project, room, d.Target, tens: true, flying: true, rests: d.Rests) > HardwareProfile.SpritesPerLine ? 1 : 0)}, {(room.Side ? 1 : 0)}, {d.Sprites.InRoom[id].Length}, {(d.Sprites.InRoom[id].IsEmpty ? "0" : $"pictures_in_{c}")} }}, /* {id} */\n");
-            before += room.Objects.Length;
+            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, {(room.IsLong ? "0" : $"solid_{c}")}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")}, {(room.Music is null ? "GGS_KEEP_MUSIC" : room.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(room.Music).ToUpperInvariant()}")}, {(firsts[id] = GameData.StageOfLong(d.Project, id) ? GameData.RememberedRooms(d.Project) : ScreenStage.IsStage(id) ? firsts.GetValueOrDefault(ScreenStage.Behind(d.Project, id) ?? "") : before)}, {(Budget.SpritesOnALine(d.Project, room, d.Target, tens: true, flying: true, rests: d.Rests) > HardwareProfile.SpritesPerLine ? 1 : 0)}, {(room.Side ? 1 : 0)}, {d.Sprites.InRoom[id].Length}, {(d.Sprites.InRoom[id].IsEmpty ? "0" : $"pictures_in_{c}")} }}, /* {id} */\n");
+            if (!ScreenStage.IsStage(id)) before += room.Objects.Length;
         }
         return s.Append("};\n").ToString();
 
-        string Counter(ObjectKind k) => k.Touch == TouchAction.Hurt ? "ggs_health_var" : k.Touch == TouchAction.None ? "0" : d.Project.Variables.ToList().FindIndex(v => v.Name == k.Counter).ToString();
+        string Counter(ObjectKind k) => k.Touch == TouchAction.Hurt ? "ggs_health_var" : k.Touch is TouchAction.None or TouchAction.Checkpoint ? "0" : d.Project.Variables.ToList().FindIndex(v => v.Name == k.Counter).ToString();
         string Heard(string? id) => id is null ? "GGS_NO_SOUND" : $"SOUND_{GameData.C(id).ToUpperInvariant()}";
         string Sound(ObjectKind k) => Heard(k.Touch != TouchAction.None ? k.Sound : null);
     }

@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "image": "flag-up.png",
+  "palette": "toys",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "down": [
+      "#0"
+    ],
+    "left": [
+      "#0:x"
+    ],
+    "right": [
+      "#0"
+    ],
+    "up": [
+      "#0"
+    ]
+  }
+}

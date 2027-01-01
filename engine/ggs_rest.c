@@ -97,7 +97,7 @@ static unsigned char can_settle(unsigned char i) {
   const ggs_object *o = &ggs_objects[i];
   unsigned char place = rest_place[i];
   if (place == NO_PLACE || lifting[place] || o->hidden || o->steps || (o->doing & ~GGS_IDLE) || (o->x | o->y) & 7) return 0;
-  if (!(ggs_object_kinds[o->kind].flags & GGS_CAN_REST)) return 0;
+  if (!(kind_flags[o->kind] & GGS_CAN_REST)) return 0;
   return rest_kind[place] != GGS_NO_KIND || rest_x[place] != o->x || rest_y[place] != o->y;
 }
 
@@ -105,7 +105,7 @@ static unsigned char can_settle(unsigned char i) {
 void rest_objects(void) {
   unsigned char i;
   if (!rest_total) return;
-  for (i = 0; i != here->object_count; i++) if (can_settle(i)) { settle(i); return; }
+  for (i = 0; i != live_count; i++) if (can_settle(i)) { settle(i); return; }
 }
 
 /* As a room opens, all at once. */
@@ -116,8 +116,8 @@ void start_rests(void) {
   some_lift = 0;
   for (i = 0; i != GGS_MAX_OBJECTS; i++) {
     rest_place[i] = NO_PLACE;
-    if (ggs_state.screen || i >= here->object_count || place == ggs_rest_count) continue;
-    if (!(ggs_object_kinds[ggs_objects[i].kind].flags & GGS_CAN_REST)) continue;
+    if (ggs_state.screen || IN_LONG_ROOM || i >= live_count || place == ggs_rest_count) continue;
+    if (!(kind_flags[ggs_objects[i].kind] & GGS_CAN_REST)) continue;
     rest_place[i] = place++;
     if (can_settle(i)) settle(i);
   }
@@ -135,7 +135,7 @@ void lift_objects(void) {
   unsigned char i, place;
   const ggs_object *o = ggs_objects;
   if (!rest_total) return;
-  for (i = 0; i != here->object_count; i++, o++) {
+  for (i = 0; i != live_count; i++, o++) {
     if (!(o->doing & GGS_RESTS)) continue;
     place = rest_place[i];
     if (o->steps || o->hidden || (o->doing & ~GGS_IDLE) != GGS_RESTS || o->x != rest_x[place] || o->y != rest_y[place] || o->kind != rest_kind[place]) lift(i);
@@ -153,14 +153,14 @@ void finish_lifts(void) {
 /* Before the map is copied or changed by something else. */
 void end_rests(void) {
   unsigned char i;
-  for (i = 0; i != here->object_count; i++) if (ggs_objects[i].doing & GGS_RESTS) lift(i);
+  for (i = 0; i != live_count; i++) if (ggs_objects[i].doing & GGS_RESTS) lift(i);
   finish_lifts();
 }
 
 /* A tile below something that rests is kept until it moves away. Returns 1 if there is such a thing. */
 unsigned char change_under_rest(unsigned char x, unsigned char y, unsigned int tile) {
   unsigned char i, place, dx, dy, found = 0;
-  for (i = 0; i != here->object_count; i++) {
+  for (i = 0; i != live_count; i++) {
     place = rest_place[i];
     if (place == NO_PLACE || !(ggs_objects[i].doing & GGS_RESTS) && !lifting[place]) continue;
     dx = x - (rest_x[place] >> 3);

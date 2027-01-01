@@ -4,11 +4,12 @@
 #include "ggs_inside.h"
 
 #if ggs_looks
-unsigned char looking, look_x, look_y;   /* an event looks at a place other than the player's */
-#define LOOK_X (looking ? look_x : ggs_state.x)
-#define LOOK_Y (looking ? look_y : ggs_state.y)
+unsigned char looking, look_x, look_y;   /* an event looks at a place other than the player's, in tiles */
+#define LOOK_AT(n) ((n) ? ((unsigned int)(n) << 3) - 4 : 0)   /* the middle of the tile in the middle of the picture */
+#define LOOK_X (looking ? LOOK_AT(look_x) : PLAYER_AT)
+#define LOOK_Y (looking ? LOOK_AT(look_y) : ggs_state.y)
 #else
-#define LOOK_X ggs_state.x
+#define LOOK_X PLAYER_AT
 #define LOOK_Y ggs_state.y
 #endif
 
@@ -16,12 +17,18 @@ void place_camera(void) {
   unsigned int centre;
   camera_x = 0;
   camera_y = 0;
+#if ggs_has_long
+  camera_left = 0;
+#endif
   if (room_w > VIEW_W) {
     centre = (unsigned int)LOOK_X + PLAYER_SIZE / 2;
     if (centre > VIEW_W / 2) {
       centre -= VIEW_W / 2;
       if (centre > room_w - VIEW_W) centre = room_w - VIEW_W;
       camera_x = (unsigned char)centre;
+#if ggs_has_long
+      camera_left = centre;
+#endif
     }
   }
   if (room_h > VIEW_H) {
@@ -94,7 +101,11 @@ static void find_look(unsigned char kind) {
 }
 void find_looks(void) {
   unsigned char kind;
-  for (kind = 0; kind != ggs_kind_count; kind++) find_look(kind);
+  for (kind = 0; kind != ggs_kind_count; kind++) {
+    kind_flags[kind] = ggs_object_kinds[kind].flags;
+    kind_touch[kind] = ggs_object_kinds[kind].touch;
+    find_look(kind);
+  }
 }
 static void find_next_look(void) {
   unsigned char kind;
@@ -103,6 +114,9 @@ static void find_next_look(void) {
 
 /* Where the object being drawn is, counted from 15 pixels outside the top left of the view. */
 static unsigned char at_x, at_y, at_tile;
+#if ggs_has_long && !defined(TARGET_GG)
+static unsigned char at_part;                /* only its right half is in the picture */
+#endif
 
 static void draw_there(void) {
   unsigned char x = at_x, y = at_y + draw_y;
@@ -112,6 +126,9 @@ static void draw_there(void) {
   if (x >= VIEW_W + 7) { x += draw_x; SMS_addSprite(x, y, at_tile); return; }
 #endif
   x += draw_x;
+#if ggs_has_long && !defined(TARGET_GG)
+  if (at_part) { SMS_addSprite(x + 8, y, (unsigned char)(at_tile + 2)); return; }
+#endif
   SMS_addTwoAdjoiningSprites(x, y, at_tile);
 }
 
@@ -130,6 +147,14 @@ static void draw_object(const ggs_object *o) {
   this_way = *p++;
   p++;
   if (*p++) return;                           /* hidden */
+#if ggs_has_long && !defined(TARGET_GG)
+  /* At the sides of the picture a byte does not tell which of the two it is. */
+  if (long_room && (unsigned char)(at_x + 16) < 48) {
+    int x = from_picture(o);
+    if (x < -7 || x > 255) return;
+    at_part = x < 0;
+  } else at_part = 0;
+#endif
   p++;
   this_doing = *p;
 #if ggs_rest_count
@@ -196,7 +221,7 @@ static const ggs_object **draw_front(void) {
   const ggs_object *o = ggs_objects;
   const ggs_object **later = behind;
   unsigned char i;
-  for (i = here->object_count; i; i--, o++) {
+  for (i = live_count; i; i--, o++) {
     if (!IN_PICTURE(o)) continue;
 #if ggs_rest_count
     if (o->doing & GGS_RESTS) continue;
@@ -211,6 +236,11 @@ static const ggs_object **draw_front(void) {
    picture, tens and units, and the same for the count below, in the pairs that tall sprites use. */
 #define HUD_TILE (SPRITE_TILE_BASE + ggs_picture_slots * 4)
 #define HUD_BLANK 10
+#if ggs_has_long && !defined(TARGET_GG)
+#define HUD_LEFT (long_room ? VIEW_X + 12 : VIEW_X + 4)      /* the first 8 pixels are blank there */
+#else
+#define HUD_LEFT (VIEW_X + 4)
+#endif
 #define HUD_SLOTS ((ggs_hud_count + 1) & ~1)
 static unsigned char hud_shown[HUD_SLOTS];
 
@@ -245,11 +275,11 @@ static void draw_hud(void) {
     hud_wide[i >> 1] = hud_shown[n] > 9 || hud_shown[n + 1] > 9;
   }
   n = (unsigned char)(ggs_picture_slots * 4);
-  SMS_addSprite(VIEW_X + 4, VIEW_Y + 4, n);
+  SMS_addSprite(HUD_LEFT, VIEW_Y + 4, n);
   n += 2;
-  SMS_addSprite(VIEW_X + 12, VIEW_Y + 4, n);
+  SMS_addSprite(HUD_LEFT + 8, VIEW_Y + 4, n);
   n += 2;
-  if (hud_wide[0]) SMS_addSprite(VIEW_X + 20, VIEW_Y + 4, n);
+  if (hud_wide[0]) SMS_addSprite(HUD_LEFT + 16, VIEW_Y + 4, n);
 #if ggs_hud_count > 2
   i = (unsigned char)(VIEW_X + VIEW_W - 20);
   if (hud_wide[1]) i = (unsigned char)(VIEW_X + VIEW_W - 28);
@@ -289,6 +319,9 @@ void draw_player(void) {
   unsigned char frame = ggs_player_frames[ggs_state.facing * 2 + (player_walks ? STRIDE : 0)];
   unsigned char tile = frame << 2;
   const ggs_object **o, **end;
+#if ggs_has_long
+  if (long_room) follow_camera();
+#endif
 #if ggs_rest_count
   lift_objects();
 #endif
@@ -306,10 +339,10 @@ void draw_player(void) {
 #endif
   /* The console draws only eight sprites on a line, and leaves out the last ones. Where that
      could happen the player goes first, and the others take turns, so that nothing is unseen. */
-  if (here->crowded && here->object_count) {
-    unsigned char first = ggs_state.ticks % here->object_count;
+  if (here->crowded && live_count) {
+    unsigned char first = ggs_state.ticks % live_count;
     if (PLAYER_VISIBLE) DRAW_PLAYER();
-    draw_from(first, here->object_count - first);
+    draw_from(first, live_count - first);
     draw_from(0, first);
     return;
   }

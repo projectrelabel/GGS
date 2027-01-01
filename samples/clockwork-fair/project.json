@@ -13,7 +13,7 @@
     "y": 9
   },
   "author": "GGS",
-  "version": "1.3",
+  "version": "1.4",
   "attack": {
     "way": "swing",
     "sprite": "mallet",
@@ -62,7 +62,8 @@
     "lever-3": 0,
     "wheel-open": 0,
     "on-roof": 0,
-    "met-roof": 0
+    "met-roof": 0,
+    "met-sky": 0
   },
   "health": "health",
   "onScreen": [

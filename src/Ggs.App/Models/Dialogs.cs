@@ -325,3 +325,54 @@ public sealed partial class SearchDialog : DialogModel
         await result.Open();
     }
 }
+
+/// <summary>One line of the sheet: what it does and the keys that do it.</summary>
+public sealed record Shortcut(string Does, string Keys);
+public sealed record ShortcutGroup(string Title, ImmutableArray<Shortcut> Lines);
+
+/// <summary>Every key that does something, on one sheet. The keys of the section that is open come first.</summary>
+public sealed partial class ShortcutsDialog : DialogModel
+{
+    /// <summary>The keys that work everywhere.</summary>
+    public ShortcutGroup Everywhere { get; }
+    /// <summary>The keys that work once something in a section was clicked.</summary>
+    public ImmutableArray<ShortcutGroup> Sections { get; }
+
+    public ShortcutsDialog(Studio studio) : base("Keyboard shortcuts")
+    {
+        Everywhere = new("Everywhere", [.. studio.Commands.Where(c => c.Key is not null).Select(c => new Shortcut(c.Title, c.KeyText))]);
+        var here = studio.IsOpen ? studio.Section : Section.Rooms;
+        Sections = [.. InSections.OrderBy(s => s.Section == here ? 0 : 1).Select(s => s.Group), Playing(studio.Settings.Buttons)];
+    }
+
+    private static readonly ImmutableArray<(Section? Section, ShortcutGroup Group)> InSections =
+    [
+        (Section.Rooms, new("In a room",
+        [
+            new("Paint", "B"), new("Fill", "G"), new("Rectangle", "R"), new("Erase", "E"), new("Select", "S"), new("Pick up a tile", "Alt+click"),
+            new("Turn the tile over, across or down", "X, Y"), new("Tile before, or after", "[, ]"),
+            new("Move the cursor or the chosen object", "Arrows"), new("Use the tool at the cursor", "Enter"), new("Delete what is chosen", "Delete"),
+            new("Zoom in, or out", "+, -"), new("See all of it", "0"), new("Move the view", "Space+drag"),
+            new("Show how far the player jumps, from the side", "J"), new("Along a long level", "Page Up, Page Down"), new("Start, or end, of a long level", "Home, End"),
+        ])),
+        (Section.Sprites, new("In a picture",
+        [
+            new("Pencil", "B"), new("Line", "L"), new("Rectangle", "R"), new("Fill", "G"), new("Erase", "E"), new("Pick up a colour", "I"),
+            new("Turn it over, across or down", "X, Y"), new("Colour before, or after", "[, ]"), new("Picture before, or after", "Comma, Full stop"),
+            new("Show the picture before", "O"), new("Draw at the cursor", "Enter"),
+        ])),
+        (Section.Music, new("In music",
+        [
+            new("Play from here, or stop", "Space"), new("Play from the start", "Shift+Space"), new("Notes", "Z to M, Q to P"), new("End a note", "1"),
+            new("Octave up, or down", "+, -"), new("Choose more", "Shift+arrows"), new("Choose all", "Ctrl+A"), new("Higher, or lower", "Ctrl+Up, Ctrl+Down"), new("An octave higher, or lower", "Ctrl+Shift+Up, Down"),
+            new("Cut", "Ctrl+X"), new("Clear", "Delete"),
+        ])),
+        (Section.Screens, new("On a screen", [new("Move the chosen decoration", "Arrows"), new("Delete it", "Delete"), new("Choose nothing", "Esc")])),
+    ];
+
+    private static ShortcutGroup Playing(Services.Buttons buttons) => new("In the play window",
+    [
+        .. Services.Buttons.All.Select(b => new Shortcut(b.Name, Services.Buttons.NameOf(buttons.KeyFor(b.Button)))),
+        new("Keep this moment", "F2"), new("Go back to it", "F3"), new("Fast", "F7"), new("Freeze, or go on", "F8"), new("One frame", "F9"), new("Close", "Esc"),
+    ]);
+}

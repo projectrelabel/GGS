@@ -125,6 +125,18 @@ public sealed record Room
     public const string Silence = "none";
     /// <summary>The room is seen from the side: the player jumps, and things fall. Otherwise it is seen from above.</summary>
     public bool Side { get; init; }
+    /// <summary>It is wider than the screen map, so the game draws it a column at a time.</summary>
+    public bool IsLong => Side && Width > HardwareProfile.MapColumns;
+    public static int MostColumns(bool side) => side ? HardwareProfile.LongestLevel : HardwareProfile.MapColumns;
+    /// <summary>As many columns as things can be awake in at once.</summary>
+    public const int AwakeColumns = 37;
+    /// <summary>Where in a long level the most things can be near each other, and how many. Those on a path count wherever it goes.</summary>
+    public static (int At, int Count) Crowd(Room room)
+    {
+        var spans = room.Objects.Select(o => (From: o.Path.Select(p => p.X).Append(o.X).Min(), To: o.Path.Select(p => p.X).Append(o.X).Max())).ToList();
+        return Enumerable.Range(0, Math.Max(1, room.Width - AwakeColumns + 1)).Select(x => (At: x + AwakeColumns / 2, Count: spans.Count(s => s.To >= x && s.From < x + AwakeColumns))).MaxBy(x => x.Count);
+    }
+    public static int MostObjects(bool isLong) => isLong ? Validator.ObjectsPerLevel : Validator.ObjectsPerRoom;
     /// <summary>Remembered from the file so that saving does not reshuffle its symbols.</summary>
     public ImmutableDictionary<char, Cell> Legend { get; init; } = ImmutableDictionary<char, Cell>.Empty;
 
@@ -195,7 +207,8 @@ public sealed record ObjectKind(string Name, string Sprite, bool Solid = true, b
 /// <summary>A guard walks its path until it sees the player, follows, and goes back when it has lost them.</summary>
 public enum Movement { None, Wander, Path, Chase, Guard }
 public enum Pace { Slow, Normal, Fast }
-public enum TouchAction { None, Collect, Hurt, Unlock }
+/// <summary>At a checkpoint the player starts again after losing.</summary>
+public enum TouchAction { None, Collect, Hurt, Unlock, Checkpoint }
 
 public enum AttackWay { Swing, Throw }
 

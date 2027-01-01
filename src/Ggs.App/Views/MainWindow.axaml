@@ -23,6 +23,7 @@
                   <Separator />
                   <MenuItem Header="Port a screenshot" Command="{Binding Port}" HotKey="{x:Null}" InputGesture="{Binding Port.Key}"><MenuItem.Icon><c:Icon Kind="Image" /></MenuItem.Icon></MenuItem>
                   <MenuItem Header="Your first game, step by step" Command="{Binding StartLesson}"><MenuItem.Icon><c:Icon Kind="Flag" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Header="Keyboard shortcuts" Command="{Binding Shortcuts}" HotKey="{x:Null}" InputGesture="{Binding Shortcuts.Key}"><MenuItem.Icon><c:Icon Kind="Keyboard" /></MenuItem.Icon></MenuItem>
                   <MenuItem Header="User guide" Command="{Binding Guide}" HotKey="{x:Null}" InputGesture="{Binding Guide.Key}"><MenuItem.Icon><c:Icon Kind="Info" /></MenuItem.Icon></MenuItem>
                   <MenuItem Header="Version history" Command="{Binding VersionHistory}"><MenuItem.Icon><c:Icon Kind="Star" /></MenuItem.Icon></MenuItem>
                   <MenuItem Header="What's new" Command="{Binding WhatsNew}"><MenuItem.Icon><c:Icon Kind="Star" /></MenuItem.Icon></MenuItem>
@@ -35,6 +36,7 @@
               <Button Classes="icon quiet" Command="{Binding Undo}" ToolTip.Tip="{Binding Undo.Tip}" AutomationProperties.Name="Undo"><c:Icon Kind="Undo" /></Button>
               <Button Classes="icon quiet" Command="{Binding Redo}" ToolTip.Tip="{Binding Redo.Tip}" AutomationProperties.Name="Redo"><c:Icon Kind="Redo" /></Button>
               <Button Name="PastButton" Classes="icon quiet" ToolTip.Tip="Undo history: go back to any point" AutomationProperties.Name="Undo history"><c:Icon Kind="Clock" /></Button>
+              <ToggleButton Name="PanelsButton" Classes="icon quiet" IsChecked="{Binding PanelsHidden}" ToolTip.Tip="{Binding PanelsTip}" AutomationProperties.Name="Hide all panels"><c:Icon Kind="Larger" /></ToggleButton>
               <TextBlock Name="ContextText" Classes="muted" Text="{Binding Context}" VerticalAlignment="Center" Margin="8 0 0 0" MaxWidth="260" TextTrimming="CharacterEllipsis" />
               <TextBlock Name="SavedWords" Classes="muted" Text="{Binding SavedText}" VerticalAlignment="Center" Margin="8 0 0 0" />
             </StackPanel>

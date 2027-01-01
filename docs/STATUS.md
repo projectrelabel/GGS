@@ -96,6 +96,27 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.13.0: done
+
+Works, checked by tests in an emulator on both consoles, and in the real window for the editor:
+- Long levels, up to 240 tiles wide. A test walks the whole width both ways and compares the picture with the level. Objects outside about 37 columns rest. A long level takes about as long for each frame as an ordinary room.
+- The long level in Clockwork Fair is played from end to end by a test.
+- Checkpoints, in rooms of every kind.
+- The jump preview. Tests compare it with the real game frame by frame, for every walking speed and jump height, beside walls, under ceilings and on ledges.
+- The speed of each room, from a mark that the engine sets when its work for a frame is done. A test slows one room down on purpose, and it is found.
+- Rooms with many enemies are faster than in 0.12.0. Measured in an empty room of 32 by 28 tiles, in frames of every 100: twelve wandering enemies went from 94 to 100 on a Game Gear and from 80 to 96 on a Master System. Eight that follow, shoot and can be beaten went from 87 to 99 and from 92 to 99.
+- Every room of Clockwork Fair keeps up on both consoles while the player walks about. The speed check found that the Midway did not on a Master System, so it has one duck fewer.
+- F11 hides all panels. Shift+F1 lists the keys.
+- An old fault is gone: after a chapter screen, ledges in the room became walls.
+
+Limits by design, for now:
+- Long levels scroll sideways only, and only when seen from the side. 240 columns and not 256, so that a column number always fits in one byte with space to spare.
+- On a Master System the left 8 pixels are blank in a long level.
+- A long level remembers 32 changed tiles. Older changes are forgotten once they are out of the picture.
+- Clockwork Fair, which uses everything, fills 96% of the fixed 32 KB for code. The engine for long levels is 2.4 KB of it. Games leave out what they do not use: the Platform starter fills 58%.
+- The speed check plays by itself, to and fro. It does not find the worst moment of every fight.
+- Older versions of GGS cannot build a game with a long level or a checkpoint.
+
 ## Version 0.12.0: done
 
 Works, checked by tests in an emulator on both consoles, and in the real window for the editor:

@@ -194,12 +194,6 @@
       "y": 19
     },
     {
-      "name": "Duck 2",
-      "kind": "duck",
-      "x": 19,
-      "y": 19
-    },
-    {
       "name": "Island key",
       "kind": "key",
       "x": 13,
@@ -255,7 +249,7 @@
     }
   ],
   "map": {
-    "x": 1,
+    "x": 2,
     "y": 1
   },
   "music": "fair"

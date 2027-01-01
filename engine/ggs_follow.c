@@ -63,9 +63,9 @@ void find_ways(void) {
     ways_before = ways_now;
     ways_now = ways_now == WAYS_WHEN ? 4 : ways_now + 4;
     /* What stands in the way for now counts as reached already, so that nothing goes through it. */
-    for (n = here->object_count; n; n--, o++) {
+    for (n = live_count; n; n--, o++) {
       unsigned char i;
-      if (o->hidden || !(ggs_object_kinds[o->kind].flags & GGS_SOLID)) continue;
+      if (o->hidden || !(kind_flags[o->kind] & GGS_SOLID)) continue;
       i = ggs_object_kinds[o->kind].moves;
       if (i != GGS_MOVES_NONE && i != GGS_MOVES_STAND) continue;
       at = place_in_ways(o->x >> 3, o->y >> 3) - ways_width - 1;
@@ -79,7 +79,7 @@ void find_ways(void) {
     ways_tail = (ways_tail + 1) & 127;
     return;
   }
-  for (n = here->object_count > 4 ? 2 : 5; n && ways_head != ways_tail; n--) {
+  for (n = live_count > 4 ? 2 : 5; n && ways_head != ways_tail; n--) {
     unsigned char *p = ways_queue[ways_head];
     ways_head = (ways_head + 1) & 127;
     ways_mark = ways_now;     ways_reach(p - ways_width);
@@ -98,7 +98,7 @@ unsigned char walk(unsigned char i, unsigned char way) {
   switch (way) {
     case 0: y += 8; break;
     case 1: if (y < 8) return 0; y -= 8; break;
-    case 2: if (x < 8) return 0; x -= 8; break;
+    case 2: if (x < 8 && !IN_LONG_ROOM) return 0; x -= 8; break;
     default: x += 8; break;
   }
   if (!object_fits(i, x, y)) return 0;
@@ -111,7 +111,7 @@ unsigned char walk(unsigned char i, unsigned char way) {
 /* One tile nearer to a place, given in tiles. If the first way is blocked, try the other. */
 static unsigned char walk_to(unsigned char i, unsigned char tx, unsigned char ty, unsigned char across_first) {
   const ggs_object *o = &ggs_objects[i];
-  unsigned char x = o->x >> 3, y = o->y >> 3;
+  unsigned char x = OBJECT_COLUMN(o), y = o->y >> 3;
   unsigned char dx = tx > x ? tx - x : x - tx, dy = ty > y ? ty - y : y - ty;
   unsigned char across = tx > x ? 3 : 2, down = ty > y ? 0 : 1;
   if (dx && (across_first || dx >= dy)) {
@@ -127,8 +127,7 @@ static unsigned char shoot(unsigned char i) {
   const ggs_object_kind *k = &ggs_object_kinds[o->kind];
   ggs_shot *s = &shots[1];
   unsigned char way, far, x = o->x, y = o->y;
-  const unsigned char *w;
-  signed char step;
+  unsigned char way_x, way_y;
   if (!player_shown) return 0;
   if (s->left && (++s)->left) return 0;
   if (NEAR(ggs_state.y, y, 8, 9)) {
@@ -138,11 +137,28 @@ static unsigned char shoot(unsigned char i) {
     way = ggs_state.y > y ? 0 : 1;
     far = way ? y - ggs_state.y : ggs_state.y - y;
   } else return 0;
+#if ggs_has_long
+  if (long_room && way > 1) {
+    int away = player_from(o);
+    way = away > 0 ? 3 : 2;
+    if (away < 0) away = -away;
+    if (away > 232) return 0;
+    far = away;
+  }
+#endif
   far >>= 3;
   if (far > k->sight) return 0;
-  step = way == 3 ? 1 : way == 2 ? -1 : way ? -(signed char)here->width : (signed char)here->width;
-  w = &ggs_walls[(unsigned int)((unsigned char)(y + 8) >> 3) * here->width + ((unsigned char)(x + 8) >> 3)];
-  for (; far; far--) { w += step; if (IS_WALL(*w)) return 0; }
+  way_x = x + 8;
+  way_y = y + 8;
+  for (; far; far--) {
+    switch (way) {
+      case 0: way_y += 8; break;
+      case 1: way_y -= 8; break;
+      case 2: way_x -= 8; break;
+      default: way_x += 8; break;
+    }
+    if (solid_at(way_x, way_y)) return 0;
+  }
   o->way = way;
   s->x = x; s->y = y; s->way = way;
   s->left = 90;
@@ -159,14 +175,14 @@ static unsigned char shoot(unsigned char i) {
 /* Along its path, to the next stop. */
 static void walk_path(unsigned char i) {
   ggs_object *o = &ggs_objects[i];
-  const ggs_placed *p = &here->objects[i];
+  const ggs_placed *p = &here->objects[THING(i)];
   unsigned char tx = p->x, ty = p->y;
   if (!p->stops) return;
   if (o->stop < p->stops) {
     tx = p->path[(unsigned char)(o->stop << 1)];
     ty = p->path[(unsigned char)(o->stop << 1) + 1];
   }
-  if (tx == o->x >> 3 && ty == o->y >> 3) {
+  if (tx == OBJECT_COLUMN(o) && ty == o->y >> 3) {
     if (o->stop++ == p->stops) o->stop = 0;
     if (o->stop < p->stops) {
       tx = p->path[(unsigned char)(o->stop << 1)];
@@ -206,6 +222,9 @@ void decide(unsigned char i) {
   const ggs_object_kind *k = &ggs_object_kinds[o->kind];
   o->doing &= ~GGS_WALKING;
   if (o->doing & GGS_STILL) return;
+#if ggs_has_long
+  if (long_room && !stands_on_columns(i, o->x)) return;   /* the walls beside it are not there yet */
+#endif
 #if ggs_has_shooters
   if (k->shot != GGS_NO_SHOT && !reload[i] && shoot(i)) return;
 #endif

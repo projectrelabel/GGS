@@ -48,6 +48,15 @@
       "to": "gate",
       "toX": 2,
       "toY": 9
+    },
+    {
+      "x": 0,
+      "y": 10,
+      "width": 1,
+      "height": 2,
+      "to": "skyline",
+      "toX": 156,
+      "toY": 10
     }
   ],
   "objects": [
@@ -95,7 +104,7 @@
     }
   ],
   "map": {
-    "x": 0,
+    "x": 1,
     "y": 2
   },
   "music": "fair",

@@ -75,7 +75,7 @@ public static class EventCode
                     case "player-leaves": Edge($"ggs_player_in({Area(when)})", false); break;
                     case "object-enters": Edge($"ggs_object_in({Object(when)}, {Area(when)})", true); break;
                     case "object-leaves": Edge($"ggs_object_in({Object(when)}, {Area(when)})", false); break;
-                    case "object-stops": Edge($"ggs_objects[{Object(when)}].steps", false); break;
+                    case "object-stops": Edge($"ggs_object_at({Object(when)})->steps", false); break;
                     case "player-touches": Edge($"ggs_player_touches({Object(when)})", true); break;
                     case "player-touches-any": Edge($"ggs_player_touches_any({GameData.KindName(when["kind"])})", true); break;
                     case "variable-becomes": Edge($"({Condition(when with { Is = "variable-is" })})", true); break;
@@ -146,7 +146,7 @@ public static class EventCode
                 "stop-object" => $"  ggs_let_object_move({Object(p)}, 0);  /* {Comment(p["object"])} */\n",
                 "start-object" => $"  ggs_let_object_move({Object(p)}, 1);  /* {Comment(p["object"])} */\n",
                 "walk-object" => $"  ggs_walk_object({Object(p)}, {p.Number("x")}, {p.Number("y")});  /* {Comment(p["object"])} */\n",
-                "turn-object" => $"  ggs_objects[{Object(p)}].way = {EventCatalogue.Ways.IndexOf(p["way"])};  /* {Comment(p["object"])}, {p["way"]} */\n",
+                "turn-object" => $"  ggs_object_at({Object(p)})->way = {EventCatalogue.Ways.IndexOf(p["way"])};  /* {Comment(p["object"])}, {p["way"]} */\n",
                 "walk-player" => $"  ggs_walk_player({p.Number("x")}, {p.Number("y")});\n",
                 "turn-player" => $"  ggs_state.facing = {EventCatalogue.Ways.IndexOf(p["way"])};  /* {p["way"]} */\n",
                 "look-at" => $"  ggs_look_at({p.Number("x")}, {p.Number("y")});\n",

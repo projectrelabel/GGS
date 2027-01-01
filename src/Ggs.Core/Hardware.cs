@@ -12,6 +12,8 @@ public sealed record HardwareProfile(
 {
     public const int FrameWidth = 256, FrameHeight = 192;
     public const int MapColumns = 32, MapRows = 28;
+    /// <summary>A level seen from the side can be longer than the screen map: the game replaces its columns on the way. Places in tiles stay below 256, with room for what sticks out.</summary>
+    public const int LongestLevel = 240;
     public const int TileSize = 8, BytesPerTile = 32;
     public const int VideoRam = 16 * 1024;
     /// <summary>512 patterns fit in video RAM; the screen map and sprite table take the last 64.</summary>

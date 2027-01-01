@@ -106,8 +106,11 @@ public sealed class RoomCanvas : Control
         if (Editor is not { HasRoom: true } editor || Bounds.Width < 40 || Bounds.Height < 40) return;
         var room = editor.Room;
         double most = Math.Min((Bounds.Width - 48) / (room.Width * 8), (Bounds.Height - 48) / (room.Height * 8));
+        // A long level fits by its height, and begins at the left. The strip below shows the rest.
+        if (room.IsLong) most = Math.Min((Bounds.Width - 48) / (HardwareProfile.MapColumns * 8), (Bounds.Height - 48) / (room.Height * 8));
         _zoom = ZoomSteps.LastOrDefault(z => z <= most, ZoomSteps[0]);
-        _origin = new(Math.Round((Bounds.Width - room.Width * 8 * _zoom) / 2), Math.Round((Bounds.Height - room.Height * 8 * _zoom) / 2));
+        double left = Math.Round((Bounds.Width - room.Width * 8 * _zoom) / 2);
+        _origin = new(room.IsLong ? Math.Max(24, left) : left, Math.Round((Bounds.Height - room.Height * 8 * _zoom) / 2));
         _fitted = true;
         ZoomText = $"{_zoom * 100:0}%";
         InvalidateVisual();
@@ -125,6 +128,26 @@ public sealed class RoomCanvas : Control
         ZoomText = $"{_zoom * 100:0}%";
         InvalidateVisual();
     }
+
+    /// <summary>The part of the room that can be seen, in its own pixels.</summary>
+    public Rect Seen => new(-_origin.X / _zoom, -_origin.Y / _zoom, Bounds.Width / _zoom, Bounds.Height / _zoom);
+    /// <summary>The whole room as it was last drawn.</summary>
+    internal Bitmap? Whole => _picture;
+    /// <summary>Told whenever the room has been drawn again, or another part of it is seen.</summary>
+    public event Action? Drawn;
+
+    /// <summary>Puts a place of the room, in its own pixels, in the middle from left to right.</summary>
+    public void CentreOn(double x)
+    {
+        if (Editor is not { HasRoom: true } editor) return;
+        double wide = editor.Room.Width * 8 * _zoom;
+        _origin = _origin.WithX(Math.Round(wide + 48 <= Bounds.Width ? (Bounds.Width - wide) / 2 : Math.Clamp(Bounds.Width / 2 - x * _zoom, Bounds.Width - 24 - wide, 24)));
+        _fitted = false;
+        InvalidateVisual();
+    }
+
+    /// <summary>The columns that can be seen, from the first to just after the last.</summary>
+    private (int From, int To) Columns(Room room) => (Math.Clamp(CellAt(default).X, 0, room.Width), Math.Clamp(CellAt(new(Bounds.Width, 0)).X + 1, 0, room.Width));
 
     private static Point Rounded(Point p) => new(Math.Round(p.X), Math.Round(p.Y));
     private (int X, int Y) CellAt(Point p) => ((int)Math.Floor((p.X - _origin.X) / _zoom / 8), (int)Math.Floor((p.Y - _origin.Y) / _zoom / 8));
@@ -162,16 +185,50 @@ public sealed class RoomCanvas : Control
         if (editor.ShowGrid && _zoom >= 2) DrawGrid(context, room, whole);
         if (editor.Layer == Layer.Collision) DrawCollision(context, room, set);
         DrawObjects(context, editor, project, room, target);
+        if (editor.ShowsJumps) DrawJumps(context, editor, project, room);
         if (!under && room.Reference is { Visible: true }) DrawReference(context, project, room, whole);
         DrawCursor(context, editor, project, room, set, target);
         context.DrawRectangle(new Pen(this.Token("Accent"), 1), whole.Inflate(0.5));
         if (IsFocused && _keyboardCursor) context.DrawRectangle(new Pen(this.Token("Accent"), 2), new Rect(Bounds.Size).Deflate(1));
+        // The strip draws the same picture, so it waits until this one is done.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Drawn?.Invoke(), Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private (Room? Room, Project? Project, (int X, int Y) At, Jumps? Jumps, Jumps.Reach? Reach) _jumps;
+    /// <summary>What was last shown about jumping, for tests and for the words in the corner.</summary>
+    internal Jumps.Reach? Reach => _jumps.Reach;
+
+    private Jumps.Reach? ReachFrom(Project project, Room room)
+    {
+        if (!ReferenceEquals(_jumps.Project, project) || !ReferenceEquals(_jumps.Room, room)) _jumps = (room, project, (-1, -1), new Jumps(project, room), null);
+        if (_jumps.At != _cursor) (_jumps.At, _jumps.Reach) = (_cursor, _jumps.Jumps!.From(_cursor.X, _cursor.Y));
+        return _jumps.Reach;
+    }
+
+    /// <summary>The farthest jumps from where the pointer is, and every place that one jump can reach.</summary>
+    private void DrawJumps(DrawingContext context, RoomEditor editor, Project project, Room room)
+    {
+        if (!_pointerInside && !_keyboardCursor || !Inside(_cursor) || _drag == Drag.Pan || ReachFrom(project, room) is not { } reach) return;
+        Point At(double x, double y) => new(_origin.X + x * _zoom, _origin.Y + y * _zoom);
+        var accent = this.Token("Accent");
+        var ground = new SolidColorBrush(((ISolidColorBrush)accent).Color, 0.9);
+        foreach (var (x, y) in reach.Landings) context.FillRectangle(ground, new(At(x + 3, y + 16), At(x + 13, y + 18)));
+        foreach (var pen in new[] { new Pen(Brushes.Black, 5) { LineCap = PenLineCap.Round }, new Pen(accent, 2.5) { LineCap = PenLineCap.Round } })
+            foreach (var flight in new[] { reach.Across, reach.Back, reach.Up })
+                for (int i = 1; i < flight.Places.Count; i++) context.DrawLine(pen, At(flight.Places[i - 1].X + 8, flight.Places[i - 1].Y + 8), At(flight.Places[i].X + 8, flight.Places[i].Y + 8));
+        // The player where the jump begins, and faintly where it ends.
+        if (!project.Sprites.TryGetValue(project.Settings.Player.Sprite, out var sprite)) return;
+        var picture = PlayerPicture(project, sprite, editor.Studio.Target);
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+            foreach (var (place, strength) in new[] { (reach.From, 0.95), (reach.Across.Places[^1], 0.55), (reach.Back.Places[^1], 0.55) })
+                using (context.PushOpacity(strength)) context.DrawImage(picture, new(At(place.X, place.Y + 16 - sprite.FrameHeight), At(place.X + sprite.FrameWidth, place.Y + 16)));
     }
 
     private void DrawGrid(DrawingContext context, Room room, Rect whole)
     {
         var pen = new Pen(new SolidColorBrush(Colors.Black, 0.35));
-        for (int x = 1; x < room.Width; x++) { double at = whole.X + x * 8 * _zoom - 0.5; context.DrawLine(pen, new(at, whole.Y), new(at, whole.Bottom)); }
+        var (from, to) = Columns(room);
+        for (int x = Math.Max(1, from); x < to; x++) { double at = whole.X + x * 8 * _zoom - 0.5; context.DrawLine(pen, new(at, whole.Y), new(at, whole.Bottom)); }
         for (int y = 1; y < room.Height; y++) { double at = whole.Y + y * 8 * _zoom - 0.5; context.DrawLine(pen, new(whole.X, at), new(whole.Right, at)); }
     }
 
@@ -180,7 +237,8 @@ public sealed class RoomCanvas : Control
         // A cross as well as a colour, so that it reads without telling colours apart.
         var fill = new SolidColorBrush(((ISolidColorBrush)this.Token("Error")).Color, 0.35);
         var pen = new Pen(new SolidColorBrush(Colors.White, 0.85), 1.5);
-        foreach (var (x, y) in RoomEdit.Cells(new(0, 0, room.Width, room.Height)))
+        var (from, to) = Columns(room);
+        foreach (var (x, y) in RoomEdit.Cells(new(from, 0, to - from, room.Height)))
         {
             if (room.IsLedge(x, y, set))
             {
@@ -610,6 +668,11 @@ public sealed class RoomCanvas : Control
             case Key.OemPlus or Key.Add: ZoomBy(1); break;
             case Key.OemMinus or Key.Subtract: ZoomBy(-1); break;
             case Key.D0 or Key.NumPad0: Fit(); break;
+            case Key.J when editor.Room.Side: editor.ShowJumps = !editor.ShowJumps; break;
+            case Key.PageUp when editor.Room.IsLong: CentreOn(Seen.Center.X - Seen.Width * 0.8); break;
+            case Key.PageDown when editor.Room.IsLong: CentreOn(Seen.Center.X + Seen.Width * 0.8); break;
+            case Key.Home when editor.Room.IsLong: CentreOn(0); break;
+            case Key.End when editor.Room.IsLong: CentreOn(editor.Room.Width * 8); break;
             default: e.Handled = false; break;
         }
     }
@@ -698,6 +761,12 @@ public sealed class RoomCanvas : Control
         if (Editor is not { HasRoom: true } editor || !_pointerInside && !_keyboardCursor || !Inside(_cursor)) { CursorText = ""; return; }
         var tile = editor.Tileset.Tiles[editor.Room[_cursor.X, _cursor.Y].Index];
         string name = tile.Name ?? $"tile {editor.Room[_cursor.X, _cursor.Y].Index}";
+        if (editor.ShowsJumps && ReachFrom(editor.Studio.Project, editor.Room) is { } reach)
+        {
+            static string Tiles(int n) => n == 1 ? "1 tile" : $"{n} tiles";
+            CursorText = $"From column {_cursor.X + 1} the player jumps {Tiles(reach.High)} high, and lands {Tiles(reach.FarLeft)} to the left and {Tiles(reach.FarRight)} to the right";
+            return;
+        }
         CursorText = $"Column {_cursor.X + 1}, row {_cursor.Y + 1}: {name}, {(editor.Room.IsSolid(_cursor.X, _cursor.Y, editor.Tileset) ? "solid" : editor.Room.IsLedge(_cursor.X, _cursor.Y, editor.Tileset) ? "ledge" : "open")}";
     }
 }

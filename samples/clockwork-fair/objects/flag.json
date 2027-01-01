@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "name": "Checkpoint",
+  "sprite": "flag",
+  "solid": false,
+  "pushable": false,
+  "touch": {
+    "does": "checkpoint",
+    "sound": "pick-up"
+  },
+  "beaten": {
+    "hits": 0,
+    "leaves": "flag-up"
+  }
+}

@@ -19,7 +19,8 @@ public sealed record StopPoint(string Name, string Symbol)
 }
 
 /// <summary>What the running game holds, for the panel that looks inside it.</summary>
-public sealed record Inside(string Room, int X, int Y, ImmutableArray<byte> Variables);
+/// <param name="Load">How much of the time for the last frame the game used, in percent.</param>
+public sealed record Inside(string Room, int X, int Y, ImmutableArray<byte> Variables, int Load);
 
 /// <summary>Runs the emulator at the console's own speed, away from the user interface thread.</summary>
 public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Project project, ISoundStream? sound = null, string? saveFile = null) : IAsyncDisposable
@@ -141,9 +142,9 @@ public sealed class PlaySession(EmulatorSession emulator, BuildResult build, Pro
     private async Task LookAsync(CancellationToken cancel)
     {
         if (Looked is null) return;
-        var state = await emulator.ReadRamAsync(build.Symbols["_ggs_state"], 4, cancel);
+        var state = await emulator.ReadRamAsync(build.Symbols["_ggs_state"], 11, cancel);
         byte[] values = project.Variables.IsEmpty ? [] : await emulator.ReadRamAsync(build.Symbols["_ggs_vars"], project.Variables.Length, cancel);
-        Looked.Invoke(new(_rooms.ElementAtOrDefault(state[1]) ?? "", state[2], state[3], [.. values]));
+        Looked.Invoke(new(_rooms.ElementAtOrDefault(state[1]) ?? "", state[2] + 256 * state[9], state[3], [.. values], SpeedCheck.Percent(state[10])));
     }
 
     private async Task KeepSaveAsync(CancellationToken cancel)

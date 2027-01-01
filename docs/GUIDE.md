@@ -48,6 +48,8 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
 - Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it.
 - The top of each window has the colours of the theme. **Top of the window**, in Preferences, brings back the Windows title bar.
+- F11 hides all panels, so that only the editor is left. F11 brings them back, and so does the button with the four corners at the top.
+- Shift+F1 shows every keyboard shortcut on one sheet.
 - Preferences also has larger text, taller controls and less motion.
 - **Version history**, in the project menu, tells what every version of GGS brought.
 
@@ -93,7 +95,7 @@ The player's starting place is in one room. Drag the player to move it. When the
 
 **Reference image** lets you trace a sketch or a photo. Drop one on the room. It never goes into the game.
 
-Rooms can be up to 32 by 28 tiles. A Game Gear shows 20 by 18 tiles at a time and a Master System shows 32 by 24, so larger rooms scroll.
+Rooms can be up to 32 by 28 tiles. A Game Gear shows 20 by 18 tiles at a time and a Master System shows 32 by 24, so larger rooms scroll. A room seen from the side can be much wider: see **Long levels** below.
 
 ### Rooms seen from the side
 
@@ -108,6 +110,21 @@ Under **Room** at the right, **Seen from** can be **The side**. Then the room wo
 - Falling out of the bottom of the room takes one health, and the player starts the room again.
 
 In **Screens**, choose **During play**, then **Jumping**, to set the button, the height (2, 4 or 6 tiles) and the sound. If the player also attacks, give the attack another button. A game can have both kinds of room. There are no ladders or slopes yet.
+
+**Jumps**, above the room, shows what the player can reach. Click it or press J, then point at the floor: lines show the highest and the farthest jump, and the floor is marked wherever the player can land. It is worked out the same way as in the game. Lifts and other things that move are left out, because they may be elsewhere.
+
+### Long levels
+
+A room seen from the side can be up to 240 tiles wide, which is twelve screens of a Game Gear. Set **Wide** under **Size in tiles**. Anything over 32 is a long level:
+
+- The picture moves along with the player, sideways only. The height stays 28 tiles at most.
+- The strip below the room shows the whole level. The frame is the part you see above. Click or drag to go elsewhere. Page Up, Page Down, Home and End work too.
+- It can hold 64 objects. Only those near the picture move. The others rest until the player comes, and keep their places. At most 16 can be awake at once, so GGS warns you if more are close together.
+- On a Master System the left 8 pixels stay blank in a long level. The console needs them to bring in new tiles.
+- Title screens and chapter screens that show a long level show how it begins.
+- Events can change tiles anywhere in it. It remembers the last 32 tiles they changed that are not in the picture.
+
+**Checkpoint**, under **New kind of object**, is a flag. Once the player has touched it, they start again there after losing all health or falling out of the room. To make one of your own, choose **The player comes back here** under **When the player touches it**. It can turn into another kind, such as a raised flag. Checkpoints work in every kind of room.
 
 ## Enemies, coins, keys and doors
 
@@ -149,7 +166,7 @@ Then choose an object and open **Fighting**:
 
 Events can start when an object, or any of a kind, is beaten. The condition **None of a kind are left** opens a door after the last one.
 
-Eight enemies in one room can follow or guard at full speed. If they all follow, shoot and can be beaten, use six at most, or the game slows down.
+In the largest room, twelve enemies that wander keep the game at full speed, or eight that follow, shoot and can be beaten. To see how close a room comes to its limit, use **Measure every room** under Build.
 
 ### Faces
 
@@ -319,6 +336,8 @@ The panel on the right lists what the engine can do. **Names, as C** lists the n
 - F7 runs the game four times as fast, without sound. Press it again to go back.
 - You can watch variables change, set them, and stop the game when a chosen rule runs.
 
+**Measure every room**, under Build, shows how fast each room is. The console has a fixed time for each frame, and GGS plays every room for a few seconds to see how much of it the game uses. A room near 100% still keeps up. Above that, everything in it slows down. Fewer enemies near each other help the most. GGS only walks to and fro and presses buttons, so a fight that it never gets into can take longer. **Look inside**, in the play window, shows the same while you play.
+
 The **Hardware budget** shows how much of the console the game uses. It warns you before something no longer fits, and says which room or sprite to change. While all is well it is one line, at the bottom right. Click it to see everything. Under Build it is always open.
 
 The limit people meet first is sprites on a line: eight, each 8 pixels wide. The player and every object use two. So the player and three crates can stand in one row, and a fourth thing makes something flicker. Crates are an exception: in a room where that could happen, those that rest are drawn with the background, so only the ones that move count. That does not work in rooms seen from the side, or where the floor has colours that the sprites do not have and the crate is see-through there. Counts on screen are sprites too, in the top rows of the picture.
@@ -340,6 +359,7 @@ The welcome screen opens your own copy of two finished games.
 - **Workshop**: parcels to push onto plates, a lever that puts them back, and a button that asks before it ends the game.
 - **Ghost train**: a soldier on a path, a ghost that follows the player, and a lever that stops a cart.
 - **Rooftops**, west of the gate: a room seen from the side, with a joining wall for the roofs, ledges of flags, a swing that carries the player, and a duck to land on. Button 2 jumps here, so the whistle waits until you are down.
+- **Skyline**, west of the rooftops: a long level of 160 tiles, with two swings, two checkpoints and wind-up ducks on the roofs. Its west end leads back to the gate.
 - **Tin gallery**, west of the workshop: a mallet to swing, ducks that leave coins, a guard, a toy cannon that shoots, and a prize for the last duck.
 - **Arcade**: a puzzle in C, and a jukebox.
 - **Big wheel**: a script that ends the game with a show.

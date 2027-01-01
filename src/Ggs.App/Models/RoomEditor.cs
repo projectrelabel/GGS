@@ -44,6 +44,12 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     /// <summary>The next click on the room starts the game there.</summary>
     [ObservableProperty] public partial bool PickingSpot { get; set; }
     [ObservableProperty] public partial bool ShowGrid { get; set; } = true;
+    /// <summary>In a room seen from the side: how far the player can jump from where the pointer is.</summary>
+    [ObservableProperty] public partial bool ShowJumps { get; set; }
+    public bool ShowsJumps => ShowJumps && IsSideRoom && !PickingSpot;
+    public bool IsSideRoom => HasRoom && Room.Side;
+    public bool IsLongRoom => HasRoom && Room.IsLong;
+    public int WidestRoom => Room.MostColumns(IsSideRoom);
 
     public bool IsSelect { get => Tool == Tool.Select; set { if (value) Tool = Tool.Select; } }
     public bool IsPaint { get => Tool == Tool.Paint; set { if (value) Tool = Tool.Paint; } }
@@ -73,6 +79,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     partial void OnStampChanged(Stamp? value) { if (!_keepsGroup) _group = -1; OnPropertyChanged(nameof(BrushText)); OnPropertyChanged(nameof(Group)); Redraw?.Invoke(); }
     partial void OnBrushChanged(Cell value) { Stamp = null; Redraw?.Invoke(); }
     partial void OnShowGridChanged(bool value) => Redraw?.Invoke();
+    partial void OnShowJumpsChanged(bool value) => Redraw?.Invoke();
     partial void OnChosenChanged(ObjectChoice value) { ChosenStop = -1; Tell(); studio.RefreshCommands(); Redraw?.Invoke(); }
     partial void OnPickingSpotChanged(bool value) { OnPropertyChanged(nameof(Hint)); Redraw?.Invoke(); }
 
@@ -270,7 +277,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     private void PasteObject(PlacedObject o)
     {
         if (!studio.Project.Objects.ContainsKey(o.Kind)) { studio.Shell.Notify("That kind of object is no longer in the game."); return; }
-        if (Room.Objects.Length >= Validator.ObjectsPerRoom) { studio.Shell.Notify($"A room can hold {Validator.ObjectsPerRoom} objects, and this one is full."); return; }
+        if (Room.Objects.Length >= Room.MostObjects(Room.IsLong)) { studio.Shell.Notify($"{(Room.IsLong ? "A long level" : "A room")} can hold {Room.MostObjects(Room.IsLong)} objects, and this one is full."); return; }
         Layer = Layer.Objects;
         var (x, y) = PlaceToPaste(o.X, o.Y, (x, y) => Room.Objects.Any(r => r.X == x && r.Y == y), 2);
         EditRoom("Paste the object", r => ProjectEdit.PasteObject(r, o, x, y));
@@ -433,7 +440,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public void AddObject(int x, int y)
     {
         if (Adding.Kind is not { } kind) return;
-        if (Room.Objects.Length >= Validator.ObjectsPerRoom) { studio.Shell.Notify($"A room can hold {Validator.ObjectsPerRoom} objects, and this one is full."); return; }
+        if (Room.Objects.Length >= Room.MostObjects(Room.IsLong)) { studio.Shell.Notify($"{(Room.IsLong ? "A long level" : "A room")} can hold {Room.MostObjects(Room.IsLong)} objects, and this one is full."); return; }
         string name = ProjectEdit.NewName(Adding.Name, Room.Objects.Select(o => o.Name));
         var placed = new PlacedObject(name, kind, Math.Clamp(x, 0, Room.Width - 2), Math.Clamp(y, 0, Room.Height - 2));
         if (studio.Project.Objects[kind].Moves is Movement.Path or Movement.Guard) placed = ProjectEdit.AddStop(studio.Project, Room, placed);
@@ -509,7 +516,17 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public int ViewIndex
     {
         get => !HasRoom ? -1 : Room.Side ? 1 : 0;
-        set { if (!studio.IsTelling && HasRoom && value is 0 or 1 && value != ViewIndex) studio.Edit(value == 1 ? "See the room from the side" : "See the room from above", p => p.EditRoom(RoomId, r => r with { Side = value == 1 })); }
+        set
+        {
+            if (studio.IsTelling || !HasRoom || value is not (0 or 1) || value == ViewIndex) return;
+            if (value == 0 && Room.IsLong)
+            {
+                studio.Shell.Notify($"Seen from above, a room can be {Room.MostColumns(false)} tiles wide at most. Make this one narrower first.");
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(ViewIndex))); // the list goes back to what is true
+                return;
+            }
+            studio.Edit(value == 1 ? "See the room from the side" : "See the room from above", p => p.EditRoom(RoomId, r => r with { Side = value == 1 }));
+        }
     }
     private Kept _music;
     private string[] SongIds => studio.IsOpen ? [.. studio.Project.Songs.Keys] : [];
@@ -583,7 +600,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     public int? KindSight { get => Kind?.Sight; set { if (value is { } v) EditKind("Change how far it sees", k => k with { Sight = Math.Clamp(v, 1, 32) }, "kind-sight"); } }
 
     // What happens when the player touches it
-    public static IReadOnlyList<string> TouchNames { get; } = ["Nothing by itself", "It is picked up", "It hurts the player", "It opens, for a key"];
+    public static IReadOnlyList<string> TouchNames { get; } = ["Nothing by itself", "It is picked up", "It hurts the player", "It opens, for a key", "The player comes back here"];
     public int KindTouch
     {
         get => Kind is { } k ? (int)k.Touch : -1;
@@ -596,14 +613,15 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
             {
                 string counter = now.Counter;
                 if (touch == TouchAction.Hurt) p = ProjectEdit.TurnOnHealth(p);
-                else if (touch != TouchAction.None && (counter.Length == 0 || touch != now.Touch && now.Touch != TouchAction.None))
+                else if (touch is TouchAction.Collect or TouchAction.Unlock && (counter.Length == 0 || touch != now.Touch && now.Touch != TouchAction.None))
                     p = ProjectEdit.Count(p, counter = touch == TouchAction.Unlock ? "keys" : "coins");
-                return p with { Objects = p.Objects.SetItem(id, now with { Touch = touch, Counter = counter, Solid = touch == TouchAction.Unlock || now.Solid && touch != TouchAction.Collect, Pushable = now.Pushable && touch != TouchAction.Collect }) };
+                return p with { Objects = p.Objects.SetItem(id, now with { Touch = touch, Counter = counter, Solid = touch == TouchAction.Unlock || now.Solid && touch is not (TouchAction.Collect or TouchAction.Checkpoint), Pushable = now.Pushable && touch is not (TouchAction.Collect or TouchAction.Checkpoint) }) };
             });
             if (!hadHealth && studio.Project.Health is not null) studio.Shell.Notify("The player now has health, shown in the corner. Change it in Screens.");
         }
     }
     public bool KindTouches => Kind is { Touch: not TouchAction.None };
+    public bool KindIsCheckpoint => Kind is { Touch: TouchAction.Checkpoint };
     public bool KindCounts => Kind is { Touch: TouchAction.Collect or TouchAction.Unlock };
     public string KindCounterLabel => Kind?.Touch == TouchAction.Unlock ? "It needs" : "It adds to";
     public string KindAmountLabel => Kind?.Touch switch { TouchAction.Hurt => "Health it takes", TouchAction.Unlock => "How many", _ => "How much" };

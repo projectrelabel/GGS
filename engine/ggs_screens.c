@@ -197,8 +197,8 @@ void run_screen(void) {
 
 #if ggs_card_count
 /* The room as it was, because events may have changed tiles and moved objects. The console
-   leaves the top bits of the map alone, so one of them remembers which tiles are solid. */
-#define WALL_BIT 0x8000
+   leaves the top bits of the map alone, so two of them remember which tiles are solid. */
+#define WALL_SHIFT 5                          /* of the upper byte: two bits, for walls and for ledges */
 static unsigned int under_card[ggs_card_cells];
 static ggs_object objects_before[GGS_MAX_OBJECTS];
 #if ggs_has_fights
@@ -210,6 +210,9 @@ void run_card(void) {
   unsigned char back = ggs_state.room, x = ggs_state.x, y = ggs_state.y, hurt = ggs_state.hurt, row;
   unsigned int cells = (unsigned int)here->width * here->height, i;
   unsigned int *map = under_card;
+#if ggs_has_long
+  unsigned char page = ggs_state.page, was_long = long_room;
+#endif
 #if ggs_has_sound
   unsigned char song = song_now;
 #endif
@@ -222,8 +225,15 @@ void run_card(void) {
 #if ggs_rest_count
   end_rests();                                /* so that the map is that of the room alone */
 #endif
+#if ggs_has_long
+  if (was_long) keep_long((unsigned char *)under_card);
+  else {
+#endif
   for (row = 0; row != here->height; row++, map += here->width) SMS_saveTileMapArea(0, row, map, here->width, 1);
-  for (i = 0; i != cells; i++) under_card[i] = under_card[i] & 0x1FFF | (ggs_walls[i] ? WALL_BIT : 0);
+  for (i = 0; i != cells; i++) under_card[i] = under_card[i] & 0x1FFF | (unsigned int)ggs_walls[i] << 8 + WALL_SHIFT;
+#if ggs_has_long
+  }
+#endif
   memcpy(objects_before, ggs_objects, sizeof(ggs_objects));
 #if ggs_has_fights
   fight_before = fight;
@@ -251,12 +261,19 @@ void run_card(void) {
   ggs_state.x = x;
   ggs_state.y = y;
   ggs_state.hurt = hurt;
+#if ggs_has_long
+  if (was_long) {
+    ggs_state.page = page;
+    bring_long((const unsigned char *)under_card);
+    return;
+  }
+#endif
   memcpy(ggs_objects, objects_before, sizeof(ggs_objects));
 #if ggs_has_fights
   fight = fight_before;
 #endif
   for (i = 0; i != cells; i++) {
-    ggs_walls[i] = under_card[i] & WALL_BIT ? 1 : 0;
+    ggs_walls[i] = (unsigned char)(under_card[i] >> 8) >> WALL_SHIFT;
     under_card[i] &= 0x1FFF;
   }
 #if ggs_finds_ways

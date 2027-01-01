@@ -44,6 +44,8 @@ With a game made from the **Puzzle** and the **Platform** starters, or the roofs
 | 21 | Push a crate and let it rest, 20 times. It changes from a sprite to background without a blink, and leaves no wrong tiles behind | | |
 | 22 | Jumps are smooth, and as high each time. The player lands on ledges and never sinks into the floor | | |
 | 23 | A lift carries the player without shaking | | |
+| 24 | Walk through the long level of Clockwork Fair, Skyline, both ways. No wrong tiles come in at the sides, and the picture never jumps | | |
+| 25 | Enemies come in at the sides of a long level without a flash in the wrong place | | |
 
 On a Master System, also check:
 

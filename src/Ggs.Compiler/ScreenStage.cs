@@ -50,12 +50,19 @@ public static class ScreenStage
         return (palette, paper, ink, look.Line ?? ink);
     }
 
+    /// <summary>A screen shows one picture, so of a long level it takes the beginning.</summary>
+    internal static Room Beginning(Room room) => !room.IsLong ? room : Ggs.Core.Editing.RoomEdit.Resize(room, HardwareProfile.MapColumns, room.Height) is var start ? start with
+    {
+        Objects = [.. room.Objects.Where(o => o.X + 2 <= start.Width && o.Path.All(p => p.X + 2 <= start.Width)).Take(Validator.ObjectsPerRoom)],
+        Triggers = [.. room.Triggers.Where(t => t.X + t.Width <= start.Width)],
+    } : room;
+
     private static Project Set(Project project, string key, ScreenKind? kind, Screen screen, Target target)
     {
         var (wide, high) = ScreenPicture.Size(target);
         wide /= 8;
         high /= 8;
-        var behind = screen.Room is { } id ? project.Rooms[id] : null;
+        var behind = screen.Room is { } id ? Beginning(project.Rooms[id]) : null;
         var (paletteId, paper, ink, line) = Colours(project, screen);
         var palette = project.Palettes[paletteId];
         int width = Math.Max(wide, behind?.Width ?? 0), height = Math.Max(high, behind?.Height ?? 0);

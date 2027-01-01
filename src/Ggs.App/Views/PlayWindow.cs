@@ -30,6 +30,9 @@ public sealed class PlayWindow : Window
     private readonly ToggleButton _freeze = new() { Classes = { "quiet" }, Content = "Freeze", Focusable = false };
     private readonly ToggleButton _fast = new() { Classes = { "quiet" }, Content = "Fast", Focusable = false };
     private readonly Button _return;
+    private readonly ProgressBar _load = new() { Minimum = 0, Maximum = 100, MinWidth = 0 };
+    private readonly TextBlock _loadText = new() { Classes = { "number", "muted" }, TextWrapping = TextWrapping.Wrap };
+    private readonly Queue<int> _loads = [];
     private readonly TextBlock _where = new() { Classes = { "number" } };
     private readonly List<NumericIntUpDown> _values = [];
     private readonly Border _inside;
@@ -124,7 +127,7 @@ public sealed class PlayWindow : Window
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         var bar = new StackPanel { Margin = new(12, 4, 12, 8), Spacing = 4, Children = { row, _hint } };
         DockPanel.SetDock(bar, Avalonia.Controls.Dock.Bottom);
-        _inside = new() { Classes = { "panel" }, Width = PanelWidth, IsVisible = false, CornerRadius = default, Child = new ScrollViewer { Content = Inside() } };
+        _inside = new() { Classes = { "panel" }, Width = PanelWidth, IsVisible = false, CornerRadius = default, Child = Inside() };
         DockPanel.SetDock(_inside, Avalonia.Controls.Dock.Right);
         look.IsCheckedChanged += (_, _) => { _inside.IsVisible = look.IsChecked == true; Width += _inside.IsVisible ? PanelWidth : -PanelWidth; };
         Content = new DockPanel { Children = { bar, _inside, new Border { Classes = { "canvas" }, Child = screens } } };
@@ -159,11 +162,17 @@ public sealed class PlayWindow : Window
 
     // ---- Looking inside
 
-    private StackPanel Inside()
+    private DockPanel Inside()
     {
         var session = _sessions[0];
+        // These two stay in view while the rest scrolls.
+        var top = new StackPanel { Margin = new(12, 12, 12, 4), Spacing = 16 };
         var all = new StackPanel { Margin = new(12), Spacing = 16 };
-        all.Children.Add(new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "title" }, Text = "Player" }, _where } });
+        // A number that changes would scroll itself into view, away from what the user looks at.
+        all.AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= e.TargetObject is not InputElement { IsKeyboardFocusWithin: true });
+        top.Children.Add(new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "title" }, Text = "Player" }, _where } });
+        AutomationProperties.SetName(_load, "How much of the time the game uses");
+        top.Children.Add(new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "title" }, Text = "Speed" }, _load, _loadText } });
         var variables = new StackPanel { Spacing = 8, Children = { new TextBlock { Classes = { "title" }, Text = "Variables" } } };
         for (int i = 0; i < session.Variables.Length; i++)
         {
@@ -190,13 +199,22 @@ public sealed class PlayWindow : Window
         }
         stops.Children.Add(new TextBlock { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap, Text = session.StopPoints.IsEmpty ? "Events and script functions can be chosen here once the game has some." : "The game freezes when it is about to run, before its conditions are looked at." });
         all.Children.Add(stops);
-        return all;
+        DockPanel.SetDock(top, Avalonia.Controls.Dock.Top);
+        return new() { Children = { top, new ScrollViewer { Content = all } } };
     }
 
     private void Show(Inside inside)
     {
         if (!_inside.IsVisible) return;
         _where.Text = $"{inside.Room}\nColumn {(inside.X + 4) / 8}, row {(inside.Y + 4) / 8}";
+        // The busiest of about the last second, because single frames go by too fast to read.
+        _loads.Enqueue(inside.Load);
+        while (_loads.Count > 60) _loads.Dequeue();
+        int most = _loads.Max();
+        _load.Value = Math.Min(most, 100);
+        _load.Classes.Set("error", most >= 100);
+        _load.Classes.Set("warning", most is >= 85 and < 100);
+        _loadText.Text = $"{most}% of the time for a frame{(most >= 100 ? ", so the game slows down" : most >= 85 ? ", nearly full" : "")}";
         _showing = true;
         for (int i = 0; i < _values.Count && i < inside.Variables.Length; i++)
             if (!_values[i].IsKeyboardFocusWithin && _values[i].Value != inside.Variables[i]) _values[i].Value = inside.Variables[i];

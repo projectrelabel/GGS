@@ -127,7 +127,7 @@ public static class RoomEdit
     /// <summary>Keeps the top left corner in place. New cells get the first tile; exits that no longer fit are dropped.</summary>
     public static Room Resize(Room room, int width, int height)
     {
-        width = Math.Clamp(width, 4, HardwareProfile.MapColumns);
+        width = Math.Clamp(width, 4, Room.MostColumns(room.Side));
         height = Math.Clamp(height, 4, HardwareProfile.MapRows);
         if (width == room.Width && height == room.Height) return room;
         var cells = Cells(new(0, 0, width, height)).ToArray();

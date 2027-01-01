@@ -13,12 +13,12 @@ void idle_frame(void) {
 }
 
 #if ggs_walks_player
-void ggs_walk_player(unsigned char x, unsigned char y) {
-  x <<= 3;
+void ggs_walk_player(unsigned char to, unsigned char y) {
+  unsigned int x = (unsigned int)to << 3;
   y <<= 3;
-  while (ggs_state.x != x || ggs_state.y != y) {
-    if (ggs_state.x < x) { ggs_state.facing = 3; ggs_state.x++; }
-    else if (ggs_state.x > x) { ggs_state.facing = 2; ggs_state.x--; }
+  while (PLAYER_AT != x || ggs_state.y != y) {
+    if (PLAYER_AT < x) { ggs_state.facing = 3; if (!++ggs_state.x) ggs_state.page++; }
+    else if (PLAYER_AT > x) { ggs_state.facing = 2; if (!ggs_state.x--) ggs_state.page--; }
     else if (ggs_state.y < y) { ggs_state.facing = 0; ggs_state.y++; }
     else { ggs_state.facing = 1; ggs_state.y--; }
     move_objects(0);
@@ -33,7 +33,14 @@ void ggs_walk_player(unsigned char x, unsigned char y) {
 
 #if ggs_walks_objects
 void ggs_walk_object(unsigned char object, unsigned char x, unsigned char y) {
-  ggs_object *o = &ggs_objects[object];
+  ggs_object *o;
+#if ggs_has_long
+  if (long_room && slot_of(object) == 255) {  /* it is far away, so nobody sees it walk */
+    ggs_move_object(object, x, y);
+    return;
+  }
+#endif
+  o = ggs_object_at(object);
   x <<= 3;
   y <<= 3;
   o->steps = 0;
@@ -55,21 +62,31 @@ void ggs_walk_object(unsigned char object, unsigned char x, unsigned char y) {
 #endif
 
 #if ggs_looks
-static unsigned char towards(unsigned char from, unsigned char to) {
+#if ggs_has_long
+#define PICTURE_LEFT (long_room ? camera_left : camera_x)
+#else
+#define PICTURE_LEFT camera_x
+#endif
+static unsigned int towards(unsigned int from, unsigned int to) {
   if (from < to) return to - from > 2 ? from + 2 : to;
   return from - to > 2 ? from - 2 : to;
 }
 static void pan(void) {
-  unsigned char x, y, there;
+  unsigned char y, there;
+  unsigned int x;
   do {
-    x = camera_x;
+    x = PICTURE_LEFT;
     y = camera_y;
     player_walks = 0;
     move_objects(0);
     place_camera();
-    x = towards(x, camera_x);
+    x = towards(x, PICTURE_LEFT);
     y = towards(y, camera_y);
-    there = x == camera_x && y == camera_y;
+    there = x == PICTURE_LEFT && y == camera_y;
+#if ggs_has_long
+    camera_left = x;
+    if (long_room) follow_camera();
+#endif
     camera_x = x;
     camera_y = y;
     draw_player();
@@ -77,8 +94,8 @@ static void pan(void) {
   } while (!there);
 }
 void ggs_look_at(unsigned char x, unsigned char y) {
-  look_x = x ? (x << 3) - 4 : 0;              /* the middle of the tile in the middle of the picture */
-  look_y = y ? (y << 3) - 4 : 0;
+  look_x = x;
+  look_y = y;
   looking = 1;
   pan();
 }

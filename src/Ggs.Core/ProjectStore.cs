@@ -459,9 +459,10 @@ public static partial class ProjectStore
             }
             int before = Problems.Count;
             int height = d.Tiles.Length, width = height == 0 ? 0 : d.Tiles[0].Length;
-            if (width is < 1 or > HardwareProfile.MapColumns || height is < 1 or > HardwareProfile.MapRows)
+            int most = Room.MostColumns(d.Side ?? false);
+            if (width < 1 || width > most || height is < 1 or > HardwareProfile.MapRows)
             {
-                Error("GGS051", file, $"The room is {width}x{height} tiles; it can be at most {HardwareProfile.MapColumns}x{HardwareProfile.MapRows}.");
+                Error("GGS051", file, $"The room is {width}x{height} tiles; it can be at most {most}x{HardwareProfile.MapRows}.", width > most && d.Side != true ? "Only a room seen from the side can be longer." : null);
                 return null;
             }
             var names = tileset.Tiles.Select((t, i) => (t.Name, i)).Where(t => t.Name is not null).ToDictionary(t => t.Name!, t => t.i);
@@ -637,7 +638,7 @@ public static partial class ProjectStore
             if (used.Contains(cell)) symbols.TryAdd(cell, symbol);
         var taken = symbols.Values.ToHashSet();
         // Rooms with very many different tiles continue into CJK ideographs, which are one character each and always printable.
-        var free = Symbols.Concat(Enumerable.Range(0x4E00, HardwareProfile.MapColumns * HardwareProfile.MapRows).Select(i => (char)i)).Where(c => !taken.Contains(c)).GetEnumerator();
+        var free = Symbols.Concat(Enumerable.Range(0x4E00, HardwareProfile.LongestLevel * HardwareProfile.MapRows).Select(i => (char)i)).Where(c => !taken.Contains(c)).GetEnumerator();
         foreach (var cell in room.Tiles)
             if (!symbols.ContainsKey(cell)) { free.MoveNext(); symbols[cell] = free.Current; }
 

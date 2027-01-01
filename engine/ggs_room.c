@@ -80,6 +80,9 @@ void frame(void) {
   SMS_waitForVBlank();
   SMS_copySpritestoSAT();
   apply_scroll();
+#if ggs_has_long
+  put_column();
+#endif
 #if ggs_rest_count
   finish_lifts();
 #endif
@@ -129,7 +132,7 @@ unsigned char feet_x, feet_y;           /* where ways out were last looked for *
 void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, unsigned char music) {
   const ggs_tileset *set;
   const unsigned int *row;
-  unsigned char y;
+  unsigned char y, *walls = ggs_walls;
   SMS_saveROMBank();
 
 #if ggs_fades
@@ -143,6 +146,12 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
   origin_y = room_h < VIEW_H ? ((VIEW_H - room_h) >> 1) & 0xF8 : 0;
   ggs_state.room = index;
   ggs_state.x = tile_x << 3;
+#if ggs_has_long
+  long_room = here->width > 32;
+  ggs_state.page = tile_x >> 5;
+#endif
+  for (y = 0; y != here->height; y++, walls += IN_LONG_ROOM ? 32 : here->width) wall_row[y] = walls;
+  live_count = here->object_count;
   ggs_state.y = tile_y << 3;
   ggs_state.hurt = 0;
   player_walks = 0;
@@ -180,7 +189,16 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
 #if ggs_finds_ways
   ways_wanted = ways_now = 0;
 #endif
-  for (y = 0; y != here->object_count; y++) {
+#if ggs_has_long
+  for (y = 0; y != GGS_MAX_OBJECTS; y++) { who[y] = y; pages[y] = 0; }
+  if (long_room) {
+    start_long();
+#if ggs_gone_count
+    for (y = 0; y != here->object_count; y++) if (is_gone(y)) stored[y].hidden = 1;
+#endif
+  }
+#endif
+  for (y = 0; y != live_count; y++) {
 #if ggs_finds_ways
     unsigned char moves = ggs_object_kinds[here->objects[y].kind].moves;
     if (!IN_SIDE_ROOM && (moves == GGS_MOVES_CHASE || moves == GGS_MOVES_GUARD)) ways_wanted = 1;
@@ -214,6 +232,18 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
   load_pictures();
   find_looks();
   SMS_VRAMmemsetW(SMS_PNTAddress, 0, 32 * 28 * 2);
+#if ggs_has_long
+#ifndef TARGET_GG
+  /* The first column hides where one tile of the level is exchanged for another. */
+  if (long_room) SMS_VDPturnOnFeature(VDPFEATURE_LEFTCOLBLANK);
+  else SMS_VDPturnOffFeature(VDPFEATURE_LEFTCOLBLANK);
+#endif
+  if (long_room) {
+    place_camera();
+    fill_columns();
+    wake_things();
+  } else {
+#endif
   SMS_mapROMBank(here->bank);
   memcpy(ggs_walls, here->solid, (unsigned int)here->width * here->height);
 #if ggs_finds_ways
@@ -224,6 +254,9 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
     SMS_loadTileMap(0, y, row, here->width << 1);
     row += here->width;
   }
+#if ggs_has_long
+  }
+#endif
 #if ggs_rest_count
   start_rests();
 #endif
@@ -237,13 +270,18 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
   SMS_restoreROMBank();
 }
 
-void enter_room(void) {
-  entry_x = next_x;
-  entry_y = next_y;
+/* Where the player starts again in this room, with everything as it is now. */
+void keep_place(unsigned char x, unsigned char y) {
+  entry_x = x;
+  entry_y = y;
   memcpy(vars_before, ggs_vars, ggs_var_count);
 #if ggs_gone_count
   memcpy(gone_before, gone, ggs_gone_count);
 #endif
+}
+
+void enter_room(void) {
+  keep_place(next_x, next_y);
   open_room(next_room, next_x, next_y, ggs_rooms[next_room].music);
   place_camera();
   draw_player();

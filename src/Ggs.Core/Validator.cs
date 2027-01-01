@@ -9,6 +9,8 @@ public static class Validator
 
     /// <summary>The engine keeps this many objects moving at once.</summary>
     public const int ObjectsPerRoom = 16;
+    /// <summary>In a long level those far from the picture wait, so it can hold more.</summary>
+    public const int ObjectsPerLevel = 64;
 
     public static List<Diagnostic> Check(Project project)
     {
@@ -58,7 +60,7 @@ public static class Validator
             {
                 if (kind.Amount is < 1 or > 99) Error("GGS136", file, $"\"{kind.Name}\" has an amount of {kind.Amount}; it must be from 1 to 99.");
                 if (kind.Touch == TouchAction.Hurt) { if (project.Health is null) Error("GGS137", file, $"\"{kind.Name}\" hurts the player, but the player has no health.", "Turn on health in Screens."); }
-                else if (!project.Variables.Any(v => v.Name == kind.Counter)) Error("GGS138", file, kind.Counter.Length == 0 ? $"\"{kind.Name}\" needs a variable to count with." : $"\"{kind.Name}\" counts with the variable \"{kind.Counter}\", which does not exist.");
+                else if (kind.Touch != TouchAction.Checkpoint && !project.Variables.Any(v => v.Name == kind.Counter)) Error("GGS138", file, kind.Counter.Length == 0 ? $"\"{kind.Name}\" needs a variable to count with." : $"\"{kind.Name}\" counts with the variable \"{kind.Counter}\", which does not exist.");
                 if (kind.Touch == TouchAction.Unlock && !kind.Solid) Error("GGS139", file, $"\"{kind.Name}\" is locked, but the player can walk through it.", "Tick \"Blocks the player\".");
                 if (kind.Sound is { } sound && !project.Sounds.ContainsKey(sound)) Error("GGS148", file, $"\"{kind.Name}\" makes the sound \"{sound}\", which does not exist.");
             }
@@ -162,7 +164,11 @@ public static class Validator
 
         void CheckObjects(string file, Room room)
         {
-            if (room.Objects.Length > ObjectsPerRoom) Error("GGS140", file, $"\"{room.Name}\" has {room.Objects.Length} objects; at most {ObjectsPerRoom} fit in a room.");
+            int most = Room.MostObjects(room.IsLong);
+            if (room.Objects.Length > most) Error("GGS140", file, $"\"{room.Name}\" has {room.Objects.Length} objects; at most {most} fit in a {(room.IsLong ? "long level" : "room")}.");
+            if (room.Width > Room.MostColumns(room.Side)) Error("GGS127", file, $"\"{room.Name}\" is {room.Width} tiles wide; seen from above, a room can be at most {HardwareProfile.MapColumns}.", "See it from the side, or make it narrower.");
+            if (room.IsLong && Room.Crowd(room) is { Count: > ObjectsPerRoom } crowd)
+                found.Add(new(Severity.Warning, "GGS128", $"Around column {crowd.At} of \"{room.Name}\", {crowd.Count} objects are close together, and only {ObjectsPerRoom} can be awake at once. The others stay away until there is room.", file, Fix: "Spread them out."));
             if (!project.Tilesets.TryGetValue(room.Tileset, out var set)) return;
             for (int i = 0; i < room.Objects.Length; i++)
             {

@@ -15,8 +15,9 @@ public sealed partial class CentreView : UserControl
         SizeChanged += (_, e) => Tools.Classes.Set("slim", e.NewSize.Width < 780);
         Canvas.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = e.DataTransfer.TryGetFiles() is { Length: > 0 } || e.DataTransfer.TryGetBitmap() is not null ? DragDropEffects.Copy : DragDropEffects.None);
         Canvas.AddHandler(DragDrop.DropEvent, OnDrop);
+        Strip.Canvas = Canvas;
         // In a narrow editor the view buttons make way for the tools; the wheel and the +, - and 0 keys still zoom.
-        SizeChanged += (_, e) => { foreach (var c in ViewTools.Children.Skip(1)) c.IsVisible = e.NewSize.Width >= 660; };
+        SizeChanged += (_, e) => { foreach (var c in ViewTools.Children.Skip(2)) c.IsVisible = e.NewSize.Width >= 660; };
     }
 
     private Studio Studio => (Studio)DataContext!;
@@ -24,6 +25,14 @@ public sealed partial class CentreView : UserControl
     private void ZoomOut(object? sender, RoutedEventArgs e) => Canvas.ZoomBy(-1);
     private void ZoomFit(object? sender, RoutedEventArgs e) => Canvas.Fit();
     private void AddScreen(object? sender, RoutedEventArgs e) => Studio.Screens.Add();
+    private async void MeasureSpeed(object? sender, RoutedEventArgs e) => await Studio.Speed.MeasureAsync();
+    private void OpenRoom(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: SpeedLine line } || !Studio.IsOpen || !Studio.Project.Rooms.ContainsKey(line.Id)) return;
+        Studio.Section = Section.Rooms;
+        Studio.Rooms.ShowMap = false;
+        Studio.Rooms.Open(line.Id);
+    }
     private async void InstallCompiler(object? sender, RoutedEventArgs e) => await Studio.InstallCompilerAsync();
 
     private async void OnDrop(object? sender, DragEventArgs e)

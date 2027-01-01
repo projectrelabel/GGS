@@ -19,6 +19,7 @@
               </WrapPanel>
               <WrapPanel Name="ViewTools" Orientation="Horizontal" ItemSpacing="4" LineSpacing="4">
                 <ToggleButton Classes="outline" IsChecked="{Binding ReferenceVisible}" IsVisible="{Binding HasReference}" Content="{Binding ReferenceButton}" Margin="0 0 8 0" />
+                <ToggleButton Name="JumpsButton" Classes="quiet" IsChecked="{Binding ShowJumps}" IsVisible="{Binding IsSideRoom}" ToolTip.Tip="Show where the player can jump to from where you point (J)" c:Mark.Icon="Jump">Jumps</ToggleButton>
                 <ToggleButton Classes="icon quiet" IsChecked="{Binding ShowGrid}" ToolTip.Tip="Grid" AutomationProperties.Name="Grid"><c:Icon Kind="Grid" /></ToggleButton>
                 <Button Classes="icon quiet" Click="ZoomOut" ToolTip.Tip="Zoom out (-)" AutomationProperties.Name="Zoom out"><c:Icon Kind="ZoomOut" /></Button>
                 <Button Classes="quiet" Click="ZoomFit" ToolTip.Tip="Fit the room (0)" MinWidth="58"><TextBlock Classes="number" Text="{Binding #Canvas.ZoomText}" /></Button>
@@ -26,6 +27,7 @@
               </WrapPanel>
             </c:SpreadPanel>
           </Border>
+          <c:LevelStrip x:Name="Strip" DockPanel.Dock="Bottom" IsVisible="{Binding IsLongRoom}" AutomationProperties.Name="The whole level" ToolTip.Tip="Click or drag to go to another part of the level" />
           <Border Classes="canvas">
             <Panel>
               <c:RoomCanvas Name="Canvas" Editor="{Binding}" DragDrop.AllowDrop="True" AutomationProperties.Name="Room" />
@@ -91,6 +93,27 @@
           <SelectableTextBlock Classes="code" Text="{Binding ReportText}" TextWrapping="Wrap" />
         </StackPanel>
         <TextBlock Classes="body muted" Text="Build the game to see its size and any problems here." IsVisible="{Binding IsUntried}" />
+        <StackPanel Name="SpeedPart" Spacing="8" DataContext="{Binding Speed}" HorizontalAlignment="Stretch">
+          <TextBlock Classes="heading" Text="Speed" />
+          <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Each frame has a fixed time. GGS plays every room for a few seconds and shows how much of that time it takes. Above 100% the game slows down." />
+          <ItemsControl ItemsSource="{Binding Lines}" IsVisible="{Binding HasLines}" Grid.IsSharedSizeScope="True">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="m:SpeedLine">
+                <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="OpenRoom" ToolTip.Tip="Open this room">
+                  <Grid ColumnDefinitions="180,160,12,*">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <ProgressBar Grid.Column="1" Classes.error="{Binding IsSlow}" Classes.warning="{Binding IsClose}" Minimum="0" Maximum="100" Value="{Binding Most}" VerticalAlignment="Center" MinWidth="0" AutomationProperties.Name="{Binding Name}" />
+                    <TextBlock Grid.Column="3" Classes="number" Text="{Binding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Name="MeasureButton" Click="MeasureSpeed" Content="{Binding ButtonText}" />
+            <TextBlock Classes="body" Text="{Binding Note}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="540" />
+          </StackPanel>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </Panel>

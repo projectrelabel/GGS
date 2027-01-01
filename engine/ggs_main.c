@@ -12,6 +12,9 @@ unsigned int origin_x, origin_y;      /* centring inside the view */
 unsigned char camera_x, camera_y;
 unsigned char player_walks;
 unsigned char ggs_walls[32 * 28];            /* a copy, so that events can change it */
+unsigned char *wall_row[28];
+unsigned char live_count;
+unsigned char kind_flags[ggs_kind_count], kind_touch[ggs_kind_count];
 unsigned char screen_dark = 1;               /* the picture is off while a room loads */
 
 unsigned char ggs_leaving;
@@ -75,6 +78,11 @@ unsigned char ggs_show_card(unsigned char card) {
 #endif
 #endif
 
+#if !ggs_has_long
+ggs_object *ggs_object_at(unsigned char object) { return &ggs_objects[object]; }
+unsigned char ggs_object_column(unsigned char object) { return ggs_objects[object].x >> 3; }
+#endif
+
 unsigned char ggs_random(void) {
   random_state ^= random_state << 7;
   random_state ^= random_state >> 9;
@@ -90,8 +98,9 @@ void ggs_go_to(unsigned char to, unsigned char x, unsigned char y) {
 }
 
 void ggs_let_object_move(unsigned char object, unsigned char moves) {
-  if (moves) ggs_objects[object].doing &= ~GGS_STILL;
-  else ggs_objects[object].doing |= GGS_STILL;
+  ggs_object *o = ggs_object_at(object);
+  if (moves) o->doing &= ~GGS_STILL;
+  else o->doing |= GGS_STILL;
 }
 
 void new_game(void) {
@@ -142,33 +151,55 @@ void ggs_show_ending(void) {
 #endif
 }
 
-/* The arrival place is still in next_x and next_y from when the player came in. */
-void ggs_restart_room(void) { ggs_leaving = 1; }
+/* From where the player came in, or from the last checkpoint. */
+void ggs_restart_room(void) { ggs_go_to(ggs_state.room, entry_x, entry_y); }
 
 void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned char is_solid) {
   if (x >= here->width || y >= here->height) return;
+#if ggs_has_long
+  if (long_room) {
+    if (!change_column(x, y, tile, is_solid)) return;
+    x &= 31;
+  }
+#endif
 #if ggs_rest_count
   if (!change_under_rest(x, y, tile))
 #endif
   SMS_setTileatXY(x, y, tile);
-  ggs_walls[(unsigned int)y * here->width + x] = is_solid;
+  wall_row[y][x] = is_solid;
 #if ggs_finds_ways
   ways_old = 1;
 #endif
 }
 
 unsigned char ggs_is_solid(unsigned char x, unsigned char y) {
-  return x >= here->width || y >= here->height || IS_WALL(ggs_walls[(unsigned int)y * here->width + x]);
+  if (x >= here->width || y >= here->height) return 1;
+#if ggs_has_long
+  if (long_room) {                            /* it may be far from what the console has now */
+    unsigned int n;
+    if (ON_COLUMNS(x << 3) && (unsigned char)(x - PLAYER_COLUMN + 16) < 32) return IS_WALL(wall_row[y][x & 31]);
+    SMS_saveROMBank();
+    SMS_mapROMBank(here->bank);
+    n = here->map[(unsigned int)x * here->height + y];
+    SMS_restoreROMBank();
+    return IS_WALL((unsigned char)(n >> 8) >> 5);
+  }
+#endif
+  return IS_WALL(wall_row[y][x]);
 }
 
 void ggs_move_object(unsigned char object, unsigned char x, unsigned char y) {
-  ggs_objects[object].x = x << 3;
-  ggs_objects[object].y = y << 3;
-  ggs_objects[object].steps = 0;
+  ggs_object *o = ggs_object_at(object);
+  o->x = x << 3;
+  o->y = y << 3;
+  o->steps = 0;
+#if ggs_has_long
+  if (long_room) { place_thing(object, x); wake_things(); }
+#endif
 }
 
 void ggs_show_object(unsigned char object, unsigned char shown) {
-  ggs_object *o = &ggs_objects[object];
+  ggs_object *o = ggs_object_at(object);
 #if ggs_has_fights
   if (shown && o->hidden && (o->doing & GGS_LEFT)) {   /* it is back as it was, not as what it left */
     o->kind = here->objects[object].kind;
@@ -176,6 +207,9 @@ void ggs_show_object(unsigned char object, unsigned char shown) {
   }
 #endif
   o->hidden = !shown;
+#if ggs_has_long
+  if (long_room) wake_things();
+#endif
 }
 /* Start is an ordinary button on Game Gear. On Master System, Pause is a button on
    the console that interrupts the CPU, and SMSlib records that it happened. */
@@ -255,7 +289,12 @@ void main(void) {
     attack_frame();
 #endif
 #if ggs_has_side
-    if (side_view) move_side(SMS_getKeysStatus());
+    if (side_view) {
+#if ggs_has_long && ggs_looks
+      if (!long_room || !looking)             /* the walls round the player may not be there */
+#endif
+      move_side(SMS_getKeysStatus());
+    }
     else
 #endif
 #if ggs_has_attack && !ggs_attack_throws
@@ -286,5 +325,7 @@ void main(void) {
 #endif
     place_camera();
     draw_player();
+    /* For the speed meter. The work began as line 192 was reached, and may take until it comes round again. */
+    ggs_state.line = SMS_getVCount();
   }
 }

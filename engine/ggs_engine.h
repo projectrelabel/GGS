@@ -29,6 +29,7 @@ typedef struct {
 #define GGS_TOUCH_COLLECT 1
 #define GGS_TOUCH_HURT 2
 #define GGS_TOUCH_UNLOCK 3
+#define GGS_TOUCH_CHECKPOINT 4  /* the player starts again from here */
 
 typedef struct {
   unsigned char flags;          /* GGS_SOLID, GGS_PUSHABLE, GGS_FACES, GGS_STAYS_BEATEN */
@@ -93,10 +94,10 @@ typedef struct {
 } ggs_tileset;
 
 typedef struct {
-  unsigned char width, height;  /* in tiles, at most 32 x 28 */
+  unsigned char width, height;  /* in tiles, at most 32 x 28, or 240 x 28 if it is long */
   unsigned char tileset;
   unsigned char bank;           /* holds both map and solid */
-  const unsigned int *map;
+  const unsigned int *map;      /* row by row. In a long level, column by column, with what is solid in the top bits */
   const unsigned char *solid;   /* one byte per tile: 0 if it is open, or one of these: */
 #define GGS_WALL 1
 #define GGS_LEDGE 2             /* in rooms seen from the side: it can be stood on, and jumped through from below */
@@ -182,10 +183,15 @@ typedef struct {
   unsigned char ticks;
   unsigned char screen;         /* 0 while playing, or 1 more than the number in ggs_screens */
   unsigned char hurt;           /* frames for which the player cannot be hurt again */
+  unsigned char page;           /* in a long level: x starts again every 256 pixels, and this is how often it did */
+  unsigned char line;           /* how long the work for this frame took, in lines of the picture: see ggs_main.c */
 } ggs_state_t;
 
 extern ggs_state_t ggs_state;
 extern ggs_object ggs_objects[GGS_MAX_OBJECTS];   /* those of the current room, in the order it lists them */
+/* In a long level only those near the picture are there, in any order. This finds one by its OBJECT_ name, and is right in every room. */
+ggs_object *ggs_object_at(unsigned char object);
+unsigned char ggs_object_column(unsigned char object);      /* how far to the right it is, in tiles */
 
 /* ---- What events and your own scripts can use. Places are in tiles. */
 

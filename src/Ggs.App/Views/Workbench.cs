@@ -35,7 +35,7 @@ internal sealed class Workbench : Factory
         host.Factory = this;
         Show(Load(studio.Settings.Layout) ?? CreateLayout());
         studio.Rooms.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(RoomEditor.ShowObjects)) Rename(); };
-        studio.PropertyChanged += (_, e) => { if (e.PropertyName is null or "" or nameof(Studio.Section)) { Rename(); FoldMap(); } };
+        studio.PropertyChanged += (_, e) => { if (e.PropertyName is null or "" or nameof(Studio.Section)) { Rename(); FoldMap(); } if (e.PropertyName == nameof(Studio.PanelsHidden)) HidePanels(studio.PanelsHidden); };
         studio.Rooms.PropertyChanged += (_, e) => { if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(RoomEditor.Chosen)) Rename(); };
     }
 
@@ -127,10 +127,51 @@ internal sealed class Workbench : Factory
         dock.Proportion = _mapShare;
     }
 
-    public void Reset() => Show(CreateLayout());
+    public void Reset()
+    {
+        _hidden.Clear(); // these belong to the old arrangement
+        Show(CreateLayout());
+        _studio.PanelsHidden = false;
+    }
+
+    // ---- Hiding all panels, which leaves the editor alone
+
+    /// <summary>What was beside the editor in each dock that holds it, and its share of the space.</summary>
+    private readonly List<(ProportionalDock Dock, List<(IDockable Part, double Share)> Parts)> _hidden = [];
+
+    private void HidePanels(bool hide)
+    {
+        if (hide == _hidden.Count > 0) return;
+        if (hide)
+        {
+            FoldMap(); // remembers the map's height
+            IDockable part = Find(d => d.Id == Centre).First();
+            while (part.Owner is IDockable owner)
+            {
+                if (owner is ProportionalDock { VisibleDockables: { Count: > 1 } parts } dock)
+                {
+                    _hidden.Add((dock, [.. parts.Select(p => (p, p.Proportion))]));
+                    foreach (var other in parts.Where(p => p != part).ToList()) parts.Remove(other);
+                }
+                part = owner;
+            }
+            return;
+        }
+        foreach (var (dock, parts) in _hidden)
+        {
+            var now = dock.VisibleDockables!;
+            // The editor itself stays where it is, so that it is not made again.
+            foreach (var (i, (part, _)) in parts.Index()) if (!now.Contains(part)) now.Insert(Math.Min(i, now.Count), part);
+            foreach (var (part, share) in parts) part.Proportion = share;
+        }
+        _hidden.Clear();
+        Rename();
+        FoldMap();
+    }
 
     public string? Save()
     {
+        _studio.PanelsHidden = false;
         // Folding belongs to the section, and not to the arrangement.
         if (MapDock is { } map) Size(map, false);
         try { return _serializer.Serialize(_root); }

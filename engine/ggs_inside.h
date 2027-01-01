@@ -87,6 +87,35 @@
 #define idle_frame ggs__idle_frame
 #define push ggs__push
 #define side_view ggs__side_view
+#define live_count ggs__live_count
+#define kind_flags ggs__kind_flags
+#define kind_touch ggs__kind_touch
+#define wall_row ggs__wall_row
+#define long_room ggs__long_room
+#define ring_px ggs__ring_px
+#define camera_left ggs__camera_left
+#define pages ggs__pages
+#define who ggs__who
+#define stored ggs__stored
+#define stored_page ggs__stored_page
+#define player_from ggs__player_from
+#define from_picture ggs__from_picture
+#define column_of ggs__column_of
+#define stands_on_columns ggs__stands_on_columns
+#define turn_page ggs__turn_page
+#define put_column ggs__put_column
+#define fill_columns ggs__fill_columns
+#define wake_things ggs__wake_things
+#define start_long ggs__start_long
+#define follow_camera ggs__follow_camera
+#define slot_of ggs__slot_of
+#define place_thing ggs__place_thing
+#define change_column ggs__change_column
+#define touches ggs__touches
+#define hit ggs__hit
+#define keep_place ggs__keep_place
+#define keep_long ggs__keep_long
+#define bring_long ggs__bring_long
 #define fall ggs__fall
 #define fell_out ggs__fell_out
 #define start_side ggs__start_side
@@ -151,6 +180,10 @@ extern const ggs_room *here;                 /* the room that is open */
 extern unsigned int room_w, room_h, origin_x, origin_y;
 extern unsigned char camera_x, camera_y, player_walks, player_shown, screen_dark;
 extern unsigned char ggs_walls[32 * 28];
+extern unsigned char *wall_row[28];           /* where each row of them begins, because multiplying takes long */
+/* Of each kind, what is asked about every object in every frame. Finding it in ggs_object_kinds takes long. */
+extern unsigned char kind_flags[ggs_kind_count], kind_touch[ggs_kind_count];
+extern unsigned char live_count;             /* how many of ggs_objects are in use */
 extern unsigned char next_room, next_x, next_y, entry_x, entry_y;
 extern unsigned int random_state;
 extern unsigned char vars_before[];
@@ -210,6 +243,7 @@ void load_palettes(void);
 void frame(void);
 void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, unsigned char music);
 void enter_room(void);
+void keep_place(unsigned char x, unsigned char y);
 #if ggs_gone_count
 void set_gone(unsigned char i);
 #endif
@@ -248,6 +282,51 @@ unsigned char decide_side(unsigned char i);
 #define IS_WALL(w) (w)
 #endif
 
+/* ---- ggs_long.c */
+
+#if ggs_has_long
+#define IN_LONG_ROOM long_room
+#define THING(i) who[i]                       /* its number in the project */
+#define SLOT_OF(id) slot_of(id)
+extern unsigned char long_room, ring_px, pages[], who[], stored_page[];
+extern unsigned int camera_left;
+extern ggs_object stored[];
+int player_from(const ggs_object *o);        /* how far to the right of it the player is */
+int from_picture(const ggs_object *o);
+unsigned char column_of(const ggs_object *o);
+unsigned char stands_on_columns(unsigned char i, unsigned char x);
+void turn_page(const ggs_object *o, unsigned char way);
+void put_column(void);
+void fill_columns(void);
+void wake_things(void);
+void start_long(void);
+void follow_camera(void);
+unsigned char slot_of(unsigned char id);
+void keep_long(unsigned char *to);
+void bring_long(const unsigned char *from);
+void place_thing(unsigned char id, unsigned char x);
+unsigned char change_column(unsigned char x, unsigned char y, unsigned int tile, unsigned char solid);
+/* Something 16 pixels wide is on columns that the console has now. */
+#define ON_COLUMNS(x) ((unsigned char)((x) - ring_px) <= 240)
+#define PLAYER_AT ((unsigned int)ggs_state.page << 8 | ggs_state.x)
+#define PLAYER_COLUMN ((unsigned char)(PLAYER_AT >> 3))
+#define OBJECT_COLUMN(o) (long_room ? column_of(o) : (unsigned char)((o)->x >> 3))
+#else
+#define IN_LONG_ROOM 0
+#define THING(i) (i)
+#define SLOT_OF(id) (id)
+#define PLAYER_AT ((unsigned int)ggs_state.x)
+#define PLAYER_COLUMN ((unsigned char)(ggs_state.x >> 3))
+#define OBJECT_COLUMN(o) ((unsigned char)((o)->x >> 3))
+#endif
+/* The Master System's picture is so wide that something at one side of it seems to be beside the player at the
+   other, since places go round. Asked last, because it is seldom needed. */
+#if ggs_has_long && !defined(TARGET_GG)
+#define REALLY_NEAR(o) (!long_room || (unsigned int)(player_from(o) + 128) < 256)
+#else
+#define REALLY_NEAR(o) 1
+#endif
+
 /* ---- ggs_rest.c */
 
 #if ggs_rest_count
@@ -282,6 +361,7 @@ void decide(unsigned char i);
 /* ---- ggs_meet.c */
 
 #if ggs_has_fights
+unsigned char hit(unsigned char i, unsigned char way, unsigned char strength);
 void fight_objects(void);
 #endif
 #if ggs_has_shooters
@@ -295,6 +375,7 @@ void start_attack(void);
 void touch_objects(void);
 #endif
 void check_exits(void);
+unsigned char touches(unsigned char i);      /* as ggs_player_touches, but for a place in ggs_objects */
 
 /* ---- ggs_words.c */
 

@@ -43,12 +43,14 @@ public sealed class RoomPicture : Control
         using var clip = context.PushClip(new RoundedRect(all, 4));
         context.FillRectangle(this.Token("Canvas"), all);
         if (_picture is null) return;
-        var (across, down) = (all.Width / _size.Width, all.Height / _size.Height);
+        // The whole of a long level would be a thin line, so this is how it begins.
+        var shown = _size.WithWidth(Math.Min(_size.Width, 32 * 8));
+        var (across, down) = (all.Width / shown.Width, all.Height / shown.Height);
         double scale = Fills ? Math.Max(across, down) : Math.Min(across, down);
-        var place = all.CenterRect(new Rect(_size * scale));
+        var place = all.CenterRect(new Rect(shown * scale));
         // Seen from the side, what matters is on the ground, and the top is sky.
         if (Fills && _low) place = place.WithY(all.Bottom - place.Height);
-        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.MediumQuality })) context.DrawImage(_picture, new(_size), place);
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.MediumQuality })) context.DrawImage(_picture, new(shown), place);
     }
 }
 

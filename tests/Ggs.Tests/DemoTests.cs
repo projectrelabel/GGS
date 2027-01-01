@@ -434,7 +434,7 @@ public class DemoTests
         var parts = p.Events.Values.SelectMany(e => e.Rules).SelectMany(r => r.Then.Concat(r.If).Prepend(r.When)).Select(x => x.Is).ToHashSet();
         Assert.Empty(EventCatalogue.Kinds.Select(k => k.Id).Except(parts));
         var kinds = p.Rooms.Values.SelectMany(r => r.Objects).Select(o => p.Objects[o.Kind]).ToList();
-        Assert.Empty(p.Objects.Keys.Except(p.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind)));
+        Assert.Empty(p.Objects.Keys.Except(p.Rooms.Values.SelectMany(r => r.Objects).Select(o => o.Kind)).Except(kinds.Select(k => k.Leaves).OfType<string>()));
         Assert.Empty(Enum.GetValues<Movement>().Except(kinds.Select(k => k.Moves)));
         Assert.Empty(Enum.GetValues<Pace>().Except(kinds.Where(k => k.Moves != Movement.None).Select(k => k.Pace)));
         Assert.Empty(Enum.GetValues<TouchAction>().Except(kinds.Select(k => k.Touch)));
@@ -462,6 +462,7 @@ public class DemoTests
         Assert.Contains(p.Tilesets.Values.SelectMany(t => t.Tiles), t => t is { Frames: > 2 });
         Assert.Contains(p.Rooms.Values, r => r.Side);
         Assert.NotNull(p.Jump.Sound);
+        Assert.Contains(p.Rooms.Values, r => r is { Side: true, Width: > 32 });
         Assert.Contains(p.Tilesets.Values.SelectMany(t => t.Tiles), t => t.Ledge);
         Assert.Contains(p.Tilesets.Values.SelectMany(t => t.Groups), g => g.Joins);
         Assert.NotEmpty(p.Scripts);
@@ -519,6 +520,74 @@ public class DemoTests
         Assert.Equal(10 * 8, (await game.StateAsync()).Y);
         Assert.True((await me.ObjectAsync("Heart")).Hidden);
         await me.ShotAsync("fair-roofs-3");
+    }
+
+    [Theory]
+    [InlineData(Target.GameGear)]
+    [InlineData(Target.MasterSystem)]
+    public async Task Clockwork_Fair_has_a_long_way_over_the_roofs(Target target)
+    {
+        var p = Support.LoadSample("clockwork-fair");
+        var room = p.Rooms["skyline"];
+        Assert.True(room.IsLong);
+        p = p with { Variables = [.. p.Variables.Select(v => v.Name == "met-roof" ? v with { Start = 1 } : v)], Screens = p.Screens.Remove(ScreenKind.Title) };
+        p = p with { Settings = p.Settings with { Player = p.Settings.Player with { Room = "rooftops", X = 3, Y = 10 } } };
+        await using var game = await Game.StartAsync(p, target);
+        var me = new Walker(game, p);
+        int health = game.Symbol("_ggs_vars") + p.Variables.ToList().FindIndex(v => v.Name == p.Health);
+        async Task<(int Room, int X, int Y)> AtAsync() { byte[] s = await game.Emulator.ReadRamAsync(game.Symbol("_ggs_state"), 10); return (s[1], s[2] + 256 * s[9], s[3]); }
+        async Task<int> SwingAsync(string name)
+        {
+            int i = room.Objects.ToList().FindIndex(o => o.Name == name);
+            byte[] who = await game.Emulator.ReadRamAsync(game.Symbol("_ggs__who"), 16);
+            int live = (await game.Emulator.ReadRamAsync(game.Symbol("_ggs__live_count"), 1))[0], slot = Array.IndexOf(who, (byte)i, 0, live);
+            if (slot < 0) return -1;
+            return (await game.Emulator.ReadRamAsync(game.Symbol("_ggs_objects") + 8 * slot, 1))[0] + 256 * (await game.Emulator.ReadRamAsync(game.Symbol("_ggs__pages") + slot, 1))[0];
+        }
+        int sky = p.Rooms.Keys.ToList().IndexOf("skyline"), gate = p.Rooms.Keys.ToList().IndexOf("gate");
+        var set = p.Tilesets[room.Tileset];
+        bool Ground(int x, int y) => x < 0 || y + 16 >= room.Height * 8 || x >= 0 && (room.IsSolid(x / 8, (y + 16) / 8, set) || room.IsLedge(x / 8, (y + 16) / 8, set));
+        bool Wall(int x, int y) => x < 0 || room.IsSolid(x / 8, (y + 15) / 8, set);
+        for (int i = 0; i < 200 && (await AtAsync()).Room != sky; i++) { await game.Emulator.HoldAsync(Keys.Left); await game.Emulator.RunAsync(1); }
+        await game.Emulator.HoldAsync(Keys.None);
+        await game.Emulator.RunAsync(60);
+        Assert.Equal(sky, (await AtAsync()).Room);
+        await me.ShotAsync("fair-sky-words");
+        await me.ReadAsync();
+        await me.ShotAsync("fair-sky-1");
+
+        // Runs to the left, jumps where the ground ends or a wall is in the way, and waits for the two swings.
+        int held = 0, before = 0, shot = 1, least = 9999, falls = 0;
+        bool fell = false, rides = false;
+        for (int i = 0; i < 9000; i++)
+        {
+            var (now, x, y) = await AtAsync();
+            if (now == gate) break;
+            Assert.Equal(sky, now);
+            await game.Emulator.WriteRamAsync(health, 5);
+            bool stands = y == before;
+            before = y;
+            if (x > least + 40) falls++; // back at the start, or at a flag
+            least = falls > 0 && x > least + 40 ? x : Math.Min(least, x);
+            var keys = Keys.Left;
+            string? swing = x is > 90 * 8 - 12 and < 102 * 8 ? "High swing" : x is > 10 * 8 - 4 and < 19 * 8 - 4 ? "Last swing" : null;
+            if (held > 0) { held--; keys |= Keys.Two; }
+            else if (swing is not null)
+            {
+                int at = await SwingAsync(swing), right = swing == "High swing" ? 98 * 8 : 16 * 8, left = swing == "High swing" ? 90 * 8 : 10 * 8;
+                if (x > right + 10) { rides = false; if (x <= right + 20 && at != right) keys = Keys.None; }
+                else if (!rides && at == left) rides = true;
+                if (x <= right + 10 && !rides && x <= at + 1) keys = Keys.None; // stands on it until it is across
+            }
+            else if (stands && (!Ground(x + 3, y) || Wall(x + 1, y))) { held = 26; keys |= Keys.Two; }
+            fell |= y > 15 * 8;
+            await game.Emulator.HoldAsync(keys);
+            await game.Emulator.RunAsync(1);
+            if (shot < 7 && x < 1280 - shot * 190) await me.ShotAsync($"fair-sky-{++shot}");
+        }
+        var end = await AtAsync();
+        Assert.True(end.Room == gate, $"stopped at {end.X / 8},{end.Y / 8} after {falls} falls");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{falls} falls, {fell}");
     }
 
     [Theory]

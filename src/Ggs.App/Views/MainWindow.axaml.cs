@@ -123,6 +123,7 @@ public sealed partial class MainWindow : Window, IShell
         TargetBox.Width = tight ? 130 : 150;
         SavedWords.IsVisible = left > 660;
         PastButton.IsVisible = left > 530; // the search has it too
+        PanelsButton.IsVisible = left > 590 || Studio.PanelsHidden;
     }
 
     /// <summary>Draws a ring round something, until the next click. It is found by its name or by the words on it.</summary>
@@ -131,6 +132,7 @@ public sealed partial class MainWindow : Window, IShell
         Ring.IsVisible = false;
         if (name is "Open full map" or "Add a room" && Studio.MapFolded) _workbench.FoldMap(false);
         // The section that holds it may only now have been opened, and has no size yet.
+        if (name is not null) Studio.PanelsHidden = false;
         if (name is not null) Dispatcher.UIThread.Post(() =>
         {
             var all = Desk.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();

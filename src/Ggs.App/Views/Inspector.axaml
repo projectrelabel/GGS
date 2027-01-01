@@ -64,7 +64,12 @@
               <TextBlock Classes="muted" Text="{Binding KindCounterLabel}" />
               <ComboBox ItemsSource="{Binding CounterNames}" SelectedIndex="{Binding KindCounter}" AutomationProperties.Name="What it counts" />
             </StackPanel>
-            <u:NumericIntUpDown Value="{Binding KindAmount}" Minimum="1" Maximum="99" InnerLeftContent="{Binding KindAmountLabel}" AutomationProperties.Name="Amount" />
+            <StackPanel Spacing="8" IsVisible="{Binding KindIsCheckpoint}">
+              <TextBlock Classes="body muted" TextWrapping="Wrap" Text="A player who loses all health comes back here, and not to where the room was entered." />
+              <TextBlock Classes="muted" Text="Once touched it turns into" />
+              <ComboBox ItemsSource="{Binding LeavesNames}" SelectedIndex="{Binding KindLeaves}" AutomationProperties.Name="What it turns into" />
+            </StackPanel>
+            <u:NumericIntUpDown IsVisible="{Binding !KindIsCheckpoint}" Value="{Binding KindAmount}" Minimum="1" Maximum="99" InnerLeftContent="{Binding KindAmountLabel}" AutomationProperties.Name="Amount" />
             <TextBlock Classes="muted" Text="Sound" />
             <ComboBox ItemsSource="{Binding KindSoundNames}" SelectedIndex="{Binding KindSound}" AutomationProperties.Name="Its sound" />
             <CheckBox IsChecked="{Binding KindReturns}" IsVisible="{Binding KindCounts}">Back when the room is entered again</CheckBox>
@@ -104,7 +109,7 @@
           <TextBox Text="{Binding AreaName}" MaxLength="30" AutomationProperties.Name="Area name" />
           <TextBlock Classes="muted" Text="Size in tiles" />
           <Grid ColumnDefinitions="*,8,*">
-            <u:NumericIntUpDown Value="{Binding AreaWidth}" Minimum="1" Maximum="32" InnerLeftContent="Wide" AutomationProperties.Name="Area width" />
+            <u:NumericIntUpDown Value="{Binding AreaWidth}" Minimum="1" Maximum="{Binding WidestRoom}" InnerLeftContent="Wide" AutomationProperties.Name="Area width" />
             <u:NumericIntUpDown Grid.Column="2" Value="{Binding AreaHeight}" Minimum="1" Maximum="28" InnerLeftContent="High" AutomationProperties.Name="Area height" />
           </Grid>
           <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Players cannot see areas. Events use them to know where something happens." />
@@ -128,12 +133,12 @@
           <ComboBox ItemsSource="{Binding TilesetNames}" SelectedIndex="{Binding TilesetIndex}" AutomationProperties.Name="Tiles of the room" />
           <TextBlock Classes="muted" Text="Seen from" />
           <ComboBox ItemsSource="{x:Static m:RoomEditor.ViewNames}" SelectedIndex="{Binding ViewIndex}" AutomationProperties.Name="Where the room is seen from" />
-          <TextBlock Classes="body muted" TextWrapping="Wrap" IsVisible="{Binding IsSide}" Text="The player jumps and falls, and so do crates. How high is in Screens, under Jumping. Tiles can be ledges, in Sprites." />
+          <TextBlock Classes="body muted" TextWrapping="Wrap" IsVisible="{Binding IsSide}" Text="The player jumps and falls, and so do crates. How high is in Screens, under Jumping. Tiles can be ledges, in Sprites. It can be up to 240 tiles wide, and then the picture moves along with the player." />
           <TextBlock Classes="muted" Text="Music" />
           <ComboBox ItemsSource="{Binding MusicNames}" SelectedIndex="{Binding MusicIndex}" AutomationProperties.Name="Music of the room" />
           <TextBlock Classes="muted" Text="Size in tiles" />
           <Grid ColumnDefinitions="*,8,*">
-            <u:NumericIntUpDown Value="{Binding RoomWidth}" Minimum="4" Maximum="32" InnerLeftContent="Wide" AutomationProperties.Name="Width in tiles" />
+            <u:NumericIntUpDown Value="{Binding RoomWidth}" Minimum="4" Maximum="{Binding WidestRoom}" InnerLeftContent="Wide" AutomationProperties.Name="Width in tiles" />
             <u:NumericIntUpDown Grid.Column="2" Value="{Binding RoomHeight}" Minimum="4" Maximum="28" InnerLeftContent="High" AutomationProperties.Name="Height in tiles" />
           </Grid>
           <Button HorizontalAlignment="Stretch" Click="PlayHere" ToolTip.Tip="F6">Play from this room</Button>

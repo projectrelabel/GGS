@@ -8,6 +8,18 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.13.0",
+        [
+            ("Long levels", "A room seen from the side can be 240 tiles wide, twelve screens of a Game Gear. The picture moves along with the player, and up to 64 objects fit. A strip below the room shows the whole level: click or drag in it to go to another part."),
+            ("Checkpoints", "A player who loses all health comes back at the last one touched. \"Checkpoint\" is under New kind of object."),
+            ("Try jumps while you draw", "Click Jumps above a room seen from the side, or press J, and point at the floor. Lines show how high and how far the player jumps, and where they can land."),
+            ("How fast is each room?", "Build has \"Measure every room\". GGS plays each room for a few seconds and shows how much of the time it needs, so you see what slows down before a player does. Look inside, in the play window, shows it live."),
+            ("More enemies at once", "Rooms with many enemies run faster. Twelve that wander, or eight that follow, shoot and can be beaten, keep up in the largest room."),
+            ("Only the editor", "F11 hides all panels, and brings them back."),
+            ("Keyboard shortcuts on one sheet", "Shift+F1 shows every key, with those of the section you are in first."),
+            ("A walk over the roofs", "Clockwork Fair has a long level, west of its rooftops."),
+            ("A fault with ledges", "After a chapter screen, ledges could turn into walls. They no longer do."),
+        ]),
         new("0.12.0",
         [
             ("Platform games", "A room can be seen from the side. The player jumps and falls, crates fall, and enemies turn back at edges. Choose it in Rooms, under Room. How high the player jumps is in Screens, under Jumping."),

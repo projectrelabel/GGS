@@ -278,11 +278,13 @@ public sealed partial class Studio : ObservableObject, IDisposable
         (Folder, Session, _report, _reported, Budget, Findings) = (null, null, null, null, [], []);
         (Exported, CannotMeasure) = ("", false);
         (Problems, BuildWorked, Status, ReportText) = ([], null, "Not built yet", "");
+        Speed.Clear();
     }
 
     private void OnSessionChanged(Project before)
     {
         if (BuildWorked is not null) (BuildWorked, Status) = (null, "Changed since the last build");
+        Speed.Changed();
         if (!Project.Settings.Targets.Contains(Target)) Target = Project.Settings.Targets[0];
         _recoveryTimer.Stop();
         _recoveryTimer.Start();
@@ -490,6 +492,11 @@ public sealed partial class Studio : ObservableObject, IDisposable
     /// <summary>Raised when a game has started to run.</summary>
     public event Action? Played;
 
+    public SpeedMeter Speed => field ??= new(this);
+    /// <summary>Only the editor is left, without the panels round it. Not kept for the next start.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PanelsTip))] public partial bool PanelsHidden { get; set; }
+    public string PanelsTip => $"{(PanelsHidden ? "Show the panels again" : "Hide all panels")} ({HidePanels.KeyText})";
+
     /// <summary>Where games stop to be looked at, kept from one play to the next.</summary>
     public HashSet<string> StopPoints { get; } = [];
 
@@ -630,6 +637,9 @@ public sealed partial class Studio : ObservableObject, IDisposable
             OpenFair = new("Open the example game Clockwork Fair", "Play", () => ShowExampleAsync(Fair)),
             OpenAnnex = new("Open the example game Tidewick Annex", "Play", () => ShowExampleAsync(Annex)),
             Port = new("Port a screenshot", "Image", () => Shell.ShowPortWindow(), Ready, new(Key.P, ctrl)),
+            MeasureSpeed = new("Measure the speed of every room", "Clock", () => Speed.IsMeasuring ? Task.CompletedTask : Speed.MeasureAsync(), Ready),
+            HidePanels = new("Hide or show all panels", "Larger", () => PanelsHidden = !PanelsHidden, Ready, new(Key.F11)),
+            Shortcuts = new("Keyboard shortcuts", "Keyboard", () => Shell.ShowDialogAsync(new ShortcutsDialog(this)), null, new(Key.F1, KeyModifiers.Shift)),
             Guide = new("User guide", "Info", () => Shell.ShowGuide(), null, new(Key.F1)),
             Search = new("Search everything", "Search", () => Shell.ShowDialogAsync(new SearchDialog(this)), null, new(Key.K, ctrl)),
             Preferences = new("Preferences", "Settings", async () => { await Shell.ShowDialogAsync(new PreferencesDialog(this)); Settings.Save(); }, null, new(Key.OemComma, ctrl)),
@@ -698,6 +708,9 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command OpenFair { get; private set; } = null!;
     public Command OpenAnnex { get; private set; } = null!;
     public Command Guide { get; private set; } = null!;
+    public Command Shortcuts { get; private set; } = null!;
+    public Command HidePanels { get; private set; } = null!;
+    public Command MeasureSpeed { get; private set; } = null!;
     public Command Port { get; private set; } = null!;
     public Command Search { get; private set; } = null!;
     public Command Preferences { get; private set; } = null!;

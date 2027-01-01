@@ -38,12 +38,12 @@ public static class Budget
             return $"Only the sprites of one room have to fit at once, and {(project.Rooms.ContainsKey(full) ? GameData.RoomName(project, full) : "a screen")} needs the most. There \"{id}\" has the most frames, {frames}, and each takes 4 tiles. Take out some steps, or move some kinds of object to another room.";
         });
 
-        var (line, where) = project.Rooms.Values.Select(r => (Sprites: SpritesOnALine(project, r, target, rests: data.Rests), Room: r)).MaxBy(x => x.Sprites);
+        var (line, where) = project.Rooms.Values.Select(r => (Sprites: SpritesOnALine(project, r, target, rests: data.Rests, likely: true), Room: r)).MaxBy(x => x.Sprites);
         Add("Sprites on a line", line, HardwareProfile.SpritesPerLine, $"{line} of {HardwareProfile.SpritesPerLine}", () => line > HardwareProfile.SpritesPerLine
             ? $"In \"{where.Name}\", {line / 2} things{(project.Hud.Length > 0 ? ", with the counts on screen," : "")} could end up side by side, and only {HardwareProfile.SpritesPerLine / 2} can be drawn at once. The game would take turns, so they would flicker. Take out {(line - HardwareProfile.SpritesPerLine) / 2}, or keep them apart with walls and doors to other rooms."
             : $"\"{where.Name}\" is as full as it can be: one more thing in the same row would make them flicker.");
-        var (sprites, fullest) = project.Rooms.Values.Select(r => (2 * (r.Objects.Length + 1) + GameData.HudTiles(project) / 2, r)).MaxBy(x => x.Item1);
-        Add("Sprites in a room", sprites, HardwareProfile.Sprites, $"{sprites} of {HardwareProfile.Sprites}", () => $"\"{fullest.Name}\" has the most objects. Move some to another room.");
+        var (sprites, fullest) = project.Rooms.Values.Select(r => (2 * ((r.IsLong ? Math.Min(Validator.ObjectsPerRoom, Room.Crowd(r).Count) : r.Objects.Length) + 1) + GameData.HudTiles(project) / 2, r)).MaxBy(x => x.Item1);
+        Add("Sprites in a room", sprites, HardwareProfile.Sprites, $"{sprites} of {HardwareProfile.Sprites}", () => $"\"{fullest.Name}\" has the most objects. {(fullest.IsLong ? "Move some of them further apart." : "Move some to another room.")}");
 
         // Events and scripts share the banks. How much they take is known from the last build.
         int banks = Math.Max(data.Banks.Banks.Count, BankAllocator.Place(data.Banks, last?.Code ?? []).Values.Select(p => p.Bank - HardwareProfile.FirstDataBank + 1).DefaultIfEmpty(0).Max());
@@ -68,14 +68,16 @@ public static class Budget
     /// </summary>
     /// <param name="tens">Whether the counts may be over 9, which takes a third sprite in each corner.</param>
     /// <param name="rests">What becomes part of the background while it rests. Two of them may be on the move at once.</param>
+    /// <param name="likely">In a long level, whether things that walk about are only counted near where they begin. The game itself may not rely on that.</param>
     /// <param name="flying">Whether to count what is swung, thrown or shot too, which is only there for a moment.</param>
-    public static int SpritesOnALine(Project project, Room room, Target target = Target.GameGear, bool tens = false, bool flying = false, RestPlan? rests = null)
+    public static int SpritesOnALine(Project project, Room room, Target target = Target.GameGear, bool tens = false, bool flying = false, RestPlan? rests = null, bool likely = false)
     {
         var rows = new int[room.Height + 2];
         var open = Open(project, room);
         var resting = new int[rows.Length];
-        foreach (var o in room.Objects)
-            foreach (int y in Rows(project, room, o, open))
+        if (room.IsLong) CountBesides(project, room, open, rows, likely);
+        else foreach (var o in room.Objects)
+            foreach (int y in Rows(project, room, o, open).Rows)
                 // Seen from the side, any number of them can fall at once.
                 if (room.Side || rests?.SureToRest(project, room, o.Kind, open) != true) rows[y] += 2;
                 else if (resting[y]++ < 2) rows[y] += 2;
@@ -99,6 +101,24 @@ public static class Budget
             for (int y = 0; y < rows.Length; y++) rows[y] += extra;
         }
         return rows.Max();
+    }
+
+    /// <summary>In a long level, only things that can be in the picture at the same time share a line.</summary>
+    private static void CountBesides(Project project, Room room, bool[] open, int[] rows, bool likely)
+    {
+        const int strays = 8; // how far most things get from where they begin
+        var things = room.Objects.Select(o =>
+        {
+            var (its, from, to) = Rows(project, room, o, open);
+            if (likely) (from, to) = (Math.Max(from, o.Path.Select(p => p.X).Append(o.X).Min() - strays), Math.Min(to, o.Path.Select(p => p.X).Append(o.X).Max() + strays));
+            return (Rows: its, From: from, To: to);
+        }).ToList();
+        for (int y = 0; y < room.Height; y++)
+        {
+            var here = things.Where(t => t.Rows.Contains(y)).ToList();
+            // The most are together where one of them is about to leave the picture at the left.
+            if (here.Count > 0) rows[y] += 2 * Math.Min(Validator.ObjectsPerRoom, here.Max(h => here.Count(t => t.From < h.To + Room.AwakeColumns && t.To >= h.To)));
+        }
     }
 
     /// <summary>Tiles that something may stand on at some time. A tile that an event changes counts as open, and so does every tile if a script could change them.</summary>
@@ -146,17 +166,17 @@ public static class Budget
         return all;
     }
 
-    /// <summary>The rows of tiles that an object covers in any place it can be.</summary>
-    private static HashSet<int> Rows(Project project, Room room, PlacedObject o, bool[] open)
+    /// <summary>The rows of tiles that an object covers in any place it can be, and the first and last column where it can begin.</summary>
+    private static (HashSet<int> Rows, int From, int To) Rows(Project project, Room room, PlacedObject o, bool[] open)
     {
         var rows = RowsAlone(project, room, o, open);
         // An event can walk it from anywhere it may be, straight through walls.
         var led = PartsIn(project, room).Where(p => p.Is == "walk-object" && p["object"] == o.Name).Select(p => p.Number("y")).ToList();
         if (led.Count == 0) return rows;
-        int top = Math.Min(led.Min(), rows.Min()), bottom = Math.Max(led.Max() + 1, rows.Max());
-        return [.. Enumerable.Range(top, Math.Min(room.Height, bottom + 1) - top)];
+        int top = Math.Min(led.Min(), rows.Rows.Min()), bottom = Math.Max(led.Max() + 1, rows.Rows.Max());
+        return ([.. Enumerable.Range(top, Math.Min(room.Height, bottom + 1) - top)], 0, room.Width);
     }
-    private static HashSet<int> RowsAlone(Project project, Room room, PlacedObject o, bool[] open)
+    private static (HashSet<int> Rows, int From, int To) RowsAlone(Project project, Room room, PlacedObject o, bool[] open)
     {
         var kinds = Becomes(project, o.Kind);
         var starts = new List<(int X, int Y)> { (o.X, o.Y) };
@@ -166,8 +186,9 @@ public static class Budget
         if (kinds.All(k => k is { Moves: Movement.Path, Strength: 0 }))
         {
             // It never leaves the box round its stops, even when something makes it go another way.
-            int top = starts.Concat(o.Path.Select(s => (s.X, s.Y))).Min(s => s.Item2), bottom = starts.Concat(o.Path.Select(s => (s.X, s.Y))).Max(s => s.Item2);
-            return [.. Enumerable.Range(top, Math.Max(0, Math.Min(room.Height, bottom + 2) - top))];
+            var stops = starts.Concat(o.Path.Select(s => (s.X, s.Y))).ToList();
+            int top = stops.Min(s => s.Y), bottom = stops.Max(s => s.Y);
+            return ([.. Enumerable.Range(top, Math.Max(0, Math.Min(room.Height, bottom + 2) - top))], stops.Min(s => s.X), stops.Max(s => s.X));
         }
         var seen = new HashSet<(int X, int Y)>(starts);
         if (kinds.Any(k => k.CanMove))
@@ -189,7 +210,7 @@ public static class Budget
                 foreach (var to in new[] { (at.X + 1, at.Y), (at.X - 1, at.Y), (at.X, at.Y + 1), (at.X, at.Y - 1) })
                     if (Fits(to.Item1, to.Item2) && Goes(at, to.Item1, to.Item2) && seen.Add(to)) next.Enqueue(to);
         }
-        return [.. seen.SelectMany(p => new[] { p.Y, p.Y + 1 }).Where(y => y >= 0 && y < room.Height)];
+        return ([.. seen.SelectMany(p => new[] { p.Y, p.Y + 1 }).Where(y => y >= 0 && y < room.Height)], seen.Min(p => p.X), seen.Max(p => p.X));
     }
 
     private static string TileAdvice(Project project, GameData data)

@@ -1,0 +1,31 @@
+{
+  "format": 2,
+  "name": "Skyline",
+  "room": "skyline",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-sky",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ],
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-sky",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "A long way over the roofs. Touch a flag to raise it. If you fall, you begin again there."
+        }
+      ]
+    }
+  ]
+}
