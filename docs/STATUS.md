@@ -96,7 +96,7 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
-## Version 0.15.0: done, not released
+## Version 0.15.0: released
 
 Works, checked by tests that use the real window with mouse and keys:
 - Layers above the room, and tools on one line with the rest under More, at four window sizes and scales.
