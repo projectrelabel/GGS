@@ -177,6 +177,10 @@ public sealed class ArtEditor(Studio studio) : ObservableObject
     }
     public bool TileSolid { get => Set?.Tiles[_index].Solid == true; set { int i = _index; if (Set is not null && value != TileSolid) studio.Edit("Change what blocks the player", p => p.EditTile(_set!, i, t => t with { Solid = value })); } }
 
+    /// <summary>Ledges mean something only where a room is seen from the side.</summary>
+    public bool CanBeLedge => Set is not null && !TileSolid && (TileLedge || studio.Project.Rooms.Values.Any(r => r.Side));
+    public bool TileLedge { get => Set?.Tiles[_index].Ledge == true; set { int i = _index; if (Set is not null && value != TileLedge) studio.Edit("Change whether it is a ledge", p => p.EditTile(_set!, i, t => t with { Ledge = value })); } }
+
     // ---- Tiles that move
 
     /// <summary>How many pictures the tile moves through, and where the one on the canvas comes from when it is one of them.</summary>

@@ -1,0 +1,31 @@
+{
+  "format": 2,
+  "name": "Cave",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "seen-cave",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "That wall is too high. Is there something to climb on?"
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "seen-cave",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "cave"
+}

@@ -64,6 +64,7 @@ public static class Uses
                     if (kind.Shot is not null && kind.ShotSound == id) Kind(k, "plays it when it shoots");
                 }
                 if (p.Attack?.Sound == id) Player("plays it with each attack");
+                if (p.Jump.Sound == id) Player("plays it with each jump");
                 foreach (var (k, s) in p.Speakers) if (s.Voice == id) found.Add(new(UsePlace.Person, k, s.Name, "has it as a voice"));
                 Fields(FieldType.Sound);
                 break;

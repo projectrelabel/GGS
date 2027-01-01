@@ -265,6 +265,11 @@ static void draw_hud(void) {
 }
 #endif
 
+#if ggs_has_side
+#define STRIDE (player_walks == 2 || (ggs_state.ticks & 8) ? 1 : 0)       /* in the air the feet are apart */
+#else
+#define STRIDE ((ggs_state.ticks >> 3) & 1)
+#endif
 #define PLAYER_VISIBLE (player_shown && !(ggs_state.hurt & 4))
 
 static void draw_from(unsigned char i, unsigned char count) {
@@ -281,7 +286,7 @@ static void draw_from(unsigned char i, unsigned char count) {
 void draw_player(void) {
   unsigned char x = (unsigned char)(VIEW_X + origin_x + ggs_state.x - camera_x);
   unsigned char y = (unsigned char)(VIEW_Y + origin_y + ggs_state.y - camera_y);
-  unsigned char frame = ggs_player_frames[ggs_state.facing * 2 + (player_walks ? ((ggs_state.ticks >> 3) & 1) : 0)];
+  unsigned char frame = ggs_player_frames[ggs_state.facing * 2 + (player_walks ? STRIDE : 0)];
   unsigned char tile = frame << 2;
   const ggs_object **o, **end;
 #if ggs_rest_count

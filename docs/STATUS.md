@@ -33,7 +33,6 @@ Works, checked by tests that use the real window and build the result. Other tes
 Limits by design, for now:
 - Sprites are 16x16, and all of them share the player's 16 colours.
 - Objects go back to their places whenever a room is entered, so a pushing puzzle can always be started again.
-- Crates are drawn as sprites even while they rest. The plan was to draw resting ones as background tiles. Until then a row holds the player and three crates, and the budget warns about more.
 
 Known limits:
 - 60 frames a second while painting is not confirmed. On the test machine, which has no graphics card, a brush step takes about 10 ms plus about 17 ms for the test display itself. It needs a check on a Windows PC.
@@ -96,6 +95,21 @@ Limits by design, for now:
 - Listening to the music and sounds.
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
+
+## Version 0.12.0: done
+
+Works, checked by tests in an emulator on both consoles, and in the real window for the editor:
+- Each room loads its own sprites. The limit of 192 sprite tiles counts for the fullest room, and the budget names it. Clockwork Fair went from 176 to 112.
+- Events, screens and C scripts are kept in cartridge banks. The fixed 32 KB hold the engine and what calls the rest. Clockwork Fair went from 95% of it to 73% before the other changes here. A script stays in the fixed space if it changes banks, uses interrupts or assembly, or if all scripts together are over 16 KB. Breakpoints know which bank they are in.
+- Crates that rest are drawn as background tiles, in rooms where too many sprites could meet on a line. Six crates in the player's row are seen in every frame. A game where that cannot happen does without, and keeps the space.
+- Rooms seen from the side: jumping, falling, ledges, lifts, falling crates, enemies that turn at edges, and landing on enemies. The Platform starter and the roofs of Clockwork Fair can be played through on both consoles.
+- Groups of tiles can be joining walls, kept as `joins` in the set's `.json` file. The example is read for what stands beside each tile, so nothing has to be assigned by hand.
+
+Limits by design, for now:
+- No ladders, slopes, water or platforms that fall. The player has no picture of its own for a jump: it is the second step of walking.
+- Crates in rooms seen from the side always count as sprites in the budget, because any number can fall at once.
+- A joining wall changes only what is next to the change, and only when you paint. Events that change a tile do not pick corners.
+- Older versions of GGS ignore the view from the side, ledges, jumping and joining, and lose them when they save.
 
 ## Version 0.11.0: done
 

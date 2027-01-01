@@ -37,6 +37,14 @@ Do each one on both consoles. Write pass, fail, or what you saw.
 | 17 | Finish the game. The moths fly across, and it goes back to the start | | |
 | 18 | Leave it running for an hour. Nothing has changed or stopped | | |
 
+With a game made from the **Puzzle** and the **Platform** starters, or the roofs and the workshop of Clockwork Fair:
+
+| | Check | Game Gear | Master System |
+|---|---|---|---|
+| 21 | Push a crate and let it rest, 20 times. It changes from a sprite to background without a blink, and leaves no wrong tiles behind | | |
+| 22 | Jumps are smooth, and as high each time. The player lands on ledges and never sinks into the floor | | |
+| 23 | A lift carries the player without shaking | | |
+
 On a Master System, also check:
 
 | | Check | Result |

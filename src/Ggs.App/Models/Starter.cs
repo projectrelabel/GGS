@@ -13,6 +13,7 @@ public sealed record Starter(string Id, string Name, string About)
         new("adventure", "Adventure", "A village, a forest and a cave. Has people to talk to, a shop, a locked door, a secret and a place to save."),
         new("puzzle", "Puzzle", "Four rooms of stones to push onto plates, and gates that open. Button 2 starts a room again."),
         new("action", "Action", "A sword, blobs that leave coins, something that shoots, gates that open after a fight, and a king to beat."),
+        new("platform", "Platform", "Hills, a cave and a tower seen from the side. Has ledges, a crate, lifts, coins, blobs to land on and a flag to reach."),
     ];
     public const string Plain = "two-rooms", Empty = "empty";
 

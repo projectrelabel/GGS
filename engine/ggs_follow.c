@@ -142,7 +142,7 @@ static unsigned char shoot(unsigned char i) {
   if (far > k->sight) return 0;
   step = way == 3 ? 1 : way == 2 ? -1 : way ? -(signed char)here->width : (signed char)here->width;
   w = &ggs_walls[(unsigned int)((unsigned char)(y + 8) >> 3) * here->width + ((unsigned char)(x + 8) >> 3)];
-  for (; far; far--) { w += step; if (*w) return 0; }
+  for (; far; far--) { w += step; if (IS_WALL(*w)) return 0; }
   o->way = way;
   s->x = x; s->y = y; s->way = way;
   s->left = 90;
@@ -209,6 +209,9 @@ void decide(unsigned char i) {
 #if ggs_has_shooters
   if (k->shot != GGS_NO_SHOT && !reload[i] && shoot(i)) return;
 #endif
+#if ggs_has_side
+  if (side_view && decide_side(i)) return;
+#endif
   switch (k->moves) {
     case GGS_MOVES_WANDER: {
       unsigned char n = ggs_random();
@@ -218,7 +221,7 @@ void decide(unsigned char i) {
     }
 #if ggs_finds_ways
     case GGS_MOVES_CHASE: follow(i, k->sight); break;
-    case GGS_MOVES_GUARD: if (follow(i, k->sight)) break;   /* or else its path */
+    case GGS_MOVES_GUARD: if (!IN_SIDE_ROOM && follow(i, k->sight)) break;   /* or else its path */
 #endif
     case GGS_MOVES_PATH: walk_path(i); break;
   }

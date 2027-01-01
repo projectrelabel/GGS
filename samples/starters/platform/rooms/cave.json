@@ -1,0 +1,99 @@
+{
+  "format": 2,
+  "name": "Cave",
+  "tileset": "side",
+  "legend": {
+    " ": "dark",
+    ",": "dark-rock",
+    "-": "cave-planks",
+    "R": "rock",
+    "^": "crystal"
+  },
+  "tiles": [
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "                                ",
+    "               ,                ",
+    "   ,                     ,      ",
+    "                                ",
+    "                                ",
+    "        ,                       ",
+    "                    ,           ",
+    "        RR                   ,  ",
+    "        RR                      ",
+    "      , RR       ,       -----  ",
+    "        RR                      ",
+    "        RR                      ",
+    "^       RR  ^                 ^ ",
+    "RRRRRRRRRRRRRR        RRRRRRRRRR",
+    "RRRRRRRRRRRRRR        RRRRRRRRRR"
+  ],
+  "objects": [
+    {
+      "name": "Crate",
+      "kind": "crate",
+      "x": 4,
+      "y": 14
+    },
+    {
+      "name": "Lift",
+      "kind": "lift",
+      "x": 14,
+      "y": 16,
+      "path": [
+        {
+          "x": 20,
+          "y": 16
+        }
+      ]
+    },
+    {
+      "name": "Coin 1",
+      "kind": "coin",
+      "x": 8,
+      "y": 8
+    },
+    {
+      "name": "Coin 2",
+      "kind": "coin",
+      "x": 17,
+      "y": 11
+    },
+    {
+      "name": "Coin 3",
+      "kind": "coin",
+      "x": 27,
+      "y": 10
+    },
+    {
+      "name": "Heart",
+      "kind": "heart",
+      "x": 11,
+      "y": 14
+    },
+    {
+      "name": "Blob",
+      "kind": "blob",
+      "x": 26,
+      "y": 14
+    }
+  ],
+  "map": {
+    "x": 1,
+    "y": 0
+  },
+  "music": "brave",
+  "side": true,
+  "exits": [
+    {
+      "x": 31,
+      "y": 14,
+      "width": 1,
+      "height": 2,
+      "to": "tower",
+      "toX": 1,
+      "toY": 24
+    }
+  ]
+}

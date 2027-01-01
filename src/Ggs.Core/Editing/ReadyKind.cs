@@ -4,6 +4,7 @@ using Ggs.Core.Sound;
 namespace Ggs.Core.Editing;
 
 /// <summary>A kind of object that works as soon as it is placed. Everything about it can be changed afterwards.</summary>
+/// <param name="Sound">What it makes when the player touches it, or nothing.</param>
 /// <param name="Frames">Pictures of 16 by 16, in letters that stand for colours. They are matched to the player's palette.</param>
 public sealed record ReadyKind(string Name, string About, ObjectKind Kind, string Sound, params string[] Frames)
 {
@@ -185,6 +186,26 @@ public sealed record ReadyKind(string Name, string About, ObjectKind Kind, strin
             .....oooooo.....
             ................
             """),
+        new("Lift", "Goes to and fro along its path, and carries the player where a room is seen from the side",
+            new("", "") { Moves = Movement.Path }, "",
+            """
+            oooooooooooooooo
+            owwwwwwwwwwwwwwo
+            osssssssssssssso
+            osrssssssssssrso
+            osssssssssssssso
+            orrrrrrrrrrrrrro
+            oooooooooooooooo
+            ..oro......oro..
+            ...oro....oro...
+            ....oroooroo....
+            .....orrrro.....
+            ......oooo......
+            ................
+            ................
+            ................
+            ................
+            """),
     ];
 
     private bool NeedsHealth => Kind.Touch == TouchAction.Hurt || Kind.Shot is not null || Kind.Counter == "health";
@@ -215,7 +236,8 @@ public sealed record ReadyKind(string Name, string About, ObjectKind Kind, strin
         var palette = project.Palettes[project.Sprites[project.Settings.Player.Sprite].Palette];
         (project, string sprite) = ArtEdit.AddSprite(project, name, [.. Frames.Select(f => Draw(f, palette))]);
         if (Frames.Length > 1) project = project.EditSprite(sprite, s => s with { Animations = s.Animations.SetItem("idle", [.. Enumerable.Range(0, Frames.Length).Select(i => new Cell(i))]) });
-        (project, string sound) = WithSound(project, Sound);
+        string sound = "";
+        if (Sound.Length > 0) (project, sound) = WithSound(project, Sound);
         if (NeedsHealth) project = ProjectEdit.TurnOnHealth(project);
         string counter = Kind.Counter == "health" ? project.Health! : Kind.Counter;
         if (Kind.Counter.Length > 0) project = ProjectEdit.Count(project, counter);

@@ -1,0 +1,84 @@
+{
+  "format": 2,
+  "image": "side.png",
+  "palette": "land",
+  "tiles": [
+    {
+      "name": "sky"
+    },
+    {
+      "name": "cloud-left"
+    },
+    {
+      "name": "cloud"
+    },
+    {
+      "name": "cloud-right"
+    },
+    {
+      "name": "turf",
+      "solid": true
+    },
+    {
+      "name": "earth",
+      "solid": true
+    },
+    {
+      "name": "planks",
+      "ledge": true
+    },
+    {
+      "name": "brick",
+      "solid": true
+    },
+    {
+      "name": "tuft"
+    },
+    {
+      "name": "flower"
+    },
+    {
+      "name": "hill-left"
+    },
+    {
+      "name": "hill-right"
+    },
+    {
+      "name": "hill"
+    },
+    {
+      "name": "dark"
+    },
+    {
+      "name": "dark-rock"
+    },
+    {
+      "name": "rock",
+      "solid": true
+    },
+    {
+      "name": "cave-planks",
+      "ledge": true
+    },
+    {
+      "name": "crystal"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Ground",
+      "tiles": [
+        "turf turf turf",
+        "earth earth earth",
+        "earth earth earth"
+      ],
+      "joins": true
+    },
+    {
+      "name": "Cloud",
+      "tiles": [
+        "cloud-left cloud cloud cloud-right"
+      ]
+    }
+  ]
+}

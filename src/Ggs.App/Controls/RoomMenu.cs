@@ -62,7 +62,8 @@ internal static class RoomMenu
             if (found.Thing == Thing.None && rooms.Selection is { } area && area.Contains(at.X, at.Y))
             {
                 Item("Copy these tiles", "Copy", () => _ = rooms.CopyAsync(), new(Key.C, KeyModifiers.Control));
-                if (rooms.CanKeepGroup) Item("Keep as a group", "Layers", rooms.KeepGroup);
+                if (rooms.CanKeepGroup) Item("Keep as a group", "Layers", () => rooms.KeepGroup());
+                if (rooms.CanKeepWall) Item("Keep as a joining wall", "Grid", () => rooms.KeepGroup(joins: true));
                 Item("Erase these tiles", "Erase", rooms.DeleteChosen);
             }
             Line();

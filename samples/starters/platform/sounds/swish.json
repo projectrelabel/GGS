@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "name": "Swish",
+  "settings": {
+    "kind": "hiss",
+    "length": 8,
+    "volume": 9,
+    "from": 80,
+    "to": 94,
+    "rise": 2,
+    "fade": 5
+  }
+}

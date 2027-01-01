@@ -147,6 +147,10 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
   ggs_state.hurt = 0;
   player_walks = 0;
   feet_x = 255;
+#if ggs_has_side
+  side_view = here->side;
+  if (side_view) start_side();
+#endif
 #if ggs_looks
   looking = 0;
 #endif
@@ -179,7 +183,7 @@ void open_room(unsigned char index, unsigned char tile_x, unsigned char tile_y, 
   for (y = 0; y != here->object_count; y++) {
 #if ggs_finds_ways
     unsigned char moves = ggs_object_kinds[here->objects[y].kind].moves;
-    if (moves == GGS_MOVES_CHASE || moves == GGS_MOVES_GUARD) ways_wanted = 1;
+    if (!IN_SIDE_ROOM && (moves == GGS_MOVES_CHASE || moves == GGS_MOVES_GUARD)) ways_wanted = 1;
 #endif
     ggs_objects[y].kind = here->objects[y].kind;
     ggs_objects[y].x = here->objects[y].x << 3;

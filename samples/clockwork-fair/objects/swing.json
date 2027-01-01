@@ -1,0 +1,11 @@
+{
+  "format": 2,
+  "name": "Swing",
+  "sprite": "swing",
+  "solid": true,
+  "moves": {
+    "how": "path",
+    "pace": "normal",
+    "sight": 6
+  }
+}

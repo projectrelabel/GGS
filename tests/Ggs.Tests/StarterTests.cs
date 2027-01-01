@@ -42,6 +42,7 @@ public class StarterTests
     [InlineData("adventure")]
     [InlineData("puzzle")]
     [InlineData("action")]
+    [InlineData("platform")]
     public void Leaves_room_to_build_on(string starter)
     {
         var project = Support.LoadSample($"starters/{starter}");
@@ -175,6 +176,101 @@ public class StarterTests
         await me.BeatAsync("King blob");
         await game.Emulator.RunAsync(60);
         await EndsAsync(game, tap, screen, me, $"starter-Action-6-end", ending: 3);
+    }
+
+    [Theory]
+    [InlineData(Target.GameGear)]
+    [InlineData(Target.MasterSystem)]
+    public async Task The_platform_game_can_be_finished(Target target)
+    {
+        // This player does not look out for blobs, so it has more health than the game gives.
+        var project = Support.LoadSample("starters/platform");
+        project = project with { Variables = [.. project.Variables.Select(v => v.Name == "health" ? v with { Start = 99 } : v)] };
+        var (game, me, tap, screen) = await BeginAsync(project, target);
+        await using var _ = game;
+        // Runs to a place, and jumps as it passes each of the others. All in tiles.
+        async Task RunAsync(double to, params double[] jumps)
+        {
+            var left = jumps.ToList();
+            int held = 0;
+            for (int i = 0; i < 500; i++)
+            {
+                var at = await game.StateAsync();
+                int goal = (int)(to * 8);
+                if (Math.Abs(at.X - goal) < 2) { await game.Emulator.HoldAsync(Keys.None); return; }
+                var way = at.X < goal ? Keys.Right : Keys.Left;
+                if (left.Count > 0 && (way == Keys.Right ? at.X >= left[0] * 8 : at.X <= left[0] * 8)) { left.RemoveAt(0); held = 24; }
+                await game.Emulator.HoldAsync(way | (held-- > 0 ? Keys.One : Keys.None));
+                await game.Emulator.RunAsync(1);
+            }
+            Assert.Fail($"Stuck at {await game.StateAsync()} in {await me.RoomAsync()} on the way to {to}.");
+        }
+        async Task LandsAsync(int y)
+        {
+            await game.Emulator.RunAsync(45);
+            Assert.Equal(y * 8, (await game.StateAsync()).Y);
+        }
+        async Task OutAsync(string to, params double[] jumps)
+        {
+            await RunAsync(29.5, jumps);
+            await game.Emulator.PressAsync(Keys.Right, 20);
+            for (int i = 0; i < 60 && await me.RoomAsync() != to; i++) await game.Emulator.RunAsync(2);
+            Assert.Equal(to, await me.RoomAsync());
+            await game.Emulator.RunAsync(40);
+            await me.ReadAsync();
+        }
+
+        await RunAsync(8, 4.5);                            // up onto the ledge, through it from below
+        await LandsAsync(10);
+        Assert.Equal(1, await me.VariableAsync("coins"));
+        await me.ShotAsync("starter-Platform-3-ledge");
+        await RunAsync(11);
+        await LandsAsync(14);
+        await OutAsync("cave", 11.5);                       // over the gap
+        await me.ShotAsync("starter-Platform-4-cave");
+        await RunAsync(2);
+        await RunAsync(4);
+        for (int i = 0; i < 40 && (await me.ObjectAsync("Crate")).X < 6 * 8; i++) await game.Emulator.PressAsync(Keys.Right, 8);
+        Assert.Equal((6 * 8, 14 * 8, false), await me.ObjectAsync("Crate"));
+        await RunAsync(3);
+        await RunAsync(6, 3.8);                             // onto the crate
+        await LandsAsync(12);
+        await RunAsync(8, 5.9);                             // and from there onto the wall
+        await LandsAsync(8);
+        await RunAsync(12);
+        await LandsAsync(14);
+        for (int i = 0; i < 400 && (await me.ObjectAsync("Lift")).X > 14 * 8; i++) await game.Emulator.RunAsync(1);
+        await RunAsync(14);
+        await me.ShotAsync("starter-Platform-5-lift");
+        for (int i = 0; i < 400 && (await me.ObjectAsync("Lift")).X < 20 * 8; i++) await game.Emulator.RunAsync(1);
+        Assert.InRange((await game.StateAsync()).X, 19 * 8, 21 * 8);
+        Assert.Equal(14 * 8, (await game.StateAsync()).Y);
+        await OutAsync("tower");
+
+        await RunAsync(8, 4.5);
+        await LandsAsync(20);
+        await RunAsync(13, 9);
+        await LandsAsync(16);
+        await RunAsync(8, 11.5);
+        await LandsAsync(13);
+        await RunAsync(4.5);
+        for (int i = 0, last = 255; i < 900; i++)           // until it comes down past the ledge
+        {
+            int y = (await me.ObjectAsync("Lift")).Y;
+            if (y > last && y > 15 * 8) break;
+            last = y;
+            await game.Emulator.RunAsync(1);
+        }
+        await me.ShotAsync("starter-Platform-6-tower");
+        await RunAsync(2);
+        for (int i = 0; i < 400 && (await me.ObjectAsync("Lift")).Y > 6 * 8; i++) await game.Emulator.RunAsync(1);
+        await RunAsync(6.5, 2.5);
+        await LandsAsync(4);
+        await RunAsync(13.5);
+        await game.Emulator.PressAsync(Keys.Right, 12);
+        await me.ShotAsync("starter-Platform-7-flag");
+        await game.Emulator.RunAsync(60);
+        await EndsAsync(game, tap, screen, me, "starter-Platform-8-end", ending: 3);
     }
 
     /// <summary>What the lesson leads to: a second room, a way there, and an ending.</summary>

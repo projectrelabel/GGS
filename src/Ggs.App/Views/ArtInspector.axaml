@@ -72,6 +72,7 @@
           <TextBlock Classes="title" Text="Tile" />
           <TextBox Name="TileName" PlaceholderText="Name" MaxLength="32" AutomationProperties.Name="Tile name" />
           <CheckBox IsChecked="{Binding TileSolid}">Blocks the player</CheckBox>
+          <CheckBox IsChecked="{Binding TileLedge}" IsVisible="{Binding CanBeLedge}" ToolTip.Tip="In rooms seen from the side, the player jumps through it from below and stands on it">Is a ledge</CheckBox>
           <Button Name="TileUses" HorizontalAlignment="Left" Click="ShowTileUses" ToolTip.Tip="Every room and event that has this tile" c:Mark.Icon="Search">Where is it?</Button>
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="8" IsVisible="{Binding IsSprite}">

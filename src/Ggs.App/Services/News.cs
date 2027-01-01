@@ -8,6 +8,16 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.12.0",
+        [
+            ("Platform games", "A room can be seen from the side. The player jumps and falls, crates fall, and enemies turn back at edges. Choose it in Rooms, under Room. How high the player jumps is in Screens, under Jumping."),
+            ("Ledges and lifts", "A tile can be a ledge, to jump through from below and stand on. Something solid that follows a path carries the player."),
+            ("A platform game to start from", "\"Platform\" on the welcome screen has hills, a cave and a tower. Clockwork Fair has a room on its roofs."),
+            ("Walls that join themselves", "Select a wall with all its corners and choose \"Keep as a joining wall\". Paint with it, and the right corners and edges come by themselves. They close up again where you cut a way through."),
+            ("More sprites in a game", "Each room has the whole space for sprites to itself. It used to be shared by all rooms."),
+            ("More space for events and code", "Events, screens and most scripts moved out of the 32 KB that were the limit for a whole game."),
+            ("Less flicker with crates", "Where many crates could stand in a row, those that rest are drawn with the background, so a fourth one no longer flickers."),
+        ]),
         new("0.11.0",
         [
             ("Where is it used?", "For a sprite, tile, kind of object, sound, tune or variable, GGS lists every room, event and screen that uses it. Click one to go there. Ctrl+Shift+F does it for what is open."),

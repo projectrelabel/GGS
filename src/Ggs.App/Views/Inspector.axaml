@@ -126,6 +126,9 @@
           <TextBox Text="{Binding RoomName}" MaxLength="40" AutomationProperties.Name="Room name" />
           <TextBlock Classes="muted" Text="Tiles" />
           <ComboBox ItemsSource="{Binding TilesetNames}" SelectedIndex="{Binding TilesetIndex}" AutomationProperties.Name="Tiles of the room" />
+          <TextBlock Classes="muted" Text="Seen from" />
+          <ComboBox ItemsSource="{x:Static m:RoomEditor.ViewNames}" SelectedIndex="{Binding ViewIndex}" AutomationProperties.Name="Where the room is seen from" />
+          <TextBlock Classes="body muted" TextWrapping="Wrap" IsVisible="{Binding IsSide}" Text="The player jumps and falls, and so do crates. How high is in Screens, under Jumping. Tiles can be ledges, in Sprites." />
           <TextBlock Classes="muted" Text="Music" />
           <ComboBox ItemsSource="{Binding MusicNames}" SelectedIndex="{Binding MusicIndex}" AutomationProperties.Name="Music of the room" />
           <TextBlock Classes="muted" Text="Size in tiles" />

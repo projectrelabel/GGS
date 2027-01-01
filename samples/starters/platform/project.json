@@ -1,0 +1,65 @@
+{
+  "format": 2,
+  "name": "Platform",
+  "date": "2027-01-01",
+  "targets": [
+    "gameGear",
+    "masterSystem"
+  ],
+  "player": {
+    "sprite": "hero",
+    "room": "hills",
+    "x": 2,
+    "y": 14
+  },
+  "author": "GGS",
+  "version": "1.0",
+  "wordPace": "steady",
+  "variables": {
+    "health": 5,
+    "coins": 0,
+    "begun": 0,
+    "seen-cave": 0
+  },
+  "health": "health",
+  "onScreen": [
+    {
+      "variable": "health",
+      "icon": "heart"
+    },
+    {
+      "variable": "coins",
+      "icon": "coin"
+    }
+  ],
+  "screens": {
+    "title": {
+      "heading": "Platform",
+      "words": "",
+      "first": "New game",
+      "second": "Continue",
+      "room": "hills",
+      "music": "meadow"
+    },
+    "game-over": {
+      "heading": "Game over",
+      "words": "",
+      "first": "Try again",
+      "second": "Give up",
+      "music": "none"
+    },
+    "ending": {
+      "heading": "The end",
+      "words": "The flag is yours. Well done!",
+      "music": "meadow",
+      "look": {
+        "frame": "rope"
+      }
+    }
+  },
+  "jump": {
+    "button": 1,
+    "height": "normal",
+    "sound": "swish"
+  }
+}

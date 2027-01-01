@@ -1,0 +1,31 @@
+{
+  "format": 2,
+  "name": "Hills",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "begun",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "Button 1 jumps. Hold it to jump higher, and land on a blob to beat it."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "begun",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "hills"
+}

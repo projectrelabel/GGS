@@ -42,7 +42,8 @@ public static partial class ProjectStore
 
     // ---- File shapes. Property order here is the order in the file.
 
-    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null, string? Health = null, HudItem[]? OnScreen = null, Dictionary<string, ScreenDto>? Screens = null, Dictionary<string, ScreenDto>? ChapterScreens = null, Dictionary<string, Speaker>? People = null, WordPace? WordPace = null, bool? Fades = null, AttackDto? Attack = null);
+    private sealed record ProjectDto(int Format, string Name, string Date, Target[] Targets, PlayerDto Player, string? Author = null, string? Version = null, Dictionary<string, byte>? Variables = null, string? Health = null, HudItem[]? OnScreen = null, Dictionary<string, ScreenDto>? Screens = null, Dictionary<string, ScreenDto>? ChapterScreens = null, Dictionary<string, Speaker>? People = null, WordPace? WordPace = null, bool? Fades = null, AttackDto? Attack = null, JumpDto? Jump = null);
+    private sealed record JumpDto(int Button = 1, JumpHeight Height = JumpHeight.Normal, string? Sound = null);
     private sealed record AttackDto(AttackWay Way, string Sprite, int Button = 2, int Strength = 1, string? Sound = null, string? Needs = null, bool? UsesUp = null);
     private sealed record ScreenDto(string Heading, string? Words = null, string? First = null, string? Second = null, string? Room = null, string? Music = null, string? Name = null, LookDto? Look = null, EntryDto[]? Entries = null);
     private sealed record LookDto(FrameKind? Frame = null, bool? Box = null, string? Palette = null, int? Paper = null, int? Words = null, int? Line = null, OrnamentDto[]? Ornaments = null);
@@ -52,10 +53,10 @@ public static partial class ProjectStore
     private sealed record PaletteDto(int Format, string[] GameGear, string[] MasterSystem);
     private sealed record TilesetDto(int Format, string Image, string Palette, TileDto[] Tiles, GroupDto[]? Groups = null);
     /// <summary>Each row of tiles is one line, with spaces between the tiles. Solid is written as in a room.</summary>
-    private sealed record GroupDto(string Name, string[] Tiles, string[]? Solid = null);
-    private sealed record TileDto(string? Name = null, bool? Solid = null, int? Pictures = null, Pace? Pace = null);
+    private sealed record GroupDto(string Name, string[] Tiles, string[]? Solid = null, bool? Joins = null);
+    private sealed record TileDto(string? Name = null, bool? Solid = null, int? Pictures = null, Pace? Pace = null, bool? Ledge = null);
     private sealed record SpriteDto(int Format, string Image, string Palette, int FrameWidth, int FrameHeight, Dictionary<string, string[]> Animations);
-    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedDto[]? Objects = null, Trigger[]? Triggers = null, MapPosition? Map = null, ReferenceDto? Reference = null, string? Music = null);
+    private sealed record RoomDto(int Format, string Name, string Tileset, Dictionary<string, string> Legend, string[] Tiles, string[]? Solid = null, ExitDto[]? Exits = null, PlacedDto[]? Objects = null, Trigger[]? Triggers = null, MapPosition? Map = null, ReferenceDto? Reference = null, string? Music = null, bool? Side = null);
     private sealed record ReferenceDto(string Image, double Opacity, double Scale, double X, double Y, double[]? Crop = null, bool Visible = true, bool Locked = false, bool Snap = false, bool Under = false);
     private sealed record ExitDto(int X, int Y, int Width, int Height, string To, int ToX, int ToY);
 
@@ -146,7 +147,7 @@ public static partial class ProjectStore
                 Variables = [.. (dto!.Variables ?? []).Select(v => new Variable(v.Key, v.Value))],
                 Health = dto.Health, Hud = [.. dto.OnScreen ?? []], Screens = ToScreens(dto.Screens ?? []), Cards = ToCards(dto.ChapterScreens ?? []),
                 Speakers = ToSpeakers(dto.People ?? []), WordPace = dto.WordPace is { } pace && Enum.IsDefined(pace) ? pace : WordPace.Quick, Fades = dto.Fades ?? true,
-                Attack = dto.Attack is { } a ? new(a.Way, a.Sprite) { Button = a.Button, Strength = a.Strength, Sound = a.Sound, Needs = a.Needs, UsesUp = a.UsesUp ?? false } : null };
+                Attack = dto.Attack is { } a ? new(a.Way, a.Sprite) { Button = a.Button, Strength = a.Strength, Sound = a.Sound, Needs = a.Needs, UsesUp = a.UsesUp ?? false } : null, Jump = dto.Jump is { } j ? new() { Button = j.Button, Height = j.Height, Sound = j.Sound } : new() };
         }
 
         private ImmutableSortedDictionary<ScreenKind, Screen> ToScreens(Dictionary<string, ScreenDto> all)
@@ -344,7 +345,7 @@ public static partial class ProjectStore
             int count = pictures.Length;
             while (count > Math.Max(1, d.Tiles.Length) && pictures[count - 1].All(v => v == 0)) count--;
             var set = new Tileset(d.Image, d.Palette, png.Width / 8,
-                [.. pictures.Take(count).Select((p, i) => new Tile(d.Tiles.ElementAtOrDefault(i)?.Name, d.Tiles.ElementAtOrDefault(i)?.Solid ?? false, p) { Frames = d.Tiles.ElementAtOrDefault(i)?.Pictures ?? 1, Pace = d.Tiles.ElementAtOrDefault(i)?.Pace ?? Pace.Normal })]);
+                [.. pictures.Take(count).Select((p, i) => new Tile(d.Tiles.ElementAtOrDefault(i)?.Name, d.Tiles.ElementAtOrDefault(i)?.Solid ?? false, p) { Ledge = d.Tiles.ElementAtOrDefault(i)?.Ledge ?? false, Frames = d.Tiles.ElementAtOrDefault(i)?.Pictures ?? 1, Pace = d.Tiles.ElementAtOrDefault(i)?.Pace ?? Pace.Normal })]);
             return d.Groups is null ? set : set with { Groups = [.. d.Groups.Select(g => ToGroup(g, file, set)).OfType<TileGroup>()] };
         }
 
@@ -362,7 +363,7 @@ public static partial class ProjectStore
             foreach (string text in rows.SelectMany(r => r))
                 if (FindTile(set, text) is { } cell) cells.Add(cell);
                 else { Error("GGS039", file, $"The group \"{g.Name}\" names the tile \"{text}\", which is not in the set."); return null; }
-            return new(g.Name, width, rows.Length, [.. cells], g.Solid is null ? [.. new bool?[cells.Count]] : [.. g.Solid.SelectMany(r => r).Select(c => c switch { '#' => true, 'o' => false, _ => (bool?)null })]);
+            return new(g.Name, width, rows.Length, [.. cells], g.Solid is null ? [.. new bool?[cells.Count]] : [.. g.Solid.SelectMany(r => r).Select(c => c switch { '#' => true, 'o' => false, _ => (bool?)null })]) { Joins = (g.Joins ?? false) && Editing.Joining.CanShow(width, rows.Length) };
         }
 
         private Sprite? ToSprite(SpriteDto d, string file, ImmutableSortedDictionary<string, Palette> palettes)
@@ -503,7 +504,7 @@ public static partial class ProjectStore
                 Name = d.Name, Tileset = d.Tileset, Width = width, Height = height, Tiles = tiles.MoveToImmutable(), Solid = solid,
                 Exits = [.. (d.Exits ?? []).Select(e => new RoomExit(e.X, e.Y, e.Width, e.Height, e.To, e.ToX, e.ToY))],
                 Objects = [.. (d.Objects ?? []).Select(o => new PlacedObject(o.Name, o.Kind, o.X, o.Y) { Path = [.. o.Path ?? []] })], Triggers = [.. d.Triggers ?? []],
-                Legend = legend.ToImmutable(), Position = d.Map, Music = d.Music,
+                Legend = legend.ToImmutable(), Position = d.Map, Music = d.Music, Side = d.Side ?? false,
                 Reference = d.Reference is not { } r ? null : new(r.Image)
                 {
                     Opacity = Math.Clamp(r.Opacity, 0, 100), Scale = Math.Clamp(r.Scale, 1, 1000), X = r.X, Y = r.Y,
@@ -562,15 +563,16 @@ public static partial class ProjectStore
             project.Screens.IsEmpty ? null : project.Screens.ToDictionary(x => ScreenNames.First(n => n.Kind == x.Key).Name, x => ToDto(x.Value)),
             project.Cards.IsEmpty ? null : project.Cards.ToDictionary(x => x.Key, x => ToDto(x.Value)),
             project.Speakers.IsEmpty ? null : project.Speakers.ToDictionary(), project.WordPace == WordPace.Quick ? null : project.WordPace, project.Fades ? null : false,
-            project.Attack is { } a ? new(a.Way, a.Sprite, a.Button, a.Strength, a.Sound, a.Needs, a.UsesUp ? true : null) : null));
+            project.Attack is { } a ? new(a.Way, a.Sprite, a.Button, a.Strength, a.Sound, a.Needs, a.UsesUp ? true : null) : null,
+            project.Jump == new PlayerJump() ? null : new(project.Jump.Button, project.Jump.Height, project.Jump.Sound)));
         foreach (var (id, p) in project.Palettes)
             Add($"palettes/{id}.json", new PaletteDto(f, [.. p.GameGear.Select(c => c.ToShortString())], [.. p.MasterSystem.Select(c => c.ToString())]));
         foreach (var (id, t) in project.Tilesets)
         {
             int described = t.Tiles.Length;
-            if (!t.Tiles[^1].Pixels.All(v => v == 0)) while (described > 0 && t.Tiles[described - 1] is { Name: null, Solid: false, Frames: 1 }) described--;
+            if (!t.Tiles[^1].Pixels.All(v => v == 0)) while (described > 0 && t.Tiles[described - 1] is { Name: null, Solid: false, Ledge: false, Frames: 1 }) described--;
             Add($"tiles/{id}.json", new TilesetDto(f, t.Image, t.Palette,
-                [.. t.Tiles.Take(described).Select(x => new TileDto(x.Name, x.Solid ? true : null, x.Frames > 1 ? x.Frames : null, x.Frames > 1 && x.Pace != Pace.Normal ? x.Pace : null))],
+                [.. t.Tiles.Take(described).Select(x => new TileDto(x.Name, x.Solid ? true : null, x.Frames > 1 ? x.Frames : null, x.Frames > 1 && x.Pace != Pace.Normal ? x.Pace : null, x.Ledge ? true : null))],
                 t.Groups.IsDefaultOrEmpty ? null : [.. t.Groups.Select(g => ToDto(g, t))]));
             files[$"tiles/{t.Image}"] = DrawSheet([.. t.Tiles.Select(x => x.Pixels)], 8, 8, t.Columns, project.Palettes[t.Palette]);
         }
@@ -625,7 +627,7 @@ public static partial class ProjectStore
 
     private static GroupDto ToDto(TileGroup g, Tileset set) => new(g.Name,
         [.. Enumerable.Range(0, g.Height).Select(y => string.Join(' ', Enumerable.Range(0, g.Width).Select(x => NameOf(g.Tiles[y * g.Width + x], set))))],
-        g.Solid.All(s => s is null) ? null : [.. Enumerable.Range(0, g.Height).Select(y => string.Concat(Enumerable.Range(0, g.Width).Select(x => g.Solid[y * g.Width + x] switch { true => '#', false => 'o', null => '.' })))]);
+        g.Solid.All(s => s is null) ? null : [.. Enumerable.Range(0, g.Height).Select(y => string.Concat(Enumerable.Range(0, g.Width).Select(x => g.Solid[y * g.Width + x] switch { true => '#', false => 'o', null => '.' })))], g.Joins ? true : null);
 
     private static RoomDto ToDto(Room room, Tileset tileset)
     {
@@ -653,7 +655,7 @@ public static partial class ProjectStore
             room.Position,
             room.Reference is not { } r ? null : new(r.Image, r.Opacity, r.Scale, r.X, r.Y,
                 r is { CropLeft: 0, CropTop: 0, CropRight: 0, CropBottom: 0 } ? null : [r.CropLeft, r.CropTop, r.CropRight, r.CropBottom],
-                r.Visible, r.Locked, r.Snap, r.Under), room.Music);
+                r.Visible, r.Locked, r.Snap, r.Under), room.Music, room.Side ? true : null);
     }
 
     /// <summary>Writes only the files that changed, each one complete before it replaces the old copy.</summary>

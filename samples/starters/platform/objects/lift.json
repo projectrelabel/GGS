@@ -1,0 +1,11 @@
+{
+  "format": 2,
+  "name": "Lift",
+  "sprite": "lift",
+  "solid": true,
+  "moves": {
+    "how": "path",
+    "pace": "normal",
+    "sight": 6
+  }
+}

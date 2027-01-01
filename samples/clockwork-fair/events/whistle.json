@@ -15,6 +15,14 @@
         {
           "is": "restart-room"
         }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "on-roof",
+          "compare": "equal to",
+          "value": "0"
+        }
       ]
     }
   ]

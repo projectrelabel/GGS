@@ -86,6 +86,13 @@ public static class Validator
             if (attack.UsesUp && attack.Needs is null) Error("GGS166", main, "The player's attack uses something up, but it is not said what.", "Choose what it needs.");
         }
 
+        if (project.Rooms.Values.Any(r => r.Side))
+        {
+            if (project.Jump.Button is not (1 or 2)) Error("GGS180", main, $"The player jumps with button {project.Jump.Button}, but there are only 1 and 2.");
+            if (project.Jump.Sound is { } hop && !project.Sounds.ContainsKey(hop)) Error("GGS180", main, $"Jumping makes the sound \"{hop}\", which does not exist.");
+            if (project.Attack is { } also && also.Button == project.Jump.Button) found.Add(new(Severity.Warning, "GGS181", $"The player jumps and attacks with the same button, {also.Button}.", main, Fix: "Choose another button for one of them."));
+        }
+
         foreach (var (id, room) in project.Rooms)
         {
             string file = $"rooms/{id}.json";

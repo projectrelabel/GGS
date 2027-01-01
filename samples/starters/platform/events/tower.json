@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "name": "Tower",
+  "rules": [
+    {
+      "when": {
+        "is": "player-touches",
+        "object": "Flag"
+      },
+      "then": [
+        {
+          "is": "play-sound",
+          "sound": "fanfare"
+        },
+        {
+          "is": "wait",
+          "tenths": "8"
+        },
+        {
+          "is": "ending"
+        }
+      ]
+    }
+  ],
+  "room": "tower"
+}

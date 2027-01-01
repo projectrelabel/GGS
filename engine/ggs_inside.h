@@ -85,6 +85,17 @@
 #define letter_tile ggs__letter_tile
 #define run_screen ggs__run_screen
 #define idle_frame ggs__idle_frame
+#define push ggs__push
+#define side_view ggs__side_view
+#define fall ggs__fall
+#define fell_out ggs__fell_out
+#define start_side ggs__start_side
+#define start_jump ggs__start_jump
+#define move_side ggs__move_side
+#define fall_out ggs__fall_out
+#define stomp ggs__stomp
+#define let_fall ggs__let_fall
+#define decide_side ggs__decide_side
 #define start_rests ggs__start_rests
 #define rest_objects ggs__rest_objects
 #define lift_objects ggs__lift_objects
@@ -218,6 +229,25 @@ void draw_player(void);                      /* and everything else that is a sp
 void start_hud(void);
 #endif
 
+/* ---- ggs_side.c */
+
+#if ggs_has_side
+#define IN_SIDE_ROOM side_view
+#define IS_WALL(w) ((w) & GGS_WALL)          /* ledges stop nothing that moves across */
+extern signed char fall;
+extern unsigned char side_view;              /* the room that is open is seen from the side */
+void start_side(void);
+void start_jump(void);
+void move_side(unsigned int keys);
+void fall_out(void);
+unsigned char stomp(unsigned char i);
+unsigned char let_fall(unsigned char i);
+unsigned char decide_side(unsigned char i);
+#else
+#define IN_SIDE_ROOM 0
+#define IS_WALL(w) (w)
+#endif
+
 /* ---- ggs_rest.c */
 
 #if ggs_rest_count
@@ -235,6 +265,7 @@ unsigned char solid_at(unsigned char px, unsigned char py);
 unsigned char object_fits(unsigned char self, unsigned char x, unsigned char y);
 void move_objects(unsigned char play);
 void move_player(unsigned int keys);
+void push(unsigned char i, unsigned char way);
 
 /* ---- ggs_follow.c */
 

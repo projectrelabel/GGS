@@ -190,7 +190,7 @@ Your brief's figures hold up. Details that affect the design:
 - **448 tiles, not 512, are normally free.** The screen map and sprite table use the rest. Your mockup already shows 448.
 - **Sprites can only use 256 of those tiles at a time.**
 - **Sprite colour 0 is transparent**, leaving 15 usable colours.
-- **A 16-pixel-wide character uses 2 of the 8 sprites on a line**, so only four fit side by side. The engine was going to draw resting crates as background tiles. That is put off: they are sprites for now, and the budget panel warns when more than four things could share a row.
+- **A 16-pixel-wide character uses 2 of the 8 sprites on a line**, so only four fit side by side. Where more could meet, the engine draws resting crates as background tiles, and the budget panel warns when more than four moving things could share a row.
 - **Off-screen and fully transparent sprites still count** towards the 8 per line, so the budget panel must count them.
 - **PAL Master Systems run at 50 frames per second**, so games play slower there. Default: design for 60 and state this in the export report.
 - **Export Master Systems check the header and checksum** at start-up, so these must be right.

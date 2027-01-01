@@ -144,7 +144,7 @@ public sealed record GameData(
             int solidAt = bytes.Count;
             var set = project.Tilesets[room.Tileset];
             for (int y = 0; y < room.Height; y++)
-                for (int x = 0; x < room.Width; x++) bytes.Add(room.IsSolid(x, y, set) ? (byte)1 : (byte)0);
+                for (int x = 0; x < room.Width; x++) bytes.Add(room.IsSolid(x, y, set) ? (byte)1 : room.IsLedge(x, y, set) ? (byte)2 : (byte)0);
             blocks.Add(new($"room_{C(id)}", $"Room \"{id}\"", [.. bytes],
                 [($"map_{C(id)}", "unsigned int", 0), ($"solid_{C(id)}", "unsigned char", solidAt)]));
         }
@@ -155,7 +155,7 @@ public sealed record GameData(
             blocks.Add(new($"pictures_{i}", $"Sprites {i * SpritePlan.PicturesInSet} to {i * SpritePlan.PicturesInSet + set.Length - 1}", [.. set.SelectMany(b => b)], [($"pictures_{i}", "unsigned char", 0)]));
         if (Portraits(project).Any()) blocks.Add(new("portraits", "Portraits", [.. Portraits(project).SelectMany(id => project.Sprites[project.Speakers[id].Sprite!] is var s ? FrameTiles(s, ScreenPicture.Still(s)) : [])], [("ggs_portraits", "unsigned char", 0)]));
         var songs = Used(project, "SONG_", project.Songs.Keys, "play-music", "song", project.Rooms.Values.Select(r => r.Music).Concat(Screen.All(project).Select(x => x.Screen.Music)));
-        var sounds = Used(project, "SOUND_", project.Sounds.Keys, "play-sound", "sound", KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k]).SelectMany(k => new[] { k.Touch == TouchAction.None ? null : k.Sound, k.Strength > 0 ? k.BeatenSound : null, k.Shot is null ? null : k.ShotSound }).Append(project.Attack?.Sound).Concat(project.Speakers.Values.Select(s => s.Voice)));
+        var sounds = Used(project, "SOUND_", project.Sounds.Keys, "play-sound", "sound", KindsIn(project).Where(project.Objects.ContainsKey).Select(k => project.Objects[k]).SelectMany(k => new[] { k.Touch == TouchAction.None ? null : k.Sound, k.Strength > 0 ? k.BeatenSound : null, k.Shot is null ? null : k.ShotSound }).Append(project.Attack?.Sound).Append(project.Rooms.Values.Any(r => r.Side) ? project.Jump.Sound : null).Concat(project.Speakers.Values.Select(s => s.Voice)));
         foreach (string id in songs) blocks.Add(new($"song_{C(id)}", $"Music \"{id}\"", Tune.Of(project.Songs[id]).Bytes, [($"song_{C(id)}", "unsigned char", 0)]));
         foreach (string id in sounds) blocks.Add(new($"sound_{C(id)}", $"Sound \"{id}\"", Tune.Of(project.Sounds[id]).Bytes, [($"sound_{C(id)}", "unsigned char", 0)]));
         var said = SaidIn(project).ToList();
@@ -318,7 +318,7 @@ public static class CodeGenerator
         // Pixels to walk in this frame.
         string step = start.Speed switch { WalkSpeed.Slow => "((ggs_state.ticks & 3) != 0)", WalkSpeed.Quick => "((ggs_state.ticks & 1) + 1)", WalkSpeed.Fast => "2", _ => "1" };
         s.Append($"#define ggs_player_step {step}\n#define ggs_player_steady {(start.Speed == WalkSpeed.Normal ? 1 : 0)}\n");
-        s.Append($"/* Pictures of sprites, each of four tiles: in the whole game, and the most in one room. */\n#define ggs_picture_count {d.Sprites.Pictures.Length}\n#define ggs_pictures_always {d.Sprites.Always}\n#define ggs_picture_slots {d.Sprites.Slots}\n/* Things that can rest as part of the background, in one room, and the first of their tiles. */\n#define ggs_rest_count {d.Rests.Most}\n#define ggs_rest_tile {d.Rests.FirstTile}\n\n");
+        s.Append($"/* Pictures of sprites, each of four tiles: in the whole game, and the most in one room. */\n#define ggs_picture_count {d.Sprites.Pictures.Length}\n#define ggs_pictures_always {d.Sprites.Always}\n#define ggs_picture_slots {d.Sprites.Slots}\n/* Things that can rest as part of the background, in one room. */\n#define ggs_rest_count {d.Rests.Most}\n\n");
         for (int i = 0; i < d.Project.Variables.Length; i++) s.Append($"#define VAR_{GameData.C(d.Project.Variables[i].Name).ToUpperInvariant()} ggs_vars[{i}]\n");
         s.Append($"#define ggs_var_count {Math.Max(1, d.Project.Variables.Length)}\nextern const unsigned char ggs_var_starts[];\n\n");
         var p = d.Project;
@@ -329,7 +329,7 @@ public static class CodeGenerator
         s.Append($"#define ggs_kind_count {Math.Max(1, kinds.Count())}\n");
         s.Append($"#define ggs_moving_tiles {(d.Moving.Count == 0 ? 0 : d.Moving.Values.Max(m => m.Count))}   /* the most in one set */\n#define ggs_walks_player {(Does("ggs_walk_player", "walk-player") ? 1 : 0)}\n#define ggs_walks_objects {(Does("ggs_walk_object", "walk-object") ? 1 : 0)}\n#define ggs_looks {(Does("ggs_look_at", "look-at") ? 1 : 0)}\n");
         bool shooters = kinds.Any(k => k.Shot is not null), throws = p.Attack?.Way == AttackWay.Throw;
-        bool fights = p.Attack is not null || Uses("ggs_hit_object", "object-beaten", "any-beaten") || Uses("ggs_beaten");
+        bool fights = p.Attack is not null || Uses("ggs_hit_object", "object-beaten", "any-beaten") || Uses("ggs_beaten") || p.Rooms.Values.Any(r => r.Side) && kinds.Any(k => k.CanBeJumpedOn);
         s.Append($"#define ggs_has_fights {(fights ? 1 : 0)}\n#define ggs_has_shooters {(shooters ? 1 : 0)}\n#define ggs_has_shots {(shooters || throws ? 1 : 0)}\n#define ggs_finds_ways {(kinds.Any(k => k.Follows) ? 1 : 0)}\n#define ggs_counts_kinds {(Uses("ggs_count_kind", "none-left") ? 1 : 0)}\n#define ggs_has_attack {(p.Attack is null ? 0 : 1)}\n");
         if (p.Attack is { } attack)
         {
@@ -337,6 +337,8 @@ public static class CodeGenerator
             if (attack.Sound is { } swish) s.Append($"#define ggs_attack_sound SOUND_{GameData.C(swish).ToUpperInvariant()}\n");
             if (attack.Needs is { } needs) s.Append($"#define ggs_attack_needs VAR_{GameData.C(needs).ToUpperInvariant()}\n#define ggs_attack_uses_up {(attack.UsesUp ? 1 : 0)}\n");
         }
+        s.Append($"#define ggs_has_side {(p.Rooms.Values.Any(r => r.Side) ? 1 : 0)}\n#define ggs_jump_button GGS_BUTTON_{p.Jump.Button}\n#define ggs_jump_speed {PlayerJump.Speed(p.Jump.Height)}\n");
+        if (p.Jump.Sound is { } hop && p.Rooms.Values.Any(r => r.Side)) s.Append($"#define ggs_jump_sound SOUND_{GameData.C(hop).ToUpperInvariant()}\n");
         s.Append($"#define ggs_has_health {(p.Health is null ? 0 : 1)}\n");
         if (p.Health is { } health) s.Append($"#define ggs_health VAR_{GameData.C(health).ToUpperInvariant()}\n#define ggs_health_var {p.Variables.ToList().FindIndex(v => v.Name == health)}\n#define ggs_health_full {p.Variables.First(v => v.Name == health).Start}\n");
         s.Append($"#define ggs_scripts_load_tiles {(p.Scripts.Values.Any(x => x.Contains("SMS_load", StringComparison.Ordinal) || x.Contains("SMS_VRAM", StringComparison.Ordinal)) ? 1 : 0)}   /* then every room loads its own again */\n");
@@ -372,7 +374,7 @@ public static class CodeGenerator
         if (d.Said.Count > 0) s.Append($"\n#define ggs_longest_said {(d.Said.Max(t => Encoding.UTF8.GetByteCount(t)) / 100 + 1) * 100 + 1}\n");
         s.Append($"\n#define ggs_letter_count {d.Letters.Length}\nextern const unsigned char ggs_letters[];\n");
         s.Append("extern const ggs_room ggs_rooms[];\nextern const ggs_tileset ggs_tilesets[];\n");
-        s.Append("extern const ggs_picture_set ggs_picture_sets[];\nextern const ggs_object_kind ggs_object_kinds[];\nextern const unsigned char ggs_object_frames[];\nextern const unsigned char ggs_player_frames[8];\nextern const unsigned char ggs_player_palette[];\n\n#endif\n");
+        s.Append("extern const ggs_picture_set ggs_picture_sets[];\nextern const ggs_object_kind ggs_object_kinds[];\nextern const unsigned char ggs_object_frames[];\nextern const unsigned char ggs_player_frames[8];\nextern const unsigned char ggs_player_palette[];\nextern const unsigned int ggs_rest_tile;     /* the first tile for things that rest. Other words can move it. */\n\n#endif\n");
         return s.ToString();
     }
 
@@ -391,6 +393,7 @@ public static class CodeGenerator
         var settings = d.Project.Settings;
         s.Append($"const char ggs_meta_name[] = {Text(settings.Name)};\nconst char ggs_meta_author[] = {Text(settings.Author)};\n\n");
         var hw = HardwareProfile.For(d.Target);
+        if (d.Rests.Most > 0) s.Append($"const unsigned int ggs_rest_tile = {d.Rests.FirstTile};\n");
         s.Append($"const unsigned char ggs_var_starts[] = {{ {(d.Project.Variables.IsEmpty ? "0" : string.Join(", ", d.Project.Variables.Select(v => v.Start)))} }};\n");
         s.Append($"/* The letters used by the game's words, so that no others take up space. */\nconst unsigned char ggs_letters[] = {{ {(d.Letters.Length == 0 ? "0" : string.Join(", ", d.Letters.Select(c => (int)c)))} }};\n\n");
 
@@ -480,7 +483,7 @@ public static class CodeGenerator
         {
             string c = GameData.C(id);
             var room = d.Project.Rooms[id];
-            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")}, {(room.Music is null ? "GGS_KEEP_MUSIC" : room.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(room.Music).ToUpperInvariant()}")}, {(firsts[id] = ScreenStage.IsStage(id) ? firsts.GetValueOrDefault(ScreenStage.Behind(d.Project, id) ?? "") : before)}, {(Budget.SpritesOnALine(d.Project, room, d.Target, tens: true, flying: true, rests: d.Rests) > HardwareProfile.SpritesPerLine ? 1 : 0)}, {d.Sprites.InRoom[id].Length}, {(d.Sprites.InRoom[id].IsEmpty ? "0" : $"pictures_in_{c}")} }}, /* {id} */\n");
+            s.Append($"  {{ {room.Width}, {room.Height}, {((List<string>)d.TilesetIds).IndexOf(room.Tileset)}, {d.Banks.BankOf[$"room_{c}"]}, map_{c}, solid_{c}, {room.Exits.Length}, {(room.Exits.IsEmpty ? "0" : $"exits_{c}")}, {room.Objects.Length}, {(room.Objects.IsEmpty ? "0" : $"objects_{c}")}, {(room.Music is null ? "GGS_KEEP_MUSIC" : room.Music == Room.Silence ? "GGS_SILENCE" : $"SONG_{GameData.C(room.Music).ToUpperInvariant()}")}, {(firsts[id] = ScreenStage.IsStage(id) ? firsts.GetValueOrDefault(ScreenStage.Behind(d.Project, id) ?? "") : before)}, {(Budget.SpritesOnALine(d.Project, room, d.Target, tens: true, flying: true, rests: d.Rests) > HardwareProfile.SpritesPerLine ? 1 : 0)}, {(room.Side ? 1 : 0)}, {d.Sprites.InRoom[id].Length}, {(d.Sprites.InRoom[id].IsEmpty ? "0" : $"pictures_in_{c}")} }}, /* {id} */\n");
             before += room.Objects.Length;
         }
         return s.Append("};\n").ToString();

@@ -9,6 +9,18 @@
       "then": [
         {
           "is": "set",
+          "variable": "on-roof",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
           "variable": "met-gate",
           "value": "1"
         },

@@ -4,7 +4,7 @@
 #include "ggs_inside.h"
 
 unsigned char solid_at(unsigned char px, unsigned char py) {
-  return ggs_walls[(unsigned int)(py >> 3) * here->width + (px >> 3)];
+  return IS_WALL(ggs_walls[(unsigned int)(py >> 3) * here->width + (px >> 3)]);
 }
 
 static unsigned char wall(unsigned char x, unsigned char y) {
@@ -20,9 +20,9 @@ unsigned char object_fits(unsigned char self, unsigned char x, unsigned char y) 
   const ggs_object *o = ggs_objects;
   if (x + 16u > room_w || y + 16u > room_h) return 0;
   w = &ggs_walls[(unsigned int)ty * here->width + tx];     /* always on whole tiles */
-  if (w[0] || w[1]) return 0;
+  if (IS_WALL(w[0] | w[1])) return 0;
   w += here->width;
-  if (w[0] || w[1]) return 0;
+  if (IS_WALL(w[0] | w[1])) return 0;
   /* From here on in single bytes and few steps: a room can hold sixteen objects, and all of this
      has to fit into the frame in which something decides where to go. */
   right = tx + 2;
@@ -54,7 +54,7 @@ unsigned char object_fits(unsigned char self, unsigned char x, unsigned char y) 
 }
 
 /* Start sliding an object one tile, if there is room. */
-static void push(unsigned char i, unsigned char way) {
+void push(unsigned char i, unsigned char way) {
   ggs_object *o = &ggs_objects[i];
   unsigned char x = o->x, y = o->y;
   if (o->steps || !(ggs_object_kinds[o->kind].flags & GGS_PUSHABLE)) return;
@@ -72,6 +72,37 @@ static void push(unsigned char i, unsigned char way) {
 /* Solid things never step onto the player, who could not get out again. */
 #define ON_PLAYER(x, y) (player_shown && NEAR(ggs_state.x, x, 12, 13) && NEAR(ggs_state.y, y, 15, 8))
 
+#if ggs_has_side
+/* The player rides on whatever is below, and is lifted by it. Returns 0 if the player would be pressed against something. */
+static unsigned char carry(const ggs_object *o) {
+  unsigned char x = ggs_state.x, y = ggs_state.y;
+  if (!player_shown) return 1;
+  if (fall >= 0 && y + PLAYER_SIZE == o->y && NEAR(x, o->x, 12, 13)) {
+    switch (o->way) {
+      case 0: y++; break;
+      case 1:
+        if (!y || solid_at(x + BODY_LEFT, y + 1) || solid_at(x + BODY_RIGHT, y + 1)) return 0;
+        y--;
+        break;
+      case 2: if (!x || solid_at(x + BODY_LEFT - 1, y + 2) || solid_at(x + BODY_LEFT - 1, y + 15)) return 1; x--; break;
+      default: if (x + PLAYER_SIZE >= room_w || solid_at(x + BODY_RIGHT + 1, y + 2) || solid_at(x + BODY_RIGHT + 1, y + 15)) return 1; x++; break;
+    }
+    ggs_state.x = x;
+    ggs_state.y = y;
+    return 1;
+  }
+  /* It may not move into the player either. */
+  x = o->x; y = o->y;
+  switch (o->way) {
+    case 0: y++; break;
+    case 1: y--; break;
+    case 2: x--; break;
+    default: x++; break;
+  }
+  return !(NEAR(ggs_state.x, x, 12, 13) && NEAR(ggs_state.y, y, 15, 14));
+}
+#endif
+
 #if ggs_has_movers
 static const ggs_object_kind *mover_kind;     /* of the object that is being moved */
 #endif
@@ -84,8 +115,11 @@ static void slide(ggs_object *o) {
     case 2: x--; break;
     default: x++; break;
   }
+#if ggs_has_side
+  if (side_view && (ggs_object_kinds[o->kind].flags & GGS_SOLID) && !carry(o)) return;
+#endif
 #if ggs_has_movers
-  if ((mover_kind->flags & GGS_SOLID) && ON_PLAYER(x, y) && mover_kind->moves) {
+  if (!IN_SIDE_ROOM && (mover_kind->flags & GGS_SOLID) && ON_PLAYER(x, y) && mover_kind->moves) {
     o->doing &= ~GGS_WALKING;
     return;
   }
@@ -113,7 +147,31 @@ static void move_object(ggs_object *o, unsigned char i, unsigned char play) {
     if (play) decide(i);
     else o->doing &= ~GGS_WALKING;
   }
+#if ggs_has_side
+  if (side_view && o->steps && !o->way && mover_kind->moves != GGS_MOVES_PATH) {   /* it falls */
+    slide(o);
+    if (o->steps) slide(o);
+    return;
+  }
+#endif
   if (o->steps && !(turn & mover_kind->pace)) slide(o);
+}
+#endif
+
+#if ggs_has_side
+/* On its own, so that rooms seen from above lose no time to it. */
+static void drop_crates(void) {
+  unsigned char i, count = here->object_count;
+  ggs_object *o = ggs_objects;
+  for (i = 0; i != count; i++, o++) {
+    if (o->hidden || !(ggs_object_kinds[o->kind].flags & GGS_PUSHABLE)) continue;
+#if ggs_has_movers
+    mover_kind = &ggs_object_kinds[o->kind];
+    if (mover_kind->moves) continue;
+#endif
+    if (!o->steps && !((ggs_state.ticks + i) & 3)) let_fall(i);
+    if (o->steps && !o->way) slide(o);
+  }
 }
 #endif
 
@@ -124,6 +182,9 @@ void move_objects(unsigned char play) {
   unsigned char kind = 255;
 #endif
   ggs_object *o = ggs_objects;
+#if ggs_has_side
+  if (side_view) drop_crates();
+#endif
 #if ggs_finds_ways
   if (play) find_ways();
 #endif

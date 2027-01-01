@@ -460,6 +460,10 @@ public class DemoTests
         Assert.NotEqual(WordPace.Quick, p.WordPace);
         Assert.True(p.Fades);
         Assert.Contains(p.Tilesets.Values.SelectMany(t => t.Tiles), t => t is { Frames: > 2 });
+        Assert.Contains(p.Rooms.Values, r => r.Side);
+        Assert.NotNull(p.Jump.Sound);
+        Assert.Contains(p.Tilesets.Values.SelectMany(t => t.Tiles), t => t.Ledge);
+        Assert.Contains(p.Tilesets.Values.SelectMany(t => t.Groups), g => g.Joins);
         Assert.NotEmpty(p.Scripts);
         Assert.Contains(p.Events.Values, e => e.Room is null);
         Assert.Empty(Enum.GetValues<Ggs.Core.Sound.SoundKind>().Except(p.Sounds.Values.Select(s => s.Kind)));
@@ -470,6 +474,51 @@ public class DemoTests
         Assert.Contains(p.Rooms.Values, r => r.Reference is not null);
         foreach (var target in Enum.GetValues<Target>())
             Assert.All(Budget.Measure(p, target), l => Assert.True(l.Level == BudgetLevel.Fine || l is { Name: "Sprites on a line" or "Sprite tiles", Level: BudgetLevel.Close }, $"{l.Name} {l.Text} {l.Advice}"));
+    }
+
+    [Theory]
+    [InlineData(Target.GameGear)]
+    [InlineData(Target.MasterSystem)]
+    public async Task Clockwork_Fair_has_roofs_to_jump_on(Target target)
+    {
+        var p = Support.LoadSample("clockwork-fair");
+        p = p with { Variables = [.. p.Variables.Select(v => v.Name == "met-gate" ? v with { Start = 1 } : v)], Screens = p.Screens.Remove(ScreenKind.Title) };
+        await using var game = await Game.StartAsync(p, target);
+        var me = new Walker(game, p);
+        await game.Emulator.RunAsync(60);
+        await me.LeaveAsync(2, 9, Keys.Left, "rooftops");
+        await game.Emulator.RunAsync(60);
+        await me.ReadAsync();
+        await me.ShotAsync("fair-roofs-1");
+        Assert.Equal(1, await me.VariableAsync("on-roof"));
+        async Task LeftAsync(int until, int jump = -1)
+        {
+            int held = 0;
+            for (int i = 0; i < 300 && (await game.StateAsync()).X is var x && x > until * 8; i++)
+            {
+                if (jump >= 0 && x <= jump * 8) (held, jump) = (26, -1);
+                await game.Emulator.HoldAsync(Keys.Left | (held-- > 0 ? Keys.Two : Keys.None));
+                await game.Emulator.RunAsync(1);
+            }
+            await game.Emulator.HoldAsync(Keys.None);
+            await game.Emulator.RunAsync(40);
+            Assert.InRange((await game.StateAsync()).X, until * 8 - 8, until * 8);
+        }
+        // Over the gap, up onto the higher part, across on the swing, and to the heart. The whistle keeps quiet up here.
+        await LeftAsync(19, 24);
+        Assert.Equal(12 * 8, (await game.StateAsync()).Y);
+        await LeftAsync(13, 17);
+        Assert.Equal((9 * 8, 1), ((await game.StateAsync()).Y, await me.VariableAsync("on-roof")));
+        await me.ShotAsync("fair-roofs-2");
+        for (int i = 0; i < 600 && (await me.ObjectAsync("Swing")).X < 10 * 8; i++) await game.Emulator.RunAsync(1);
+        for (int i = 0; i < 20 && (await game.StateAsync()).Y < 12 * 8; i++) await game.Emulator.PressAsync(Keys.Left, 4);
+        await game.Emulator.RunAsync(20);
+        Assert.Equal(12 * 8, (await game.StateAsync()).Y);
+        for (int i = 0; i < 600 && (await me.ObjectAsync("Swing")).X > 5 * 8; i++) await game.Emulator.RunAsync(1);
+        await LeftAsync(1, (await game.StateAsync()).X / 8);
+        Assert.Equal(10 * 8, (await game.StateAsync()).Y);
+        Assert.True((await me.ObjectAsync("Heart")).Hidden);
+        await me.ShotAsync("fair-roofs-3");
     }
 
     [Theory]
@@ -584,6 +633,8 @@ public class DemoTests
     [InlineData("starters/adventure", Target.MasterSystem)]
     [InlineData("starters/puzzle", Target.GameGear)]
     [InlineData("starters/puzzle", Target.MasterSystem)]
+    [InlineData("starters/platform", Target.GameGear)]
+    [InlineData("starters/platform", Target.MasterSystem)]
     [InlineData("starters/action", Target.GameGear)]
     [InlineData("starters/action", Target.MasterSystem)]
     public async Task Every_room_keeps_up(string sample, Target target)

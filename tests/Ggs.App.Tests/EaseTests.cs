@@ -206,7 +206,7 @@ public class EaseTests
             await using var desk = await Desk.OpenAsync(s => { s.Theme = LookChoice.Glass; s.Recent = [.. made, Path.Combine(folder, "gone")]; s.Scale = scale; }, project: false);
             (desk.Window.Width, desk.Window.Height) = (width, height);
             var cards = desk.Window.GetVisualDescendants().OfType<GameCard>().ToList();
-            Assert.Equal(5 + 5 + 2, cards.Count);
+            Assert.Equal(2 * Starter.All.Length + 2, cards.Count);
             await desk.WaitAsync(() => cards.Take(5).All(c => c.Title.Text!.StartsWith("My ")), "the pictures");
             for (int i = 0; i < 20; i++) { await Task.Delay(20); desk.Settle(); }
             desk.Shot($"ease-welcome-{width}-{scale}");

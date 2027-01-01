@@ -718,6 +718,11 @@ public class ArtTests
         desk.Rooms.KindPushable = true;
         for (int i = 0; i < 4; i++) desk.Drag((10, 4 + i * 2), (10, 4 + i * 2));
         Assert.Equal(["Barrel", "Barrel 2", "Barrel 3", "Barrel 4"], desk.Rooms.Room.Objects.Select(o => o.Name));
+        // Those that rest are drawn with the background, so the player and two that move count.
+        await desk.WaitAsync(() => Line("Sprites on a line").Used == 6, "the budget to follow");
+        desk.Rooms.KindPushable = false;
+        await desk.WaitAsync(() => Line("Sprites on a line").Used <= 4, "the budget to follow");
+        desk.Rooms.KindMoves = (int)Movement.Wander;
         await desk.WaitAsync(() => Line("Sprites on a line").Used == 10, "the budget to follow");
         Assert.Equal(BudgetLevel.Over, Line("Sprites on a line").Level);
         desk.Shot("budget");

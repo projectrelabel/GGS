@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "Crash",
+  "settings": {
+    "kind": "hiss",
+    "length": 20,
+    "volume": 12,
+    "from": 88,
+    "to": 58,
+    "fade": 16
+  }
+}

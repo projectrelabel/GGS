@@ -1,0 +1,103 @@
+{
+  "format": 2,
+  "name": "Rooftops",
+  "tileset": "rooftops",
+  "legend": {
+    ".": "night",
+    "#": "far-star",
+    "*": "flags",
+    "o": "lit-window",
+    "A": "moon",
+    "B": "moon:x",
+    "C": "moon:xy",
+    "D": "moon:y",
+    "E": "roof",
+    "F": "roof-corner",
+    "G": "roof-corner:x",
+    "H": "roof-side",
+    "I": "roof-side:x",
+    "J": "roof-top",
+    "K": "star"
+  },
+  "tiles": [
+    "................................",
+    "..............K......#..........",
+    "..K......................AB.....",
+    "..................K......DC.....",
+    ".........K......................",
+    ".....#.......................K..",
+    "............#.........*****.....",
+    ".#..............#...............",
+    ".......K........................",
+    "................*****.........#.",
+    ".........................K......",
+    "............FJG.................",
+    "JJJJG.......HEI.......#.........",
+    "EEEEI...#...HEI.................",
+    "EEEEI.......HoEJJJJJG...FJJJJJJJ",
+    "EEoEI.......HEEEEEEEI...HEEEEEEE",
+    "EEEEI.......HEEEEoEEI...HEEoEoEE",
+    "EEEEI.......HEEEEEEEI...HEEEEEEE"
+  ],
+  "exits": [
+    {
+      "x": 31,
+      "y": 12,
+      "width": 1,
+      "height": 2,
+      "to": "gate",
+      "toX": 2,
+      "toY": 9
+    }
+  ],
+  "objects": [
+    {
+      "name": "Swing",
+      "kind": "swing",
+      "x": 10,
+      "y": 14,
+      "path": [
+        {
+          "x": 5,
+          "y": 14
+        }
+      ]
+    },
+    {
+      "name": "Wind-up duck",
+      "kind": "wind-up",
+      "x": 17,
+      "y": 12
+    },
+    {
+      "name": "Coin 1",
+      "kind": "coin",
+      "x": 18,
+      "y": 7
+    },
+    {
+      "name": "Coin 2",
+      "kind": "coin",
+      "x": 24,
+      "y": 4
+    },
+    {
+      "name": "Coin 3",
+      "kind": "coin",
+      "x": 12,
+      "y": 9
+    },
+    {
+      "name": "Heart",
+      "kind": "heart",
+      "x": 1,
+      "y": 10
+    }
+  ],
+  "map": {
+    "x": 0,
+    "y": 2
+  },
+  "music": "fair",
+  "side": true
+}

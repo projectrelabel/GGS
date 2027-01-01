@@ -39,6 +39,8 @@ public sealed record Project(
     public string? Health { get; init; }
     /// <summary>What the player can do to enemies, or null for a game without fights.</summary>
     public PlayerAttack? Attack { get; init; }
+    /// <summary>How the player jumps, where a room is seen from the side.</summary>
+    public PlayerJump Jump { get; init; } = new();
     /// <summary>Pictures to trace over, as PNG or JPEG files. The compiler never looks at these.</summary>
     public ImmutableSortedDictionary<string, ImmutableArray<byte>> References { get; init; } = ImmutableSortedDictionary<string, ImmutableArray<byte>>.Empty;
 }
@@ -73,11 +75,17 @@ public sealed record Tileset(string Image, string Palette, int Columns, Immutabl
 }
 
 /// <summary>Several tiles kept as one piece, row by row, with the same exceptions about what blocks the player as a room has.</summary>
-public sealed record TileGroup(string Name, int Width, int Height, ImmutableArray<Cell> Tiles, ImmutableArray<bool?> Solid);
+public sealed record TileGroup(string Name, int Width, int Height, ImmutableArray<Cell> Tiles, ImmutableArray<bool?> Solid)
+{
+    /// <summary>It is an example of a wall, whose edges and corners the editor then picks by itself.</summary>
+    public bool Joins { get; init; }
+}
 
 /// <summary>Pixels are 64 palette indexes, row by row.</summary>
 public sealed record Tile(string? Name, bool Solid, ImmutableArray<byte> Pixels)
 {
+    /// <summary>In rooms seen from the side it can be stood on, and jumped through from below. Seen from above it does nothing.</summary>
+    public bool Ledge { get; init; }
     /// <summary>How many pictures it moves through: its own, and those of the tiles that come after it in the set. 1 for a tile that keeps still.</summary>
     public int Frames { get; init; } = 1;
     /// <summary>How fast the pictures change.</summary>
@@ -115,6 +123,8 @@ public sealed record Room
     /// <summary>The song that plays here, <see cref="Silence"/> for none, or null to leave whatever is playing alone.</summary>
     public string? Music { get; init; }
     public const string Silence = "none";
+    /// <summary>The room is seen from the side: the player jumps, and things fall. Otherwise it is seen from above.</summary>
+    public bool Side { get; init; }
     /// <summary>Remembered from the file so that saving does not reshuffle its symbols.</summary>
     public ImmutableDictionary<char, Cell> Legend { get; init; } = ImmutableDictionary<char, Cell>.Empty;
 
@@ -126,6 +136,9 @@ public sealed record Room
     public ImmutableArray<bool> Front { get; init; } = [];
 
     public Cell this[int x, int y] => Tiles[y * Width + x];
+
+    /// <summary>It can be stood on here, and jumped through from below.</summary>
+    public bool IsLedge(int x, int y, Tileset tileset) => Side && tileset.Tiles[this[x, y].Index] is { Ledge: true, Solid: false } && (Solid.IsDefaultOrEmpty || Solid[y * Width + x] is null);
 
     public bool IsSolid(int x, int y, Tileset tileset)
     {
@@ -163,6 +176,8 @@ public sealed record ObjectKind(string Name, string Sprite, bool Solid = true, b
     public string? Shot { get; init; }
     public string? ShotSound { get; init; }
 
+    /// <summary>In a room seen from the side, the player can land on it, which counts as a hit, instead of being hurt.</summary>
+    public bool CanBeJumpedOn => Strength > 0 && Touch == TouchAction.Hurt;
     /// <summary>It does things by itself, so the game has to look after it all the time.</summary>
     public bool Acts => Moves != Movement.None || Shot is not null;
     /// <summary>It goes after the player, round walls.</summary>
@@ -183,6 +198,18 @@ public enum Pace { Slow, Normal, Fast }
 public enum TouchAction { None, Collect, Hurt, Unlock }
 
 public enum AttackWay { Swing, Throw }
+
+public enum JumpHeight { Low, Normal, High }
+/// <summary>How the player jumps in rooms seen from the side.</summary>
+public sealed record PlayerJump
+{
+    public int Button { get; init; } = 1;
+    /// <summary>Two tiles, four or six. Letting go of the button early makes it lower.</summary>
+    public JumpHeight Height { get; init; } = JumpHeight.Normal;
+    public string? Sound { get; init; }
+    /// <summary>The first speed upwards, in sixteenths of a pixel for each frame.</summary>
+    public static int Speed(JumpHeight height) => height switch { JumpHeight.Low => 48, JumpHeight.High => 80, _ => 66 };
+}
 
 /// <summary>What happens when the player presses the attack button.</summary>
 /// <param name="Sprite">What is swung or thrown. With an animation for each way, as the player has, it is seen from that side.</param>

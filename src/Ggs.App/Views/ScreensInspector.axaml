@@ -73,6 +73,18 @@
         <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Things that hurt the player take health away. At 0 the game is over." />
       </StackPanel>
       </c:Fold>
+      <c:Fold Header="Jumping" Key="play-jump" IsVisible="{Binding IsPlay}">
+      <StackPanel Spacing="8">
+        <StackPanel Spacing="8" IsVisible="{Binding CanJump}">
+          <ComboBox ItemsSource="{x:Static m:ScreensEditor.ButtonNames}" SelectedIndex="{Binding JumpButton}" AutomationProperties.Name="Jump button" />
+          <TextBlock Classes="muted" Text="As high as" />
+          <ComboBox ItemsSource="{x:Static m:ScreensEditor.JumpNames}" SelectedIndex="{Binding JumpHeight}" AutomationProperties.Name="How high the player jumps" />
+          <TextBlock Classes="muted" Text="Sound" />
+          <ComboBox ItemsSource="{Binding AttackSounds}" SelectedIndex="{Binding JumpSound}" AutomationProperties.Name="The sound of a jump" />
+        </StackPanel>
+        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{Binding JumpNote}" />
+      </StackPanel>
+      </c:Fold>
       <c:Fold Header="Attack" Key="play-attack" IsVisible="{Binding IsPlay}">
       <StackPanel Spacing="8">
         <ComboBox ItemsSource="{x:Static m:ScreensEditor.AttackNames}" SelectedIndex="{Binding AttackIndex}" AutomationProperties.Name="The player's attack" />

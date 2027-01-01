@@ -148,6 +148,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         get
         {
             if (!HasRoom || Brush.Index >= Tileset.Tiles.Length) return "";
+            if (IsJoining) return $"{GroupInHand!.Name}, joins itself";
             if (Stamp is { } stamp) return $"{GroupInHand?.Name ?? "Copied tiles"}, {stamp.Width} by {stamp.Height} tiles";
             var tile = Tileset.Tiles[Brush.Index];
             string name = tile.Name is { } n ? char.ToUpperInvariant(n[0]) + n[1..].Replace('-', ' ') : $"Tile {Brush.Index}";
@@ -158,6 +159,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
 
     public void FlipBrush(bool across)
     {
+        if (IsJoining) return;
         if (Stamp is { } stamp) { _keepsGroup = true; Stamp = RoomEdit.Flip(stamp, across); _keepsGroup = false; }
         else Brush = across ? Brush with { FlipX = !Brush.FlipX } : Brush with { FlipY = !Brush.FlipY };
     }
@@ -183,13 +185,23 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         }
     }
     public TileGroup? GroupInHand => _group >= 0 && _group < Groups.Length ? Groups[_group] : null;
+    private Joining? _joining;
+    /// <summary>What is in hand picks its own edges and corners.</summary>
+    public bool IsJoining => Stamp is not null && GroupInHand is { Joins: true };
+    public bool CanJoin => GroupInHand is { } g && Joining.CanShow(g.Width, g.Height);
+    public bool GroupJoins
+    {
+        get => GroupInHand?.Joins == true;
+        set { if (!studio.IsTelling && GroupInHand is { } g && g.Joins != value) { int i = _group; string set = Room.Tileset; studio.Edit(value ? "Make the group join itself" : "Place the group whole", p => ArtEdit.SetJoins(p, set, i, value)); } }
+    }
     public string StampLabel => GroupInHand is { } g ? $"Place {g.Name}" : "Place a stamp";
 
     private void Take(int index)
     {
         (_group, _groupSet, _groupIs) = (index, Room.Tileset, Groups[index]);
+        _joining = _groupIs.Joins ? new(_groupIs, Tileset) : null;
         _keepsGroup = true;
-        Stamp = new(_groupIs.Width, _groupIs.Height, _groupIs.Tiles, _groupIs.Solid);
+        Stamp = _joining is { IsEmpty: false } ? new(1, 1, [_joining.Alone], [null]) : new(_groupIs.Width, _groupIs.Height, _groupIs.Tiles, _groupIs.Solid);
         _keepsGroup = false;
     }
 
@@ -206,15 +218,17 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
     }
 
     public bool CanKeepGroup => HasRoom && Layer == Layer.Tiles && Selection is { } a && a.Width * a.Height > 1;
+    public bool CanKeepWall => CanKeepGroup && Selection is { } a && Joining.CanShow(a.Width, a.Height);
     /// <summary>Keeps the selected tiles as a group of the set, and takes it in hand.</summary>
-    public void KeepGroup()
+    /// <param name="joins">It is an example of a wall, which is painted and not placed.</param>
+    public void KeepGroup(bool joins = false)
     {
         if (!CanKeepGroup || Selection is not { } area) return;
         var tiles = RoomEdit.Copy(Room, area);
         string set = Room.Tileset;
-        studio.Edit("Keep a group of tiles", p => ArtEdit.AddGroup(p, set, "Group", tiles));
+        studio.Edit("Keep a group of tiles", p => ArtEdit.AddGroup(p, set, joins ? "Wall" : "Group", tiles, joins));
         Group = Groups.Length - 1;
-        studio.Shell.Notify($"Kept as \"{Groups[^1].Name}\". Give it a name at the left, then click in the room to place it.");
+        studio.Shell.Notify($"Kept as \"{Groups[^1].Name}\". Give it a name at the left, then {(joins ? "paint with it" : "click in the room to place it")}.");
     }
     public void RenameGroup(string name) { if (GroupInHand is not null) { int i = _group; string set = Room.Tileset; studio.Edit("Rename the group", p => ArtEdit.RenameGroup(p, set, i, name)); } }
     public void DeleteGroup() { if (GroupInHand is not null) { int i = _group; string set = Room.Tileset; Stamp = null; studio.Edit("Delete the group of tiles", p => ArtEdit.RemoveGroup(p, set, i)); } }
@@ -324,14 +338,18 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         if (Layer == Layer.Collision) EditRoom(tool == Tool.Erase ? "Open tiles" : "Block tiles", r => RoomEdit.SetBlocked(r, Tileset, cells, tool != Tool.Erase));
         else if (Layer == Layer.Tiles)
             EditRoom(tool switch { Tool.Erase => "Erase", Tool.Fill => "Fill", Tool.Rectangle => "Draw a rectangle", _ => "Paint" }, r =>
-                tool == Tool.Erase ? RoomEdit.Paint(r, cells, default)
+                IsJoining && tool != Tool.Erase ? Mended(r, _joining!.Paint(r, cells))
+                : Mended(r, tool == Tool.Erase ? RoomEdit.Paint(r, cells, default)
                 : Stamp is { } stamp ? RoomEdit.PaintPattern(r, cells, stamp, originX, originY)
-                : RoomEdit.Paint(r, cells, Brush));
+                : RoomEdit.Paint(r, cells, Brush)));
     }
+    /// <summary>Walls that join themselves close up where something else was put over them.</summary>
+    private Room Mended(Room before, Room after) =>
+        Groups.Where(g => g.Joins).Aggregate(after, (r, g) => new Joining(g, Tileset).Mend(before, r));
 
     public void PlaceStamp(int x, int y)
     {
-        if (Stamp is { } stamp) EditRoom(StampLabel, r => RoomEdit.Paste(r, stamp, x, y));
+        if (Stamp is { } stamp) EditRoom(StampLabel, r => Mended(r, RoomEdit.Paste(r, stamp, x, y)));
     }
 
     // ---- Objects and areas
@@ -486,6 +504,13 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         get => HasRoom ? TilesetNames.ToList().IndexOf(Room.Tileset) : -1;
         set { if (HasRoom && value >= 0 && value < TilesetNames.Count && value != TilesetIndex) studio.Edit("Use other tiles", p => ArtEdit.ChangeTileset(p, RoomId, TilesetNames[value])); }
     }
+    public static IReadOnlyList<string> ViewNames { get; } = ["Above", "The side"];
+    public bool IsSide => HasRoom && Room.Side;
+    public int ViewIndex
+    {
+        get => !HasRoom ? -1 : Room.Side ? 1 : 0;
+        set { if (!studio.IsTelling && HasRoom && value is 0 or 1 && value != ViewIndex) studio.Edit(value == 1 ? "See the room from the side" : "See the room from above", p => p.EditRoom(RoomId, r => r with { Side = value == 1 })); }
+    }
     private Kept _music;
     private string[] SongIds => studio.IsOpen ? [.. studio.Project.Songs.Keys] : [];
     public IReadOnlyList<string> MusicNames => _music.Of(["Keep what is playing", "Silence", .. SongIds.Select(id => studio.Project.Songs[id].Name)]);
@@ -611,7 +636,7 @@ public sealed partial class RoomEditor(Studio studio) : ObservableObject
         set { if (value is { } v) EditKind("Change how many hits beat it", k => k with { Strength = Math.Clamp(v, 0, ObjectKind.MostStrength) }, "kind-strength"); }
     }
     public bool KindBeatable => Kind is { Strength: > 0 };
-    public bool NoAttack => KindBeatable && studio.Project.Attack is null;
+    public bool NoAttack => KindBeatable && studio.Project.Attack is null && !(Kind!.CanBeJumpedOn && studio.Project.Rooms.Values.Any(r => r.Side));
     public void AddAttack() { if (NoAttack) studio.Edit("Give the player an attack", p => ReadyKind.TurnOnAttack(p, AttackWay.Swing)); }
     private Kept _leaves, _shots;
     private string[] LeavesIds => studio.IsOpen ? [.. studio.Project.Objects.Keys.Where(k => k != KindId)] : [];

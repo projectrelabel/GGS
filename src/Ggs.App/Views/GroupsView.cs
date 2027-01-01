@@ -18,6 +18,8 @@ public sealed class GroupsView : UserControl
     private readonly ListBox _list = new() { Name = "Groups" };
     private readonly TextBlock _hint = new() { Classes = { "body", "muted" }, TextWrapping = TextWrapping.Wrap };
     private readonly Button _keep = new() { Name = "KeepGroup", Content = "Keep as a group", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Button _wall = new() { Name = "KeepWall", Content = "Keep as a joining wall", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly CheckBox _joins = new() { Name = "GroupJoins", Content = "Picks its own corners" };
     private readonly TextBox _name = new() { Name = "GroupName", MaxLength = 30 };
     private readonly Grid _edit;
     private RoomEditor? _rooms;
@@ -31,6 +33,11 @@ public sealed class GroupsView : UserControl
         Mark.SetIcon(_keep, "Layers");
         _keep.Click += (_, _) => { _rooms?.KeepGroup(); _name.Focus(); _name.SelectAll(); };
         ToolTip.SetTip(_keep, "Keeps the selected tiles as one piece, such as a tree or a house");
+        Mark.SetIcon(_wall, "Grid");
+        _wall.Click += (_, _) => { _rooms?.KeepGroup(joins: true); _name.Focus(); _name.SelectAll(); };
+        ToolTip.SetTip(_wall, "Keeps the selected tiles as an example of a wall, hedge or shore. Paint with it, and the right corners and edges come by themselves.");
+        _joins.IsCheckedChanged += (_, _) => { if (!_updating && _rooms is not null) _rooms.GroupJoins = _joins.IsChecked == true; };
+        ToolTip.SetTip(_joins, "Paint with it, and the right corners and edges come by themselves. Otherwise it is placed whole.");
         _list.ItemTemplate = new FuncDataTemplate<TileGroup>((group, _) => group is null ? null : Row(group));
         _list.SelectionChanged += (_, _) => { if (!_updating && _rooms is not null && _list.SelectedIndex >= 0) _rooms.Group = _list.SelectedIndex; };
         _name.LostFocus += (_, _) => Rename();
@@ -41,7 +48,7 @@ public sealed class GroupsView : UserControl
         delete.Click += (_, _) => _rooms?.DeleteGroup();
         Grid.SetColumn(delete, 1);
         _edit = new() { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4, Children = { _name, delete } };
-        Content = new Fold { Header = "Groups", Key = "tile-groups", Content = new StackPanel { Spacing = 8, Children = { _list, _edit, _hint, _keep } } };
+        Content = new Fold { Header = "Groups", Key = "tile-groups", Content = new StackPanel { Spacing = 8, Children = { _list, _edit, _joins, _hint, _keep, _wall } } };
     }
 
     private void Rename()
@@ -55,7 +62,7 @@ public sealed class GroupsView : UserControl
     {
         var picture = new PixelImage { Width = 40, Height = 40 };
         if (_rooms is { HasRoom: true }) picture.Show(Draw(_rooms.Studio, _rooms.Tileset, group));
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 2), Children = { picture, new TextBlock { Text = group.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis } } };
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 2), Children = { picture, new TextBlock { Text = group.Joins ? $"{group.Name}, joins" : group.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis } } };
     }
 
     private static (uint[], int, int) Draw(Studio studio, Tileset set, TileGroup group)
@@ -97,14 +104,16 @@ public sealed class GroupsView : UserControl
             if (another || !now.Tileset.Groups.IsEmpty) { _list.ItemsSource = null; _list.ItemsSource = now.Tileset.Groups; }
         }
         _list.SelectedIndex = rooms.Group;
+        (_joins.IsVisible, _joins.IsChecked) = (rooms.CanJoin, rooms.GroupJoins);
         _updating = false;
         _list.IsVisible = !rooms.Groups.IsEmpty;
         _edit.IsVisible = rooms.GroupInHand is not null;
         if (!_name.IsKeyboardFocusWithin || _named != rooms.Group) _name.Text = rooms.GroupInHand?.Name ?? "";
         _named = rooms.Group;
         _keep.IsVisible = rooms.CanKeepGroup;
+        _wall.IsVisible = rooms.CanKeepWall;
         _hint.IsVisible = !rooms.CanKeepGroup && rooms.Group < 0;
-        _hint.Text = rooms.Groups.IsEmpty ? "A tree or a house can be one piece, placed in one click. Choose Select above the room, drag over its tiles, then keep them as a group." : "Choose one, then click in the room.";
+        _hint.Text = rooms.Groups.IsEmpty ? "A tree or a house can be one piece, placed in one click. Choose Select above the room, drag over its tiles, then keep them as a group. A wall with all its corners can join itself." : "Choose one, then click in the room.";
     }
     private int _named = -1;
 }

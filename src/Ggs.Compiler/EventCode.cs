@@ -171,7 +171,7 @@ public static class EventCode
                 var set = project.Tilesets[room!.Tileset];
                 var asked = ProjectStore.FindTile(set, p["tile"])!.Value;
                 ushort entry = d.MapEntry(room.Tileset, asked);
-                return $"  ggs_set_tile({p.Number("x")}, {p.Number("y")}, 0x{entry:X4}, {(set.Tiles[asked.Index].Solid ? 1 : 0)});  /* {Comment(p["tile"])} */\n";
+                return $"  ggs_set_tile({p.Number("x")}, {p.Number("y")}, 0x{entry:X4}, {(set.Tiles[asked.Index].Solid ? 1 : room.Side && set.Tiles[asked.Index].Ledge ? 2 : 0)});  /* {Comment(p["tile"])} */\n";
             }
         }
 

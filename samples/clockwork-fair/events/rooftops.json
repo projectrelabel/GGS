@@ -1,0 +1,43 @@
+{
+  "format": 2,
+  "name": "Rooftops",
+  "rules": [
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "on-roof",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "when": {
+        "is": "room-starts"
+      },
+      "then": [
+        {
+          "is": "set",
+          "variable": "met-roof",
+          "value": "1"
+        },
+        {
+          "is": "say",
+          "text": "The roofs of the fair. Up here button 2 jumps. Hold it to jump higher, and land on the duck to wind it down."
+        }
+      ],
+      "if": [
+        {
+          "is": "variable-is",
+          "variable": "met-roof",
+          "compare": "equal to",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "room": "rooftops"
+}

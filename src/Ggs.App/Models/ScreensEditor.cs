@@ -311,6 +311,24 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
         set { if (HasHealth && value is { } v && v != FullHealth) studio.Events.SetStart(studio.Project.Health!, (byte)Math.Clamp(v, 1, 99)); }
     }
 
+    // Jumping, in rooms seen from the side
+    public static IReadOnlyList<string> JumpNames { get; } = ["2 tiles", "4 tiles", "6 tiles"];
+    public bool CanJump => studio.IsOpen && studio.Project.Rooms.Values.Any(r => r.Side);
+    private void EditJump(string label, Func<PlayerJump, PlayerJump> edit)
+    {
+        if (!studio.IsTelling && studio.IsOpen && edit(studio.Project.Jump) is var next && next != studio.Project.Jump) studio.Edit(label, p => p with { Jump = next });
+    }
+    public int JumpButton { get => studio.IsOpen ? studio.Project.Jump.Button - 1 : -1; set { if (value is 0 or 1) EditJump("Change the jump button", j => j with { Button = value + 1 }); } }
+    public int JumpHeight { get => studio.IsOpen ? (int)studio.Project.Jump.Height : -1; set { if (value is >= 0 and <= 2) EditJump("Change how high the player jumps", j => j with { Height = (Core.JumpHeight)value }); } }
+    public int JumpSound
+    {
+        get => !studio.IsOpen ? -1 : studio.Project.Jump.Sound is not { } s ? 0 : Array.IndexOf(SoundIds, s) is >= 0 and var i ? i + 1 : -1;
+        set { if (value >= 0 && value <= SoundIds.Length) EditJump("Change the sound of a jump", j => j with { Sound = value == 0 ? null : SoundIds[value - 1] }); }
+    }
+    public string JumpNote => !CanJump ? "The player jumps in rooms seen from the side. Choose that in Rooms, under Room."
+        : Attack is { } a && a.Button == studio.Project.Jump.Button ? "The attack is on the same button. Choose another one for it, or for jumping."
+        : "A short press makes a lower jump. Landing on something that hurts and can be beaten counts as a hit.";
+
     // The player's attack
     public static IReadOnlyList<string> AttackNames { get; } = ["No attack", "Swings something", "Throws something"];
     public static IReadOnlyList<string> ButtonNames { get; } = ["With button 1", "With button 2"];

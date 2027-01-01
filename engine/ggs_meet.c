@@ -41,6 +41,13 @@ unsigned char ggs_player_faces(unsigned char object) {
 
 unsigned char ggs_player_touches(unsigned char object) {
   const ggs_object *o = &ggs_objects[object];
+#if ggs_has_side
+  if (side_view) {                           /* all of the player is at the same depth as the things */
+    if (o->hidden) return 0;
+    if (ggs_object_kinds[o->kind].flags & GGS_SOLID) return NEAR(ggs_state.x, o->x, 13, 14) && NEAR(ggs_state.y, o->y, 16, 15);
+    return NEAR(ggs_state.x, o->x, 9, 10) && NEAR(ggs_state.y, o->y, 12, 13);
+  }
+#endif
   if (!NEAR(ggs_state.x, o->x, 13, 14) || !NEAR(ggs_state.y, o->y, 16, 9) || o->hidden) return 0;
   if (ggs_object_kinds[o->kind].flags & GGS_SOLID) return 1;
   /* What can be walked through has to be properly met, not just brushed. */
@@ -288,14 +295,22 @@ static void touch(unsigned char i) {
 #endif
 }
 
+#if ggs_has_side
+#define FAR_BELOW 17
+#else
+#define FAR_BELOW 9
+#endif
 void touch_objects(void) {
   unsigned char i;
   const ggs_object *o = ggs_objects;
   for (i = 0; i != here->object_count; i++, o++) {
-    if (!NEAR(ggs_state.y, o->y, 16, 9)) continue;       /* most are far away */
+    if (!NEAR(ggs_state.y, o->y, 16, FAR_BELOW)) continue;       /* most are far away */
     if (!NEAR(ggs_state.x, o->x, 13, 14)) continue;
 #if ggs_has_fights
     if (o->doing & GGS_DAZED) continue;
+#endif
+#if ggs_has_side && ggs_has_fights
+    if (side_view && ggs_object_kinds[o->kind].touch == GGS_TOUCH_HURT && ggs_player_touches(i) && stomp(i)) continue;
 #endif
     if (ggs_state.hurt && ggs_object_kinds[o->kind].touch == GGS_TOUCH_HURT) continue;
     if (ggs_player_touches(i)) touch(i);

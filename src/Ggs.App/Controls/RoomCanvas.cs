@@ -182,6 +182,14 @@ public sealed class RoomCanvas : Control
         var pen = new Pen(new SolidColorBrush(Colors.White, 0.85), 1.5);
         foreach (var (x, y) in RoomEdit.Cells(new(0, 0, room.Width, room.Height)))
         {
+            if (room.IsLedge(x, y, set))
+            {
+                // Only its top holds anything.
+                var l = CellRect(x, y);
+                context.FillRectangle(fill, l.WithHeight(l.Height * 0.4));
+                context.DrawLine(pen, l.TopLeft + new Point(0, 1), l.TopRight + new Point(0, 1));
+                continue;
+            }
             if (!room.IsSolid(x, y, set)) continue;
             var r = CellRect(x, y);
             context.FillRectangle(fill, r);
@@ -449,7 +457,7 @@ public sealed class RoomCanvas : Control
 
     private void Dab(RoomEditor editor, (int X, int Y) to)
     {
-        if (editor.Stamp is { } stamp && editor.Tool == Tool.Paint && editor.Layer == Layer.Tiles)
+        if (editor.Stamp is { } stamp && !editor.IsJoining && editor.Tool == Tool.Paint && editor.Layer == Layer.Tiles)
         {
             // Copies line up with the first one, however far the pointer strays.
             int x = _anchor.X + (int)Math.Floor((to.X - _anchor.X) / (double)stamp.Width) * stamp.Width;
@@ -690,6 +698,6 @@ public sealed class RoomCanvas : Control
         if (Editor is not { HasRoom: true } editor || !_pointerInside && !_keyboardCursor || !Inside(_cursor)) { CursorText = ""; return; }
         var tile = editor.Tileset.Tiles[editor.Room[_cursor.X, _cursor.Y].Index];
         string name = tile.Name ?? $"tile {editor.Room[_cursor.X, _cursor.Y].Index}";
-        CursorText = $"Column {_cursor.X + 1}, row {_cursor.Y + 1}: {name}, {(editor.Room.IsSolid(_cursor.X, _cursor.Y, editor.Tileset) ? "solid" : "open")}";
+        CursorText = $"Column {_cursor.X + 1}, row {_cursor.Y + 1}: {name}, {(editor.Room.IsSolid(_cursor.X, _cursor.Y, editor.Tileset) ? "solid" : editor.Room.IsLedge(_cursor.X, _cursor.Y, editor.Tileset) ? "ledge" : "open")}";
     }
 }

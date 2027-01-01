@@ -97,7 +97,9 @@ typedef struct {
   unsigned char tileset;
   unsigned char bank;           /* holds both map and solid */
   const unsigned int *map;
-  const unsigned char *solid;   /* one byte per tile, 0 = open */
+  const unsigned char *solid;   /* one byte per tile: 0 if it is open, or one of these: */
+#define GGS_WALL 1
+#define GGS_LEDGE 2             /* in rooms seen from the side: it can be stood on, and jumped through from below */
   unsigned char exit_count;
   const ggs_exit *exits;
   unsigned char object_count;
@@ -107,6 +109,7 @@ typedef struct {
 #define GGS_KEEP_MUSIC 255
   unsigned int first_object;    /* how many objects the rooms before this one have */
   unsigned char crowded;        /* more sprites could be in a row than the console draws */
+  unsigned char side;           /* it is seen from the side: the player jumps, and things fall */
   unsigned char picture_count;  /* those it needs besides the player's, each with its place */
   const unsigned char *pictures;
 } ggs_room;

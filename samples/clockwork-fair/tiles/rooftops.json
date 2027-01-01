@@ -1,0 +1,73 @@
+{
+  "format": 2,
+  "image": "rooftops.png",
+  "palette": "fairground",
+  "tiles": [
+    {
+      "name": "night"
+    },
+    {
+      "name": "star"
+    },
+    {
+      "name": "far-star"
+    },
+    {
+      "name": "roof-corner",
+      "solid": true
+    },
+    {
+      "name": "roof-top",
+      "solid": true
+    },
+    {
+      "name": "roof-side",
+      "solid": true
+    },
+    {
+      "name": "roof",
+      "solid": true
+    },
+    {
+      "name": "roof-foot-corner",
+      "solid": true
+    },
+    {
+      "name": "roof-foot",
+      "solid": true
+    },
+    {
+      "name": "flags",
+      "ledge": true
+    },
+    {
+      "name": "chimney",
+      "solid": true
+    },
+    {
+      "name": "lit-window",
+      "solid": true
+    },
+    {
+      "name": "moon"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Roof",
+      "tiles": [
+        "roof-corner roof-top roof-corner:x",
+        "roof-side roof roof-side:x",
+        "roof-foot-corner roof-foot roof-foot-corner:x"
+      ],
+      "joins": true
+    },
+    {
+      "name": "Moon",
+      "tiles": [
+        "moon moon:x",
+        "moon:y moon:xy"
+      ]
+    }
+  ]
+}

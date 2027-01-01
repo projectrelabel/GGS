@@ -17,6 +17,7 @@ Choose **Start** beside "New here?" on the welcome screen, or **Your first game,
 - **Adventure**: a village, a forest and a cave, with people to talk to, a shop, a locked door, a secret and a place to save.
 - **Puzzle**: four rooms of stones to push onto plates, and gates that open. Button 2 starts a room again.
 - **Action**: a sword, blobs that leave coins, something that shoots, gates that open after a fight, and a king to beat.
+- **Platform**: hills, a cave and a tower seen from the side, with ledges, a crate, lifts, coins, blobs to land on and a flag to reach.
 
 The name you give the project is also put on the title screen, if the game has one.
 
@@ -68,6 +69,14 @@ Choose **Tiles** under Layers to paint. The tools are Select, Paint, Fill, Recta
 
 A **group** is several tiles that belong together, such as a tree or a house. Choose Select, drag over the tiles in the room, and choose **Keep as a group** at the left. From then on, choose it under Groups and click in the room to place the whole. Groups belong to the set of tiles, so every room with that set has them. Changing or deleting a group leaves the rooms as they are.
 
+A **joining wall** picks its own corners and edges. It works for walls, hedges, shores and paths:
+
+1. Draw one in a room, at least 3 by 3 tiles, with all its corners and edges. To have inner corners too, draw a shape that has them, such as a cross.
+2. Choose Select, drag over it, and choose **Keep as a joining wall** at the left.
+3. Paint with it, or use Fill or Rectangle. Where you erase it or paint something else over it, the ends close up.
+
+If the selection has solid and open tiles, only the solid ones are the wall. If they are all alike, the first tile of the set, which is what Erase leaves, does not count. Where your example has no tile for a place, GGS takes the one that fits best. Untick **Picks its own corners** to place it whole, like any other group.
+
 **Collision** shows where the player cannot walk. Most tiles know this already. Painting here makes an exception for one place.
 
 Under **Objects** you can add:
@@ -85,6 +94,20 @@ The player's starting place is in one room. Drag the player to move it. When the
 **Reference image** lets you trace a sketch or a photo. Drop one on the room. It never goes into the game.
 
 Rooms can be up to 32 by 28 tiles. A Game Gear shows 20 by 18 tiles at a time and a Master System shows 32 by 24, so larger rooms scroll.
+
+### Rooms seen from the side
+
+Under **Room** at the right, **Seen from** can be **The side**. Then the room works like a platform game:
+
+- The player walks left and right, falls, and jumps with button 1. A short press makes a lower jump.
+- **Ledges** can be jumped through from below and stood on. Down lets go of one. In **Sprites**, choose the tile and tick **Is a ledge**.
+- Crates fall. The player can push them and stand on them.
+- Something solid that walks along a path is a lift. It carries the player.
+- Enemies that wander turn back at walls and edges. Those that follow the player stay on their floor too.
+- Landing on an enemy that can be beaten counts as a hit. Walking into it hurts. An enemy with 0 hits always hurts.
+- Falling out of the bottom of the room takes one health, and the player starts the room again.
+
+In **Screens**, choose **During play**, then **Jumping**, to set the button, the height (2, 4 or 6 tiles) and the sound. If the player also attacks, give the attack another button. A game can have both kinds of room. There are no ladders or slopes yet.
 
 ## Enemies, coins, keys and doors
 
@@ -298,7 +321,7 @@ The panel on the right lists what the engine can do. **Names, as C** lists the n
 
 The **Hardware budget** shows how much of the console the game uses. It warns you before something no longer fits, and says which room or sprite to change. While all is well it is one line, at the bottom right. Click it to see everything. Under Build it is always open.
 
-The limit people meet first is sprites on a line: eight, each 8 pixels wide. The player and every object use two. So the player and three crates can stand in one row, and a fourth crate makes something flicker. Counts on screen are sprites too, in the top rows of the picture.
+The limit people meet first is sprites on a line: eight, each 8 pixels wide. The player and every object use two. So the player and three crates can stand in one row, and a fourth thing makes something flicker. Crates are an exception: in a room where that could happen, those that rest are drawn with the background, so only the ones that move count. That does not work in rooms seen from the side, or where the floor has colours that the sprites do not have and the crate is see-through there. Counts on screen are sprites too, in the top rows of the picture.
 
 ## Finishing a game
 
@@ -316,6 +339,7 @@ The welcome screen opens your own copy of two finished games.
 - **Midway**: a room larger than the screen, locked doors, music that changes in one area, a cannon and a boat that move the player, and a hedge that can be walked through. The sign by the pond opens a list of rides, with a star and a lock. The water moves, the dancer crosses her stage the first time you come near, and with three springs the picture goes to the shutter of the big wheel as it opens.
 - **Workshop**: parcels to push onto plates, a lever that puts them back, and a button that asks before it ends the game.
 - **Ghost train**: a soldier on a path, a ghost that follows the player, and a lever that stops a cart.
+- **Rooftops**, west of the gate: a room seen from the side, with a joining wall for the roofs, ledges of flags, a swing that carries the player, and a duck to land on. Button 2 jumps here, so the whistle waits until you are down.
 - **Tin gallery**, west of the workshop: a mallet to swing, ducks that leave coins, a guard, a toy cannon that shoots, and a prize for the last duck.
 - **Arcade**: a puzzle in C, and a jukebox.
 - **Big wheel**: a script that ends the game with a show.

@@ -122,9 +122,9 @@ public static class ArtEdit
     // ---- Groups of tiles
 
     /// <summary>Keeps some tiles as one piece, under a name that no other group of the set has.</summary>
-    public static Project AddGroup(Project project, string id, string name, Stamp stamp) => project.EditTileset(id, t => t with
+    public static Project AddGroup(Project project, string id, string name, Stamp stamp, bool joins = false) => project.EditTileset(id, t => t with
     {
-        Groups = t.Groups.Add(new(ProjectEdit.NewName(name, t.Groups.Select(g => g.Name)), stamp.Width, stamp.Height, stamp.Tiles, stamp.Solid)),
+        Groups = t.Groups.Add(new(ProjectEdit.NewName(name, t.Groups.Select(g => g.Name)), stamp.Width, stamp.Height, stamp.Tiles, stamp.Solid) { Joins = joins && Joining.CanShow(stamp.Width, stamp.Height) }),
     });
 
     public static Project RenameGroup(Project project, string id, int index, string name)
@@ -134,6 +134,10 @@ public static class ArtEdit
         if (name.Length == 0 || name == groups[index].Name) return project;
         return project.EditTileset(id, t => t with { Groups = groups.SetItem(index, groups[index] with { Name = ProjectEdit.NewName(name, groups.RemoveAt(index).Select(g => g.Name)) }) });
     }
+
+    /// <summary>Whether its edges and corners are picked while it is painted.</summary>
+    public static Project SetJoins(Project project, string id, int index, bool joins) => project.EditTileset(id, t =>
+        t.Groups[index] is var g && g.Joins != joins && (!joins || Joining.CanShow(g.Width, g.Height)) ? t with { Groups = t.Groups.SetItem(index, g with { Joins = joins }) } : t);
 
     public static Project RemoveGroup(Project project, string id, int index) => project.EditTileset(id, t => t with { Groups = t.Groups.RemoveAt(index) });
 

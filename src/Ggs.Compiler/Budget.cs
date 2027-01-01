@@ -76,7 +76,8 @@ public static class Budget
         var resting = new int[rows.Length];
         foreach (var o in room.Objects)
             foreach (int y in Rows(project, room, o, open))
-                if (rests?.SureToRest(project, room, o.Kind, open) != true) rows[y] += 2;
+                // Seen from the side, any number of them can fall at once.
+                if (room.Side || rests?.SureToRest(project, room, o.Kind, open) != true) rows[y] += 2;
                 else if (resting[y]++ < 2) rows[y] += 2;
         var led = LedThrough(project, room);
         for (int y = 0; y < room.Height; y++)
@@ -173,10 +174,20 @@ public static class Budget
         {
             bool Fits(int x, int y) => x >= 0 && y >= 0 && x + 2 <= room.Width && y + 2 <= room.Height
                 && open[y * room.Width + x] && open[y * room.Width + x + 1] && open[(y + 1) * room.Width + x] && open[(y + 1) * room.Width + x + 1];
+            // Seen from the side, nothing goes up by itself but what follows a path, and those that walk turn back at an edge.
+            bool falls = room.Side && kinds.All(k => k.Moves is not (Movement.Path or Movement.Guard)) && !PartsIn(project, room).Any(p => p.Is is "set-tile" or "script");
+            bool overEdges = kinds.Any(k => k.Pushable || k.Strength > 0 && project.Attack is not null) || room.Objects.Any(x => Becomes(project, x.Kind).Any(k => k.Solid && k.Moves != Movement.Path && k.CanMove))
+                || PartsIn(project, room).Any(p => p.Is is "move-object" or "walk-object");
+            // It can also walk onto something solid that stands still or goes along its path.
+            var tops = room.Objects.Where(x => x != o && Becomes(project, x.Kind).Any(k => k.Solid)).Select(x => x.Path.Append(new(x.X, x.Y)).ToList()).ToList();
+            bool OnTop(int x, int y) => tops.Any(t => x > t.Min(s => s.X) - 2 && x < t.Max(s => s.X) + 2 && y + 2 >= t.Min(s => s.Y) && y + 2 <= t.Max(s => s.Y));
+            var set = project.Tilesets[room.Tileset];
+            int Floor(int x, int y) => y + 2 >= room.Height ? 2 : Enumerable.Range(x, 2).Count(c => !open[(y + 2) * room.Width + c] || room.IsLedge(c, y + 2, set));
+            bool Goes((int X, int Y) from, int x, int y) => !falls || (y == from.Y ? overEdges || Floor(x, y) == 2 || OnTop(x, y) : y > from.Y && Floor(from.X, from.Y) == 0);
             var next = new Queue<(int X, int Y)>(starts);
             while (next.TryDequeue(out var at))
                 foreach (var to in new[] { (at.X + 1, at.Y), (at.X - 1, at.Y), (at.X, at.Y + 1), (at.X, at.Y - 1) })
-                    if (Fits(to.Item1, to.Item2) && seen.Add(to)) next.Enqueue(to);
+                    if (Fits(to.Item1, to.Item2) && Goes(at, to.Item1, to.Item2) && seen.Add(to)) next.Enqueue(to);
         }
         return [.. seen.SelectMany(p => new[] { p.Y, p.Y + 1 }).Where(y => y >= 0 && y < room.Height)];
     }

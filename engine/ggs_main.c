@@ -158,7 +158,7 @@ void ggs_set_tile(unsigned char x, unsigned char y, unsigned int tile, unsigned 
 }
 
 unsigned char ggs_is_solid(unsigned char x, unsigned char y) {
-  return x >= here->width || y >= here->height || ggs_walls[(unsigned int)y * here->width + x];
+  return x >= here->width || y >= here->height || IS_WALL(ggs_walls[(unsigned int)y * here->width + x]);
 }
 
 void ggs_move_object(unsigned char object, unsigned char x, unsigned char y) {
@@ -253,21 +253,29 @@ void main(void) {
 #endif
 #if ggs_has_attack
     attack_frame();
-#if ggs_attack_throws
-    move_player(SMS_getKeysStatus());
-#else
-    move_player(swing ? 0 : SMS_getKeysStatus());   /* both feet on the ground */
 #endif
+#if ggs_has_side
+    if (side_view) move_side(SMS_getKeysStatus());
+    else
+#endif
+#if ggs_has_attack && !ggs_attack_throws
+    move_player(swing ? 0 : SMS_getKeysStatus());   /* both feet on the ground */
 #else
     move_player(SMS_getKeysStatus());
 #endif
     check_exits();
+#if ggs_has_side
+    if (side_view && !ggs_leaving) fall_out();
+#endif
     if (!ggs_leaving) ggs_events_frame();
 #if ggs_has_touch
     if (!ggs_leaving) touch_objects();
 #endif
 #if ggs_has_health
     if (!ggs_health && !ggs_leaving) ggs_end_game();
+#endif
+#if ggs_has_side
+    if (!ggs_leaving && side_view) start_jump();
 #endif
 #if ggs_has_attack
     if (!ggs_leaving) start_attack();
