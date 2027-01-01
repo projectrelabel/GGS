@@ -28,7 +28,7 @@
               <TextBlock Classes="title" Text="New here?" />
               <TextBlock Classes="body muted" TextWrapping="Wrap" Text="Make your first game in eleven short steps, from an empty meadow to an ending. GGS shows you where everything is, and notices when a step is done." />
             </StackPanel>
-            <Button Grid.Column="4" Name="LessonButton" VerticalAlignment="Center" Command="{Binding StartLesson}" AutomationProperties.Name="Make your first game, step by step">Start</Button>
+            <Button Grid.Column="4" Classes="primary" Name="LessonButton" VerticalAlignment="Center" Command="{Binding StartLesson}" AutomationProperties.Name="Make your first game, step by step">Start</Button>
           </Grid>
         </Border>
       </StackPanel>
