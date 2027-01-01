@@ -46,9 +46,8 @@ public sealed class BarTests
         desk.Shot($"bar-{width}x{height}-{scale}{(update ? "-update" : "")}");
         var header = desk.Window.FindControl<Grid>("Header")!;
         var all = header.GetVisualDescendants().OfType<Control>().Where(c => c is Button or ComboBox && c.IsEffectivelyVisible && c.TemplatedParent is null).Concat(desk.Get<WindowButtons>().Children).ToList();
-        int crowded = update && scale == 150 ? 1 : 0; // no room for the undo history, which the search has too
-        int panels = !update && scale < 200 ? 1 : 0; // the one that hides all panels needs space too, and F11 does the same
-        Assert.Equal((update ? 11 : 10) - crowded + panels, all.Count);
+        // These are there at any size. What else fits is for TopBarTests.
+        foreach (string name in (string[])["ProjectButton", "UndoButton", "RedoButton", "SaveButton", "SearchBox", "TargetBox", "PlayButton", .. update ? ["UpdateButton"] : Array.Empty<string>()]) Assert.Contains(all, c => c.Name == name);
         foreach (var c in all)
         {
             var place = Place(desk.Window, c);

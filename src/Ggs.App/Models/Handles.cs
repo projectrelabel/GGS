@@ -22,11 +22,13 @@ public sealed partial class Studio
     // ---- Problems, by the section that they are in
 
     /// <summary>What is wrong with the project as it is now, whether or not it was built.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ProblemsHere), nameof(HasProblemsHere), nameof(ProblemsHereText))] public partial ImmutableArray<Diagnostic> Findings { get; private set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ProblemsHere), nameof(HasProblemsHere), nameof(ProblemsHereText), nameof(AllProblems))] public partial ImmutableArray<Diagnostic> Findings { get; private set; } = [];
 
     /// <summary>The problems to solve in a section. Those of the last build are only known to the build.</summary>
-    public ImmutableArray<Diagnostic> ProblemsIn(Section section) => !IsOpen ? []
-        : [.. Findings.Concat(BuildWorked == false ? Problems.Except(Findings) : []).Where(d => d.Severity != Severity.Info && SectionOf(d) == section)];
+    public ImmutableArray<Diagnostic> ProblemsIn(Section section) => [.. AllProblems.Where(d => SectionOf(d) == section)];
+    /// <summary>The same in every section, those that stop the game from building first.</summary>
+    public ImmutableArray<Diagnostic> AllProblems => !IsOpen ? []
+        : [.. Findings.Concat(BuildWorked == false ? Problems.Except(Findings) : []).Where(d => d.Severity != Severity.Info).OrderBy(d => d.Severity == Severity.Error ? 0 : 1)];
     public ImmutableArray<Diagnostic> ProblemsHere => ProblemsIn(Section);
     public bool HasProblemsHere => Section != Section.Build && !ProblemsHere.IsEmpty; // that page lists them anyway
     public string ProblemsHereText => ProblemsHere.Length is var n && n == 1 ? "1 problem here" : $"{n} problems here";

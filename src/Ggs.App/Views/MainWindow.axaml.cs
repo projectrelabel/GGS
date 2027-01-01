@@ -65,7 +65,8 @@ public sealed partial class MainWindow : Window, IShell
         PastButton.IsEnabled = studio.History.CanExecute();
         studio.PastAsked += () => PastButton.Flyout.ShowAt(PastButton.IsVisible ? PastButton : ProjectTitle);
         SmallBarItem.Click += (_, _) => { studio.Settings.SmallBar = !studio.Settings.SmallBar; studio.Settings.Save(); ApplyLook(); };
-        studio.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(Studio.Findings) or nameof(Studio.BuildWorked) or nameof(Studio.Problems)) MarkSections(); };
+        studio.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(Studio.Findings) or nameof(Studio.BuildWorked) or nameof(Studio.Problems)) { MarkSections(); ShowProblems(); } };
+        PrepareBar();
         MarkSections();
         AddHandler(PointerPressedEvent, (_, _) => Ring.IsVisible = false, RoutingStrategies.Tunnel);
     }
@@ -85,6 +86,7 @@ public sealed partial class MainWindow : Window, IShell
         Sections.Classes.Set("slim", s.SmallBar);
         Sections[!WidthProperty] = s.SmallBar ? new Avalonia.Data.Binding { Source = 44d } : Sections.GetResourceObservable("NavWidth").ToBinding();
         SmallBarItem.IsChecked = s.SmallBar;
+        _fitted = null; // another look can have other widths
         FitDesk();
     }
 
@@ -114,16 +116,7 @@ public sealed partial class MainWindow : Window, IShell
         double buttons = WindowButtons.IsVisible ? 3 * WindowButtons.ButtonWidth : 0;
         Header.Margin = new(8, 0, 8 + buttons, 0);
         double room = Desk.Bounds.Width - buttons;
-        double left = room - (UpdateButton.IsVisible ? UpdateButton.Bounds.Width + 12 : 0);
-        bool narrow = room < 1100, tight = left < 680;
-        (SearchBox.Width, ProjectTitle.MaxWidth, ContextText.MaxWidth) = tight ? (76, 110, 90) : narrow ? (150, left < 800 ? 110 : 150, 90) : (300, 320, 260);
-        SearchWords.Text = narrow ? "Search" : "Search actions and rooms";
-        SearchKey.IsVisible = !tight;
-        ContextText.IsVisible = left > 880; // the panels tell it too
-        TargetBox.Width = tight ? 130 : 150;
-        SavedWords.IsVisible = left > 660;
-        PastButton.IsVisible = left > 530; // the search has it too
-        PanelsButton.IsVisible = left > 590 || Studio.PanelsHidden;
+        FitBar(room);
     }
 
     /// <summary>Draws a ring round something, until the next click. It is found by its name or by the words on it.</summary>

@@ -8,6 +8,16 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
 {
     public static readonly ImmutableArray<News> All =
     [
+        new("0.14.0",
+        [
+            ("A more useful top bar", "Everything you need often is one click away: Save, back and forward, what is open, problems, Play and help. It makes space for itself in a narrow window, and nothing is cut off."),
+            ("Back and forward", "Go back to what you had open before, in any section. Alt+Left and Alt+Right do it too, and so do the side buttons of a mouse."),
+            ("Switch rooms from the top", "Click the name of the room, sprite, event or screen at the top for a list of the others."),
+            ("All problems in one list", "A number at the top counts what is wrong in the whole game. Click it, and then a problem, to go there."),
+            ("More ways to play", "The arrow beside Play has \"Play from this room\", \"Play from a spot you click\", both consoles, and building or exporting the game."),
+            ("The search finds more", "Ctrl+K now finds sprites, events, screens, scripts and kinds of object too."),
+            ("Recent projects", "They are in the project menu. Help, the examples and \"What's new\" moved to the question mark at the top right."),
+        ]),
         new("0.13.0",
         [
             ("Long levels", "A room seen from the side can be 240 tiles wide, twelve screens of a Game Gear. The picture moves along with the player, and up to 64 objects fit. A strip below the room shows the whole level: click or drag in it to go to another part."),
@@ -65,7 +75,7 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
         [
             ("Everything fits the screen", "On a laptop, or with Windows set to 125% or 150%, GGS opened larger than the screen, and the bottom of \"What's new\" and other panels was out of reach. Windows now open no larger than the screen."),
             ("Small windows and large text", "Toolbars go on to a second line when there is no room, and the welcome screen, questions, \"Project details\" and \"Import a picture\" scroll. Play stays in reach at every text size."),
-            ("Version history", "What every version brought, on one page. It is in the project menu, and in \"What's new\"."),
+            ("Version history", "What every version brought, on one page. It is in the help menu, and in \"What's new\"."),
             ("Esc closes dialogs", "It did nothing before."),
         ]),
         new("0.9.0",
@@ -82,7 +92,7 @@ public sealed record News(string Version, ImmutableArray<(string Title, string T
         ]),
         new("0.8.0",
         [
-            ("Your first game, step by step", "Eleven short steps from an empty meadow to a game with an ending. GGS points at what to use and notices when a step is done. It is on the welcome screen and in the project menu."),
+            ("Your first game, step by step", "Eleven short steps from an empty meadow to a game with an ending. GGS points at what to use and notices when a step is done. It is on the welcome screen and in the help menu."),
             ("Games to start from", "A new project can begin as an adventure, a puzzle, an action game, an empty room, or two plain rooms as before. Each one is a small finished game to change."),
             ("The previous picture, while drawing", "In Sprites and tiles, \"Previous picture\" or the O key shows the picture before this one faintly, so that movement is easier to draw."),
             ("Game controllers", "Plug one in and play. The left stick or the direction buttons walk, the lower and left buttons are 1, the right and upper are 2, and Start is Start."),

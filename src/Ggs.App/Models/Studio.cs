@@ -262,6 +262,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
         Settings.Remember(folder);
         Rooms.Open(Project.Settings.Player.Room);
         Code.Load();
+        Places.Clear();
         Section = Section.Rooms;
         RefreshAll(null);
         Lesson.Attach(folder);
@@ -310,6 +311,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     private void RefreshAll(Project? before)
     {
         _behind = null;
+        Places.Touch();
         Rooms.RefreshAll();
         RefreshSection();
         MeasureBudget();
@@ -330,6 +332,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     /// <summary>Tells the window that the room or section on screen changed.</summary>
     public void Touch()
     {
+        Places.Touch();
         Tell(() => OnPropertyChanged(string.Empty));
         RefreshCommands();
     }
@@ -493,6 +496,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public event Action? Played;
 
     public SpeedMeter Speed => field ??= new(this);
+    public Places Places => field ??= new(this);
     /// <summary>Only the editor is left, without the panels round it. Not kept for the next start.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PanelsTip))] public partial bool PanelsHidden { get; set; }
     public string PanelsTip => $"{(PanelsHidden ? "Show the panels again" : "Hide all panels")} ({HidePanels.KeyText})";
@@ -627,6 +631,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
             Redo = new("Redo", "Redo", () => Session!.Redo(), () => Session?.CanRedo == true && Section != Section.Code, new(Key.Y, ctrl)),
             History = new("Undo history", "Clock", () => PastAsked?.Invoke(), () => Session is { } s && (s.CanUndo || s.CanRedo) && Section != Section.Code),
             FindUses = new("Find where this is used", "Search", () => InHand is var (what, id) ? ShowUsesAsync(what, id) : Task.CompletedTask, () => InHand is not null, new(Key.F, ctrl | KeyModifiers.Shift)),
+            Back = new("Back to what was open before", "ArrowLeft", () => Places.GoBack(), () => Places.CanGoBack, new(Key.Left, KeyModifiers.Alt)),
+            Forward = new("Forward again", "ArrowRight", () => Places.GoForward(), () => Places.CanGoForward, new(Key.Right, KeyModifiers.Alt)),
             Save = new("Save", "Save", async () => { await SaveAsync(); }, () => Session?.IsChanged == true, new(Key.S, ctrl)),
             New = new("New project", "Plus", () => Shell.ShowDialogAsync(new NewProjectDialog(this)), null, new(Key.N, ctrl)),
             Open = new("Open project", "Folder", async () =>
@@ -701,6 +707,8 @@ public sealed partial class Studio : ObservableObject, IDisposable
     public Command Redo { get; private set; } = null!;
     public Command History { get; private set; } = null!;
     public Command FindUses { get; private set; } = null!;
+    public Command Back { get; private set; } = null!;
+    public Command Forward { get; private set; } = null!;
     public Command Save { get; private set; } = null!;
     public Command New { get; private set; } = null!;
     public Command Open { get; private set; } = null!;
@@ -723,6 +731,7 @@ public sealed partial class Studio : ObservableObject, IDisposable
 
     partial void OnSectionChanged(Section oldValue, Section newValue)
     {
+        Places.Touch();
         if (oldValue == Section.Code) _ = Code.WriteAsync();
         if (newValue == Section.Code) Code.Load();
         if (oldValue == Section.Music) Music.Stop();

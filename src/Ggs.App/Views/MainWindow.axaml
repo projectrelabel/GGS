@@ -9,50 +9,100 @@
         <Grid Name="Desk" RowDefinitions="Auto,Auto,*">
           <!-- Header -->
           <Grid Name="Header" Height="{DynamicResource HeaderHeight}" ColumnDefinitions="Auto,*,Auto" Margin="8 0" Background="Transparent">
-            <Button Classes="quiet project" ToolTip.Tip="Project menu" AutomationProperties.Name="Project menu">
+            <Button Name="ProjectButton" Classes="quiet project" ToolTip.Tip="Project menu" AutomationProperties.Name="Project menu">
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Classes="title" Name="ProjectTitle" Text="{Binding ProjectName}" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="title" Name="ProjectTitle" MaxWidth="320" TextTrimming="CharacterEllipsis" />
                 <c:Icon Kind="ChevronDown" />
               </StackPanel>
               <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
                   <MenuItem Header="New project" Command="{Binding New}" HotKey="{x:Null}" InputGesture="{Binding New.Key}"><MenuItem.Icon><c:Icon Kind="Plus" /></MenuItem.Icon></MenuItem>
-                  <MenuItem Header="Open project" Command="{Binding Open}" InputGesture="{Binding Open.Key}"><MenuItem.Icon><c:Icon Kind="Folder" /></MenuItem.Icon></MenuItem>
-                  <MenuItem Header="Save" Command="{Binding Save}" InputGesture="{Binding Save.Key}"><MenuItem.Icon><c:Icon Kind="Save" /></MenuItem.Icon></MenuItem>
-                  <MenuItem Header="Project details" Command="{Binding ProjectDetails}"><MenuItem.Icon><c:Icon Kind="Pencil" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Header="Open project" Command="{Binding Open}" HotKey="{x:Null}" InputGesture="{Binding Open.Key}"><MenuItem.Icon><c:Icon Kind="Folder" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Name="RecentMenu" Header="Recent projects"><MenuItem.Icon><c:Icon Kind="Clock" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Header="Save" Command="{Binding Save}" HotKey="{x:Null}" InputGesture="{Binding Save.Key}"><MenuItem.Icon><c:Icon Kind="Save" /></MenuItem.Icon></MenuItem>
                   <Separator />
+                  <MenuItem Header="Project details" Command="{Binding ProjectDetails}"><MenuItem.Icon><c:Icon Kind="Pencil" /></MenuItem.Icon></MenuItem>
                   <MenuItem Header="Port a screenshot" Command="{Binding Port}" HotKey="{x:Null}" InputGesture="{Binding Port.Key}"><MenuItem.Icon><c:Icon Kind="Image" /></MenuItem.Icon></MenuItem>
-                  <MenuItem Header="Your first game, step by step" Command="{Binding StartLesson}"><MenuItem.Icon><c:Icon Kind="Flag" /></MenuItem.Icon></MenuItem>
-                  <MenuItem Header="Keyboard shortcuts" Command="{Binding Shortcuts}" HotKey="{x:Null}" InputGesture="{Binding Shortcuts.Key}"><MenuItem.Icon><c:Icon Kind="Keyboard" /></MenuItem.Icon></MenuItem>
-                  <MenuItem Header="User guide" Command="{Binding Guide}" HotKey="{x:Null}" InputGesture="{Binding Guide.Key}"><MenuItem.Icon><c:Icon Kind="Info" /></MenuItem.Icon></MenuItem>
-                  <MenuItem Header="Version history" Command="{Binding VersionHistory}"><MenuItem.Icon><c:Icon Kind="Star" /></MenuItem.Icon></MenuItem>
-                  <MenuItem Header="What's new" Command="{Binding WhatsNew}"><MenuItem.Icon><c:Icon Kind="Star" /></MenuItem.Icon></MenuItem>
-                  <MenuItem Header="Preferences" Command="{Binding Preferences}" InputGesture="{Binding Preferences.Key}"><MenuItem.Icon><c:Icon Kind="Settings" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Header="Export the game" Command="{Binding Export}" HotKey="{x:Null}" InputGesture="{Binding Export.Key}"><MenuItem.Icon><c:Icon Kind="Export" /></MenuItem.Icon></MenuItem>
+                  <Separator />
+                  <MenuItem Header="Preferences" Command="{Binding Preferences}" HotKey="{x:Null}" InputGesture="{Binding Preferences.Key}"><MenuItem.Icon><c:Icon Kind="Settings" /></MenuItem.Icon></MenuItem>
+                  <MenuItem Header="Keys and controller" Command="{Binding PlayButtons}"><MenuItem.Icon><c:Icon Kind="Gamepad" /></MenuItem.Icon></MenuItem>
                   <MenuItem Header="Check for updates" Command="{Binding CheckForUpdates}"><MenuItem.Icon><c:Icon Kind="Refresh" /></MenuItem.Icon></MenuItem>
                 </MenuFlyout>
               </Button.Flyout>
             </Button>
             <StackPanel Name="Steps" Grid.Column="1" Orientation="Horizontal" Spacing="4" ClipToBounds="True" IsVisible="{Binding IsOpen}">
-              <Button Classes="icon quiet" Command="{Binding Undo}" ToolTip.Tip="{Binding Undo.Tip}" AutomationProperties.Name="Undo"><c:Icon Kind="Undo" /></Button>
-              <Button Classes="icon quiet" Command="{Binding Redo}" ToolTip.Tip="{Binding Redo.Tip}" AutomationProperties.Name="Redo"><c:Icon Kind="Redo" /></Button>
-              <Button Name="PastButton" Classes="icon quiet" ToolTip.Tip="Undo history: go back to any point" AutomationProperties.Name="Undo history"><c:Icon Kind="Clock" /></Button>
-              <ToggleButton Name="PanelsButton" Classes="icon quiet" IsChecked="{Binding PanelsHidden}" ToolTip.Tip="{Binding PanelsTip}" AutomationProperties.Name="Hide all panels"><c:Icon Kind="Larger" /></ToggleButton>
-              <TextBlock Name="ContextText" Classes="muted" Text="{Binding Context}" VerticalAlignment="Center" Margin="8 0 0 0" MaxWidth="260" TextTrimming="CharacterEllipsis" />
-              <TextBlock Name="SavedWords" Classes="muted" Text="{Binding SavedText}" VerticalAlignment="Center" Margin="8 0 0 0" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-              <Button Name="UpdateButton" Classes="outline" Command="{Binding Updates.RestartCommand}" IsVisible="{Binding Updates.IsReady}" ToolTip.Tip="It is installed when you close GGS, or now if you restart">
-                <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Download" /><TextBlock Text="{Binding Updates.ReadyText}" /></StackPanel>
+              <Button Name="SaveButton" Classes="icon quiet" Command="{Binding Save}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="Save">
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="8 0">
+                  <c:Icon Name="SaveIcon" Kind="Save" />
+                  <TextBlock Name="SaveWords" VerticalAlignment="Center" />
+                </StackPanel>
               </Button>
-              <Button Name="SearchBox" Classes="search" Width="300" Command="{Binding Search}" AutomationProperties.Name="Search actions and rooms">
+              <Button Name="UndoButton" Classes="icon quiet" Command="{Binding Undo}" ToolTip.Tip="{Binding Undo.Tip}" AutomationProperties.Name="Undo"><c:Icon Kind="Undo" /></Button>
+              <Button Name="RedoButton" Classes="icon quiet" Command="{Binding Redo}" ToolTip.Tip="{Binding Redo.Tip}" AutomationProperties.Name="Redo"><c:Icon Kind="Redo" /></Button>
+              <Button Name="PastButton" Classes="icon quiet" ToolTip.Tip="Undo history: go back to any point" AutomationProperties.Name="Undo history"><c:Icon Kind="Clock" /></Button>
+              <Border Name="WayLine" Classes="divider" />
+              <Button Name="BackButton" Classes="icon quiet" Command="{Binding Back}" ToolTip.Tip="{Binding Back.Tip}" AutomationProperties.Name="Back"><c:Icon Kind="ArrowLeft" /></Button>
+              <Button Name="ForwardButton" Classes="icon quiet" Command="{Binding Forward}" ToolTip.Tip="{Binding Forward.Tip}" AutomationProperties.Name="Forward"><c:Icon Kind="ArrowRight" /></Button>
+              <Button Name="PlaceButton" Classes="quiet place" AutomationProperties.Name="Open something else">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Name="ContextText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <c:Icon Name="PlaceArrow" Kind="ChevronDown" />
+                </StackPanel>
+                <Button.Flyout><MenuFlyout Placement="BottomEdgeAlignedLeft" /></Button.Flyout>
+              </Button>
+            </StackPanel>
+            <StackPanel Name="Ends" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Name="UpdateButton" Classes="outline" Command="{Binding Updates.RestartCommand}" IsVisible="{Binding Updates.IsReady}" AutomationProperties.Name="{Binding Updates.ReadyText}" ToolTip.Tip="It is installed when you close GGS, or now if you restart">
+                <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Download" /><TextBlock Name="UpdateWords" Text="{Binding Updates.ReadyText}" /></StackPanel>
+              </Button>
+              <Button Name="ProblemsButton" Classes="quiet problems">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Name="ProblemsIcon" Kind="Warning" /><TextBlock Name="ProblemsCount" Classes="number" VerticalAlignment="Center" /></StackPanel>
+              </Button>
+              <ToggleButton Name="PanelsButton" Classes="icon quiet" IsChecked="{Binding PanelsHidden}" ToolTip.Tip="{Binding PanelsTip}" AutomationProperties.Name="Hide all panels"><c:Icon Kind="Larger" /></ToggleButton>
+              <Button Name="SearchBox" Classes="search" Command="{Binding Search}" ToolTip.Tip="{Binding Search.Tip}" AutomationProperties.Name="Search everything">
                 <DockPanel>
-                  <TextBlock Name="SearchKey" DockPanel.Dock="Right" Text="{Binding Search.KeyText}" />
-                  <TextBlock Name="SearchWords" Text="Search actions and rooms" />
+                  <c:Icon DockPanel.Dock="Left" Kind="Search" />
+                  <TextBlock Name="SearchKey" DockPanel.Dock="Right" Text="{Binding Search.KeyText}" VerticalAlignment="Center" />
+                  <TextBlock Name="SearchWords" Margin="8 0" VerticalAlignment="Center" />
                 </DockPanel>
               </Button>
-              <ComboBox Name="TargetBox" Width="150" ItemsSource="{Binding TargetNames}" SelectedIndex="{Binding TargetIndex}" IsVisible="{Binding IsOpen}"
+              <ComboBox Name="TargetBox" Width="130" ItemsSource="{Binding TargetNames}" SelectedIndex="{Binding TargetIndex}" IsVisible="{Binding IsOpen}"
                         ToolTip.Tip="The console to build and play for" AutomationProperties.Name="Console" />
-              <Button Name="PlayButton" Classes="primary" Command="{Binding Play}" ToolTip.Tip="{Binding Play.Tip}" IsVisible="{Binding IsOpen}" MinWidth="64" c:Mark.Icon="Play">Play</Button>
+              <StackPanel Orientation="Horizontal" Spacing="1" IsVisible="{Binding IsOpen}">
+                <Button Name="PlayButton" Classes="primary" Command="{Binding Play}" ToolTip.Tip="{Binding Play.Tip}" MinWidth="64" c:Mark.Icon="Play">Play</Button>
+                <Button Name="PlayMore" Classes="primary" Padding="6 0" ToolTip.Tip="Other ways to play, and building the game" AutomationProperties.Name="More ways to play">
+                  <c:Icon Kind="ChevronDown" />
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Play from the start" Command="{Binding Play}" HotKey="{x:Null}" InputGesture="{Binding Play.Key}"><MenuItem.Icon><c:Icon Kind="Play" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Play from this room" Command="{Binding PlayHere}" HotKey="{x:Null}" InputGesture="{Binding PlayHere.Key}"><MenuItem.Icon><c:Icon Kind="Flag" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Play from a spot you click" Command="{Binding PlaySpot}" HotKey="{x:Null}" InputGesture="{Binding PlaySpot.Key}"><MenuItem.Icon><c:Icon Kind="Move" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Play on both consoles" Command="{Binding PlayBoth}" HotKey="{x:Null}" InputGesture="{Binding PlayBoth.Key}"><MenuItem.Icon><c:Icon Kind="Gamepad" /></MenuItem.Icon></MenuItem>
+                      <Separator />
+                      <MenuItem Header="Build ROM" Command="{Binding Build}" HotKey="{x:Null}" InputGesture="{Binding Build.Key}"><MenuItem.Icon><c:Icon Kind="Build" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Measure the speed of every room" Command="{Binding MeasureSpeed}"><MenuItem.Icon><c:Icon Kind="Clock" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Export the game" Command="{Binding Export}" HotKey="{x:Null}" InputGesture="{Binding Export.Key}"><MenuItem.Icon><c:Icon Kind="Export" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+              </StackPanel>
+              <Button Name="HelpButton" Classes="icon quiet" ToolTip.Tip="Help" AutomationProperties.Name="Help">
+                <c:Icon Kind="Help" />
+                <Button.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedRight">
+                    <MenuItem Header="User guide" Command="{Binding Guide}" HotKey="{x:Null}" InputGesture="{Binding Guide.Key}"><MenuItem.Icon><c:Icon Kind="Info" /></MenuItem.Icon></MenuItem>
+                    <MenuItem Header="Keyboard shortcuts" Command="{Binding Shortcuts}" HotKey="{x:Null}" InputGesture="{Binding Shortcuts.Key}"><MenuItem.Icon><c:Icon Kind="Keyboard" /></MenuItem.Icon></MenuItem>
+                    <MenuItem Header="Your first game, step by step" Command="{Binding StartLesson}"><MenuItem.Icon><c:Icon Kind="Flag" /></MenuItem.Icon></MenuItem>
+                    <Separator />
+                    <MenuItem Header="Example game: Clockwork Fair" Command="{Binding OpenFair}"><MenuItem.Icon><c:Icon Kind="Play" /></MenuItem.Icon></MenuItem>
+                    <MenuItem Header="Example game: Tidewick Annex" Command="{Binding OpenAnnex}"><MenuItem.Icon><c:Icon Kind="Play" /></MenuItem.Icon></MenuItem>
+                    <Separator />
+                    <MenuItem Header="What's new" Command="{Binding WhatsNew}"><MenuItem.Icon><c:Icon Kind="Star" /></MenuItem.Icon></MenuItem>
+                    <MenuItem Header="Version history" Command="{Binding VersionHistory}"><MenuItem.Icon><c:Icon Kind="Clock" /></MenuItem.Icon></MenuItem>
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
             </StackPanel>
           </Grid>
 

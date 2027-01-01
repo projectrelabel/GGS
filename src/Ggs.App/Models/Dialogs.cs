@@ -283,9 +283,9 @@ public sealed partial class SearchDialog : DialogModel
         if (studio.IsOpen)
         {
             var p = studio.Project;
-            _all.AddRange(p.Rooms.Select(r => new SearchResult(r.Value.Name, "Room", "Rooms", "", () => { studio.Rooms.Open(r.Key); return Task.CompletedTask; })));
-            _all.AddRange(p.Songs.Select(s => new SearchResult(s.Value.Name, "Music", "Music", "", () => { studio.Music.Open(s.Key, false); return Task.CompletedTask; })));
-            _all.AddRange(p.Sounds.Select(s => new SearchResult(s.Value.Name, "Sound", "Music", "", () => { studio.Music.Open(s.Key, true); return Task.CompletedTask; })));
+            var icons = new Dictionary<Section, string> { [Section.Rooms] = "Rooms", [Section.Sprites] = "Sprites", [Section.Events] = "Events", [Section.Music] = "Music", [Section.Screens] = "Image", [Section.Code] = "Code" };
+            _all.AddRange(icons.Keys.SelectMany(s => studio.Places.In(s)).Select(at => new SearchResult(at.Name, at.Place.Kind, icons[at.Place.Section], "", () => { studio.Places.Open(at.Place); return Task.CompletedTask; })));
+            _all.AddRange(p.Objects.Select(k => new SearchResult(k.Value.Name, "Kind of object", "Box", "", () => { studio.Rooms.OpenKind(k.Key); return Task.CompletedTask; })));
             foreach (var (id, set) in p.Tilesets)
                 _all.AddRange(set.Tiles.Select((t, i) => (t, i)).Where(t => t.t.Name is not null).Select(t => new SearchResult(t.t.Name!, $"Tile in {id}", "Grid", "", () =>
                 {

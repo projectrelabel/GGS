@@ -4,7 +4,7 @@ GGS makes games for the Sega Game Gear and Master System. You draw rooms, add th
 
 ## Your first game, step by step
 
-Choose **Start** beside "New here?" on the welcome screen, or **Your first game, step by step** in the project menu. You get an empty meadow, and a panel at the top that says what to do next. In eleven steps it gets coins, someone to talk to, a second room, an enemy, a player of your own, a title and an ending.
+Choose **Start** beside "New here?" on the welcome screen, or **Your first game, step by step** in the help menu, the question mark at the top right. You get an empty meadow, and a panel at the top that says what to do next. In eleven steps it gets coins, someone to talk to, a second room, an enemy, a player of your own, a title and an ending.
 
 **Show me** opens the right place and draws a ring round what to use. GGS notices when a step is done, and **Next step** then appears. You can skip a step, go back, or close the panel at any time, and your game stays as it is. If you stop halfway, the same choice opens it again where you were.
 
@@ -36,14 +36,18 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 
 ## Finding your way
 
-- Ctrl+K searches everything: rooms, objects, events, music, and every action by name.
+- The bar at the top has, from the left: the project menu, **Save**, undo and redo, back and forward, and the name of what is open. At its right are the problems, if there are any, the search, the console, **Play** and help. In a narrow window some of these make way. Their keys still work.
+- Click the name of what is open, such as the room, for a list of the others. Choose one to open it.
+- **Back** and **Forward** go through what you had open, in every section, as in a browser. The keys are Alt+Left and Alt+Right, and the side buttons of a mouse do it too.
+- The number beside a triangle or a red circle counts the problems in the whole game. Click it for the list, and click a problem to go there.
+- Ctrl+K searches everything: rooms, sprites, tiles, kinds of object, events, music, sounds, screens, scripts, and every action by name.
 - Ctrl+1 to Ctrl+7 go to Rooms, Sprites, Events, Music, Screens, Code and Build. Point at a section to see its key. Right-click the section bar for **Only icons**, which leaves more space.
 - A mark on a section means there is a problem in it: a red circle for one that stops the game from building, a triangle for a warning. Point at it to read the problem, or open the section and choose **1 problem here**, at the bottom left.
 - Ctrl+Z undoes and Ctrl+Y does it again. Code has its own undo.
 - **Undo history**, the clock beside them, lists your changes, the latest first. Click one to go back to just after it. The later ones stay in the list, so you can go forward again, until you change something new. It holds the last 500 changes, and starts empty each time you open the project.
 - **Where is it used?** lists every room, event, screen and script that uses a sprite, tile, kind of object, sound, tune or variable. Click a line to go there. Ctrl+Shift+F does it for what is open. In scripts it finds names as they are written, so check those yourself.
 - Ctrl+C and Ctrl+V copy and paste tiles, objects, areas and events within a project.
-- Ctrl+S saves. If GGS closes before you save, it offers to bring the work back next time. With **Save by itself as you work**, in Preferences, GGS saves two seconds after each change instead, and you can still undo.
+- Ctrl+S saves. **Save** at the top turns into **Saved**, with a tick, when there is nothing left to save. If GGS closes before you save, it offers to bring the work back next time. With **Save by itself as you work**, in Preferences, GGS saves two seconds after each change instead, and you can still undo.
 - The room map lies open under Rooms and is folded to one line elsewhere. **Show** and **Hide**, at its right end, change that, and GGS remembers it for each section.
 - Panels can be dragged to other places. **Put panels back**, in Preferences, undoes that.
 - Click the title of a section in a side panel to fold it away, or to open it again. GGS remembers how you left it.
@@ -51,7 +55,7 @@ To let the player get to the new room, open the full map with Ctrl+M and drag fr
 - F11 hides all panels, so that only the editor is left. F11 brings them back, and so does the button with the four corners at the top.
 - Shift+F1 shows every keyboard shortcut on one sheet.
 - Preferences also has larger text, taller controls and less motion.
-- **Version history**, in the project menu, tells what every version of GGS brought.
+- **Version history**, in the help menu, tells what every version of GGS brought.
 
 ## Themes
 
@@ -63,7 +67,7 @@ Preferences, or Ctrl+comma, has eight choices: Dark, Light, Glass, Arcade, Paper
 
 When GGS starts, it asks its releases page on GitHub for a newer version and fetches one if there is. It sends nothing about you or your games. **Restart to update** then appears at the top. If you leave it, the update is installed when you close GGS, and never while it is open. **Check for updates** is in the project menu, and Preferences can turn off the check at the start. Your projects, settings and compiler are not touched.
 
-The first time a new version opens, it says what changed. **What's new**, in the project menu, shows that again.
+The first time a new version opens, it says what changed. **What's new**, in the help menu, shows that again.
 
 ## Rooms
 
@@ -326,10 +330,11 @@ The panel on the right lists what the engine can do. **Names, as C** lists the n
 
 ## Playing and testing
 
+- The arrow beside **Play** lists every way to play, and builds or exports the game.
 - F5 plays from the start. F6 plays from the room you are editing.
 - Shift+F6, or **Play from a spot you click**, starts at any place in the room. Click where the player should stand.
 - Shift+F5 plays on both consoles at once.
-- The keys are the arrows, Z for button 1, X for button 2 and Enter for Start or Pause. **Keys and controller**, in Preferences, changes them, and a controller's buttons too.
+- The keys are the arrows, Z for button 1, X for button 2 and Enter for Start or Pause. **Keys and controller**, in the project menu, changes them, and a controller's buttons too.
 - A game controller works too, also when you plug it in while the game runs. The left stick or the direction buttons walk. The lower and left buttons are button 1, the right and upper ones are button 2, and Start is Start. The play window says which controller it found.
 - In the play window, F8 freezes the game and F9 runs one frame.
 - F2 keeps the moment you are at, and F3 goes back to it as often as you like. It is forgotten when the window closes.

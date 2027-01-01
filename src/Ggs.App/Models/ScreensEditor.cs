@@ -43,6 +43,10 @@ public sealed class ScreensEditor(Studio studio) : ObservableObject
     }
     /// <summary>Only the picture, while a value is being dragged.</summary>
     public void Draw() => Redraw?.Invoke();
+    /// <summary>Names a screen for as long as it exists. The places of chapter screens in the list change.</summary>
+    public string PlaceIdOf(int index) => index > Play ? CardIds[index - Play - 1] : $"#{index}";
+    public string PlaceId => PlaceIdOf(Index);
+    public int IndexOfPlace(string id) => id.StartsWith('#') ? id[1] - '0' : Play + 1 + Array.IndexOf(CardIds, id);
     public void Open(int index) { studio.Section = Section.Screens; Index = index; Refresh(); }
 
     // ---- The title, game over and ending

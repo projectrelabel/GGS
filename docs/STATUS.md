@@ -96,6 +96,15 @@ Limits by design, for now:
 - Whether painting feels smooth on a Windows PC.
 - Whether someone new can make a room with a crate and play it in ten minutes. The steps are in the guide.
 
+## Version 0.14.0: done, not released
+
+Works, checked by tests that use the real window with mouse and keys:
+- The top bar: Save, undo history, back and forward, a list behind the name of what is open, a count of all problems, more ways to play, recent projects and a help menu.
+- At every width from 900 to 1920, at 100, 150 and 200% scale, with a long project name and an update waiting, nothing in it overlaps or is cut off.
+- The search finds everything that can be opened.
+
+Not checked: on a real Windows desktop, and with the side buttons of a real mouse.
+
 ## Version 0.13.0: done
 
 Works, checked by tests in an emulator on both consoles, and in the real window for the editor:
