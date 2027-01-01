@@ -17,8 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025, ubuntu-24.04]
+        # The editor, and the engine with the compiler. Each has a machine of its own.
+        tests: [Ggs.App.Tests, Ggs.Tests]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -42,22 +44,24 @@ jobs:
           GGS="dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll"
           $GGS toolchain status || $GGS toolchain install
       - name: Test
-        # One test program after the other: some tests measure time, and must not compete with builds.
-        run: dotnet test Ggs.slnx -c Release --no-build -m:1
+        # One test program on each machine: some tests measure time, and must not compete with builds.
+        run: dotnet test tests/${{ matrix.tests }} -c Release --no-build
       - name: Build the sample game
+        if: matrix.tests == 'Ggs.Tests'
         run: dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll build samples/first-steps --out roms
       - name: Export the example games
+        if: matrix.tests == 'Ggs.Tests'
         shell: bash
         run: for game in clockwork-fair tidewick-annex; do dotnet src/Ggs.Cli/bin/Release/net10.0/ggs.dll export samples/$game --out roms || exit 1; done
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.tests == 'Ggs.Tests'
         with:
           name: roms-${{ matrix.os }}
           path: roms
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.os }}
+          name: screenshots-${{ matrix.os }}-${{ matrix.tests }}
           path: screenshots
 
   # Packs GGS for Windows, installs it the way a user would, and checks that the installed copy works.
